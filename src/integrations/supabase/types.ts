@@ -14,7 +14,164 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      empresas: {
+        Row: {
+          carnaval: boolean
+          cidade: string
+          corpus: boolean
+          created_at: string
+          feriados_extras: Json
+          id: string
+          j_sab: number
+          j_sem: number
+          j_sex: number
+          nome: string
+          tol: number
+          uf: string
+          updated_at: string
+        }
+        Insert: {
+          carnaval?: boolean
+          cidade?: string
+          corpus?: boolean
+          created_at?: string
+          feriados_extras?: Json
+          id?: string
+          j_sab?: number
+          j_sem?: number
+          j_sex?: number
+          nome: string
+          tol?: number
+          uf?: string
+          updated_at?: string
+        }
+        Update: {
+          carnaval?: boolean
+          cidade?: string
+          corpus?: boolean
+          created_at?: string
+          feriados_extras?: Json
+          id?: string
+          j_sab?: number
+          j_sem?: number
+          j_sex?: number
+          nome?: string
+          tol?: number
+          uf?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      fichas: {
+        Row: {
+          ano: number
+          created_at: string
+          dias: Json
+          empresa_id: string
+          fechada_em: string | null
+          funcionario_id: string | null
+          funcionario_nome: string
+          id: string
+          jornada: Json
+          mes: number
+          obs: Json
+          status: string
+          totais: Json | null
+          updated_at: string
+        }
+        Insert: {
+          ano: number
+          created_at?: string
+          dias?: Json
+          empresa_id: string
+          fechada_em?: string | null
+          funcionario_id?: string | null
+          funcionario_nome: string
+          id?: string
+          jornada?: Json
+          mes: number
+          obs?: Json
+          status?: string
+          totais?: Json | null
+          updated_at?: string
+        }
+        Update: {
+          ano?: number
+          created_at?: string
+          dias?: Json
+          empresa_id?: string
+          fechada_em?: string | null
+          funcionario_id?: string | null
+          funcionario_nome?: string
+          id?: string
+          jornada?: Json
+          mes?: number
+          obs?: Json
+          status?: string
+          totais?: Json | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fichas_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fichas_funcionario_id_fkey"
+            columns: ["funcionario_id"]
+            isOneToOne: false
+            referencedRelation: "funcionarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      funcionarios: {
+        Row: {
+          created_at: string
+          empresa_id: string
+          id: string
+          j_sab: number
+          j_sem: number
+          j_sex: number
+          nome: string
+          tol: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          empresa_id: string
+          id?: string
+          j_sab?: number
+          j_sem?: number
+          j_sex?: number
+          nome: string
+          tol?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          empresa_id?: string
+          id?: string
+          j_sab?: number
+          j_sem?: number
+          j_sex?: number
+          nome?: string
+          tol?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "funcionarios_empresa_id_fkey"
+            columns: ["empresa_id"]
+            isOneToOne: false
+            referencedRelation: "empresas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
