@@ -1,11 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { useState, useEffect, useMemo } from "react";
+import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import {
   Building2, Plus, Trash2, Pencil, Camera, Loader2, AlertTriangle,
   CheckCircle2, FileDown, ChevronLeft, X, CalendarDays, RotateCcw, Lock,
   Moon, Sun, Users, ChevronDown, Receipt, Calculator, FileText, PanelLeft, PanelLeftClose,
-  LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key
+  LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key, FolderOpen
 } from "lucide-react";
 import { PONTO_CSS } from "@/lib/ponto/styles";
 
@@ -712,6 +713,17 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
         ))}
       </nav>
+      <div style={{ padding: "0 10px 8px" }}>
+        <Link
+          to="/arquivos"
+          className="nav-item"
+          style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textDecoration: "none" }}
+          title="Explorador de Arquivos"
+        >
+          <FolderOpen size={18} aria-hidden="true" />
+          <span className="txt brand-txt">Arquivos</span>
+        </Link>
+      </div>
       <div className="side-foot">
         <button className="acct foot-acct" title={tema === "escuro" ? "Tema claro" : "Tema escuro"} aria-label={tema === "escuro" ? "Ativar tema claro" : "Ativar tema escuro"} onClick={alternarTema}>
           {tema === "escuro" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
