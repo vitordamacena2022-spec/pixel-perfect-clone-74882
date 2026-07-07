@@ -77,9 +77,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Cartão de Ponto → Folha" },
-      { name: "description", content: "Apuração mensal de ponto para escritório de contabilidade — leitura por foto, cálculo de saldo e exportação em Excel." },
-      { property: "og:title", content: "Cartão de Ponto → Folha" },
+      { title: "Barth Ribeiro RH" },
+      { name: "description", content: "Apuração mensal de ponto — leitura por foto, cálculo de saldo e exportação em Excel." },
+      { property: "og:title", content: "Barth Ribeiro RH" },
       { property: "og:description", content: "Apuração mensal de ponto para escritório de contabilidade." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

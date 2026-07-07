@@ -680,16 +680,16 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const Sidebar = (
     <aside className={`side ${sideAberta ? "" : "collapsed"}`} aria-label="Navegação principal">
       <div className="side-top">
-        <div className="logo" aria-hidden="true"><span>P</span></div>
-        <span className="brand-txt logo-name">Ponto.Folha</span>
+        <div className="logo" aria-hidden="true"><span>B</span></div>
+        <span className="brand-txt logo-name">Barth Ribeiro RH</span>
         <button className="side-toggle" aria-label={sideAberta ? "Recolher menu (Ctrl+B)" : "Expandir menu (Ctrl+B)"} aria-pressed={!sideAberta} aria-keyshortcuts="Control+B" title={sideAberta ? "Recolher (Ctrl+B)" : "Expandir (Ctrl+B)"}
           onClick={alternarSide}>
           {sideAberta ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
         </button>
       </div>
-      <button className="acct" title="Escritório Contábil">
-        <span className="acct-badge" aria-hidden="true">E</span>
-        <span className="acct-name brand-txt">Escritório Contábil</span>
+      <button className="acct" title="Barth Ribeiro RH">
+        <span className="acct-badge" aria-hidden="true">BR</span>
+        <span className="acct-name brand-txt">Barth Ribeiro RH</span>
         <ChevronDown size={15} className="brand-txt acct-caret" aria-hidden="true" />
       </button>
       <nav className="nav-list" aria-label="Módulos">
@@ -1873,7 +1873,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {view === "dsr" && renderDSR()}
           {view === "config" && renderConfig()}
           <footer className="foot">
-            <span>Ponto.Folha · escritório de contabilidade</span>
+            <span>Barth Ribeiro RH</span>
             <span>Toda leitura por IA passa por conferência humana</span>
           </footer>
         </main>

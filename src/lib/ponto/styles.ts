@@ -11,17 +11,17 @@ export const PONTO_CSS = `
   --line:#E3E6EB;
   --line-strong:#C9CED6;
 
-  --nav:#0B1220;
-  --nav2:#141C2C;
-  --nav-ink:#C6CEDB;
-  --nav-soft:#7C8697;
-  --nav-line:#1D2739;
+  --nav:#0A0A0A;
+  --nav2:#141414;
+  --nav-ink:#E0E0E0;
+  --nav-soft:#888888;
+  --nav-line:#222222;
 
-  --accent:#0E7C86;        /* teal grave, empresarial */
-  --accent2:#0A616A;
-  --accent-soft:#E1F1F3;
-  --accent-ink:#0B5C64;
-  --accent-glow:rgba(14,124,134,.28);
+  --accent:#C5A04C;        /* teal grave, empresarial */
+  --accent2:#A07D2F;
+  --accent-soft:#F8F3E6;
+  --accent-ink:#8A6D2B;
+  --accent-glow:rgba(197,160,76,.28);
 
   --red:#B4342A; --red-tint:#FBEAE7;
   --green:#207A55; --green-tint:#E4F1EA;
@@ -235,16 +235,16 @@ export const PONTO_CSS = `
   --ink-faint:#6B7686;
   --line:#242D3E;
   --line-strong:#333D51;
-  --nav:#05080D;
-  --nav2:#0F1621;
-  --nav-ink:#B8C2CF;
-  --nav-soft:#6B7686;
-  --nav-line:#1B2333;
-  --accent:#22A9B0;
-  --accent2:#1A8A90;
-  --accent-soft:#0D3538;
-  --accent-ink:#4FCACF;
-  --accent-glow:rgba(34,169,176,.4);
+  --nav:#050505;
+  --nav2:#0F0F0F;
+  --nav-ink:#D0D0D0;
+  --nav-soft:#777777;
+  --nav-line:#1A1A1A;
+  --accent:#D4B96A;
+  --accent2:#B89A4A;
+  --accent-soft:#2A2412;
+  --accent-ink:#E8D8A0;
+  --accent-glow:rgba(212,185,106,.4);
   --red:#E56B60;--red-tint:#2F1E1B;
   --green:#3CAA79;--green-tint:#12291E;
   --hol:#2E2919;
