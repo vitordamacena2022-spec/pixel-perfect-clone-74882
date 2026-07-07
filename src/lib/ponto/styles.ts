@@ -127,7 +127,9 @@ export const PONTO_CSS = `
 .fld input.mono,.tin{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .grid{display:grid;gap:16px}
 .g2{grid-template-columns:repeat(2,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g4{grid-template-columns:repeat(4,1fr)}
-@media(max-width:760px){.g2,.g3,.g4{grid-template-columns:1fr 1fr}}
+@media(max-width:1180px){.g4{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:960px){.g3,.g4{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){.g2,.g3,.g4{grid-template-columns:1fr}}
 
 .stamp{display:inline-flex;align-items:center;gap:7px;font-family:var(--body);font-size:12px;font-weight:600;letter-spacing:.2px;padding:6px 13px;border-radius:999px;border:1px solid var(--red);color:var(--red);background:var(--red-tint)}
 .stamp::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 20%,transparent)}
