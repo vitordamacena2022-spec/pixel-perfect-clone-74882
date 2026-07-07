@@ -306,4 +306,65 @@ export const PONTO_CSS = `
   .card{padding:14px}
   .btn{padding:8px 12px;font-size:13px}
 }
+
+/* ---- Accessibility: stronger keyboard focus ---- */
+.btn:focus-visible,.tab:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
+.nav-item:focus-visible,.side-toggle:focus-visible,.acct:focus-visible,.mini-x:focus-visible,
+.mc-btn:focus-visible,.thumb:focus-visible,.gav-head:focus-visible{
+  outline:2px solid var(--accent);
+  outline-offset:2px;
+  box-shadow:0 0 0 4px var(--accent-soft);
+  border-radius:10px;
+}
+.side .nav-item:focus-visible,.side .side-toggle:focus-visible,.side .acct:focus-visible{
+  outline-color:#fff;
+  box-shadow:0 0 0 3px rgba(255,255,255,.18);
+}
+.nav-item.locked:focus-visible{outline-color:var(--nav-soft);box-shadow:none}
+.skip-link{position:absolute;left:-9999px;top:0;background:var(--accent);color:#fff;padding:8px 14px;border-radius:0 0 10px 0;font-weight:600;z-index:100}
+.skip-link:focus{left:0}
+
+/* ---- Refined responsive stacking ---- */
+@media(max-width:960px){
+  .card{padding:20px 22px}
+  .hero-num{font-size:28px !important}
+  .stat .hero-num{font-size:28px}
+  .main-head{align-items:flex-start}
+  .main-head h2{font-size:24px}
+  .list-row{flex-direction:column;align-items:stretch}
+  .list-row > *{width:100%}
+  .func-row{flex-direction:column;align-items:stretch}
+}
+@media(max-width:640px){
+  .card{padding:16px;margin-top:14px}
+  .card h2{font-size:18px}
+  .hero-num,.stat .hero-num{font-size:24px !important}
+  .steps{gap:6px}
+  .step{flex:1 1 100%;padding:10px 12px;font-size:11px}
+  .banner{padding:11px 13px;font-size:13px}
+  .searchbar{padding:9px 12px}
+  .ledger{font-size:12px}
+  .ledger th,.ledger td{padding:8px 6px}
+  .main-head h2{font-size:19px;letter-spacing:-.3px}
+  .main-head .sub{font-size:12px}
+  .main-head{padding-bottom:12px}
+  .modal{padding:20px;border-radius:14px}
+  .modal h3{font-size:19px}
+  .prog{max-width:100%}
+  .minicalc{max-width:100%}
+}
+@media(max-width:420px){
+  .main{padding:0 10px 68px}
+  .main-head{margin:0 -10px 0;padding:14px 10px 10px}
+  .card{padding:14px 12px}
+  .btn.sm{padding:6px 10px;font-size:11.5px}
+  .chip{font-size:10px;padding:4px 9px}
+  .stamp{font-size:11px;padding:5px 10px}
+  .fer-tag{font-size:11.5px;padding:5px 9px}
+  .tblwrap{max-height:56vh}
+}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
+}
 `;

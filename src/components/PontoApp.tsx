@@ -352,6 +352,17 @@ export default function PontoApp(_props: { userEmail?: string }) {
   }, []);
 
   const alternarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; setTema(t); stSet("cp_tema", t); };
+  const alternarSide = () => { setSideAberta((v: boolean) => { const nv = !v; stSet("cp_side", nv); return nv; }); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement)?.isContentEditable;
+      if (editing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); alternarSide(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const salvarEmpresas = (arr: any[]) => { setEmpresas(arr); stSet("cp_empresas", arr); };
   const salvarFichas = (arr: any[]) => { setFichas(arr); stSet("cp_fichas", arr); };
   const empresaDo = (f: any) => empresas?.find((e) => e.id === f?.empresaId);
@@ -667,42 +678,43 @@ export default function PontoApp(_props: { userEmail?: string }) {
   };
 
   const Sidebar = (
-    <aside className={`side ${sideAberta ? "" : "collapsed"}`}>
+    <aside className={`side ${sideAberta ? "" : "collapsed"}`} aria-label="Navegação principal">
       <div className="side-top">
-        <div className="logo"><span>P</span></div>
+        <div className="logo" aria-hidden="true"><span>P</span></div>
         <span className="brand-txt logo-name">Ponto.Folha</span>
-        <button className="side-toggle" aria-label={sideAberta ? "Recolher menu" : "Expandir menu"} title={sideAberta ? "Recolher" : "Expandir"}
-          onClick={() => { const v = !sideAberta; setSideAberta(v); stSet("cp_side", v); }}>
+        <button className="side-toggle" aria-label={sideAberta ? "Recolher menu (Ctrl+B)" : "Expandir menu (Ctrl+B)"} aria-pressed={!sideAberta} aria-keyshortcuts="Control+B" title={sideAberta ? "Recolher (Ctrl+B)" : "Expandir (Ctrl+B)"}
+          onClick={alternarSide}>
           {sideAberta ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
         </button>
       </div>
       <button className="acct" title="Escritório Contábil">
-        <span className="acct-badge">E</span>
+        <span className="acct-badge" aria-hidden="true">E</span>
         <span className="acct-name brand-txt">Escritório Contábil</span>
-        <ChevronDown size={15} className="brand-txt acct-caret" />
+        <ChevronDown size={15} className="brand-txt acct-caret" aria-hidden="true" />
       </button>
-      <nav className="nav-list">
+      <nav className="nav-list" aria-label="Módulos">
         {NAV.map(({ setor, itens }: any, si: number) => (
-          <div key={setor || `s${si}`} className="nav-sector">
+          <div key={setor || `s${si}`} className="nav-sector" role="group" aria-label={setor || undefined}>
             {setor ? <div className="nav-sector-lbl brand-txt">{setor}</div> : null}
             {itens.map(([k, n, Icon, opts]: any) => opts?.travado ? (
-              <button key={k} className="nav-item locked" aria-disabled="true"
+              <button key={k} className="nav-item locked" aria-disabled="true" tabIndex={-1}
                 title="Módulo em desenvolvimento — chega nas próximas fases do sistema">
-                <Icon size={18} /> <span className="txt brand-txt">{n}</span>
-                <Lock size={13} className="lockic" />
+                <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
+                <Lock size={13} className="lockic" aria-hidden="true" />
               </button>
             ) : (
               <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
+                aria-current={view === k ? "page" : undefined}
                 onClick={() => { setView(k); setEditEmp(null); }}>
-                <Icon size={18} /> <span className="txt brand-txt">{n}</span>
+                <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
               </button>
             ))}
           </div>
         ))}
       </nav>
       <div className="side-foot">
-        <button className="acct foot-acct" title={tema === "escuro" ? "Tema claro" : "Tema escuro"} onClick={alternarTema}>
-          {tema === "escuro" ? <Sun size={17} /> : <Moon size={17} />}
+        <button className="acct foot-acct" title={tema === "escuro" ? "Tema claro" : "Tema escuro"} aria-label={tema === "escuro" ? "Ativar tema claro" : "Ativar tema escuro"} onClick={alternarTema}>
+          {tema === "escuro" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
           <span className="acct-name brand-txt">{tema === "escuro" ? "Tema claro" : "Tema escuro"}</span>
         </button>
       </div>
