@@ -1,259 +1,724 @@
-import { useEffect, useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useState, useEffect, useMemo } from "react";
+import * as XLSX from "xlsx";
 import {
   Building2, Plus, Trash2, Pencil, Camera, Loader2, AlertTriangle,
   CheckCircle2, FileDown, ChevronLeft, X, CalendarDays, RotateCcw, Lock,
-  Moon, Sun, Users, ChevronDown, LogOut,
+  Moon, Sun, Users, ChevronDown, Receipt, Calculator, FileText, PanelLeft, PanelLeftClose,
+  LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import type { Empresa, Ficha, Funcionario } from "@/lib/ponto/types";
-import {
-  MESES, OCORRENCIAS, SEM, UFS,
-  calcDia, diasNoMes, fmtHM, holidaysFor, normTime, pad2,
-} from "@/lib/ponto/calculo";
-import {
-  deleteEmpresa, deleteFicha, deleteFuncionario,
-  listEmpresas, listFichas, upsertEmpresa, upsertFicha, upsertFuncionario,
-} from "@/lib/ponto/repo";
 import { PONTO_CSS } from "@/lib/ponto/styles";
-import { exportXLSX, redimensionar } from "@/lib/ponto/xlsx";
-import { lerCartaoIA } from "@/lib/ponto/ia.functions";
 
-type Foto = { dataUrl: string; b64: string; name: string };
+/* ================= HELPERS ================= */
+const pad2 = (n: any) => String(n).padStart(2, "0");
+const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const SEM = ["dom","seg","ter","qua","qui","sex","sáb"];
+const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
-const novaFichaTmp = (emp: Empresa): Ficha => {
-  const fu = emp.funcionarios?.[0];
-  const now = new Date();
-  const mesBase = now.getMonth() === 0 ? 12 : now.getMonth();
-  const anoBase = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear();
-  return {
-    id: "",
-    empresaId: emp.id,
-    funcionarioId: fu?.id || "",
-    funcionario: fu?.nome || "",
-    mes: mesBase, ano: anoBase,
-    jornada: {
-      sem: fu?.jSem ?? emp.jSem ?? 8,
-      sex: fu?.jSex ?? emp.jSex ?? 8,
-      sab: fu?.jSab ?? emp.jSab ?? 4,
-      tol: fu?.tol ?? emp.tol ?? 10,
-      confirmada: false,
+function parseTime(v: any): number | null {
+  if (!v) return null;
+  const s = String(v).trim().replace(".", ":").replace("h", ":");
+  const t = s.replace(/:$/, "");
+  let m: any = t.match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) { const d = t.match(/^(\d{3,4})$/); if (d) m = [null, d[1].slice(0, -2), d[1].slice(-2)]; }
+  if (!m) { const u = t.match(/^(\d{1,2})$/); if (u) m = [null, u[1], "00"]; }
+  if (!m) return null;
+  const h = +m[1], mi = +m[2];
+  if (h > 23 || mi > 59) return null;
+  return h * 60 + mi;
+}
+const normTime = (v: any) => { const t = parseTime(v); return t === null ? "" : `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
+const fmtHM = (min: number, signed?: boolean) => {
+  const a = Math.abs(min), s = `${Math.floor(a / 60)}:${pad2(Math.round(a % 60))}`;
+  if (!signed) return s;
+  return min > 0 ? `+${s}` : min < 0 ? `-${s}` : "0:00";
+};
+function easter(y: number) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
+    f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
+    i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7,
+    m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31),
+    da = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(y, mo - 1, da);
+}
+function holidaysFor(mes: number, ano: number, emp: any) {
+  const map: any = {};
+  const add = (d: number, m: number, nome: string) => { if (m === mes) map[d] = nome; };
+  add(1, 1, "Confraternização Universal"); add(21, 4, "Tiradentes"); add(1, 5, "Dia do Trabalho");
+  add(7, 9, "Independência"); add(12, 10, "N. Sra. Aparecida"); add(2, 11, "Finados");
+  add(15, 11, "Proclamação da República"); add(25, 12, "Natal");
+  if (ano >= 2024) add(20, 11, "Consciência Negra (nacional)");
+  const p = easter(ano);
+  const off = (n: number) => new Date(p.getFullYear(), p.getMonth(), p.getDate() + n);
+  const ss = off(-2); add(ss.getDate(), ss.getMonth() + 1, "Sexta-feira Santa");
+  if (emp?.corpus !== false) { const cc = off(60); add(cc.getDate(), cc.getMonth() + 1, "Corpus Christi"); }
+  if (emp?.carnaval) { const c1 = off(-48), c2 = off(-47); add(c1.getDate(), c1.getMonth() + 1, "Carnaval"); add(c2.getDate(), c2.getMonth() + 1, "Carnaval"); }
+  (emp?.feriadosExtras || []).forEach((f: any) => add(+f.dia, +f.mes, f.nome || "Feriado local"));
+  return map;
+}
+const diasNoMes = (m: number, a: number) => new Date(a, m, 0).getDate();
+const OCORRENCIAS = ["", "FALTA (injustificada)", "ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"];
+const OC_ZERA = new Set(["ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"]);
+
+function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number) {
+  let worked = 0, incompleto = false, virada = false, suspeito = false;
+  ["m", "t", "e"].forEach((k) => {
+    const p = dia?.[k] || ["", ""];
+    const e = parseTime(p[0]), s = parseTime(p[1]);
+    if (e !== null && s !== null) {
+      let dur = s - e;
+      if (dur < 0) { dur += 1440; virada = true; }
+      if (dur === 0 || dur > 16 * 60) suspeito = true;
+      else worked += dur;
+    } else if ((e !== null) !== (s !== null)) incompleto = true;
+  });
+  let prev = 0;
+  const oc = dia?.oc || "";
+  if (feriado || OC_ZERA.has(oc)) prev = 0;
+  else if (wd === 0) prev = 0;
+  else if (wd === 6) prev = Math.round((jor.sab || 0) * 60);
+  else if (wd === 5) prev = Math.round((jor.sex ?? jor.sem) * 60);
+  else prev = Math.round((jor.sem || 0) * 60);
+  let saldo = worked - prev;
+  if (Math.abs(saldo) <= (tolMin || 0)) saldo = 0;
+  return { worked, prev, saldo, incompleto, virada, suspeito };
+}
+
+/* ================= STORAGE (localStorage) ================= */
+function stGet<T = any>(key: string, fb: T): T {
+  try {
+    if (typeof window === "undefined") return fb;
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fb;
+  } catch { return fb; }
+}
+function stSet(key: string, val: any) {
+  try { if (typeof window !== "undefined") window.localStorage.setItem(key, JSON.stringify(val)); }
+  catch (e) { console.error("storage", e); }
+}
+
+/* ================= MIGRAÇÕES ================= */
+const SCHEMA_VERSAO = 2;
+const migrarEmpresa = (e: any) => ({
+  cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false,
+  ...e,
+  feriadosExtras: Array.isArray(e?.feriadosExtras) ? e.feriadosExtras : [],
+  funcionarios: Array.isArray(e?.funcionarios) ? e.funcionarios : [],
+});
+const migrarFicha = (fx: any) => ({
+  funcionarioId: "", funcionario: "", status: "rascunho", fechadaEm: null,
+  ...fx,
+  dias: fx?.dias && typeof fx.dias === "object" ? fx.dias : {},
+  obs: Array.isArray(fx?.obs) ? fx.obs : [],
+  jornada: { sem: 8, sex: 8, sab: 4, tol: 10, confirmada: false, ...(fx?.jornada || {}) },
+});
+
+/* ================= IA — LEITURA DO CARTÃO ================= */
+async function lerCartaoIA(fotos: any[], mes: number, ano: number) {
+  const apiKey = stGet<string>("cp_ak", "");
+  if (!apiKey) throw new Error("Configure a chave da API Anthropic em Configurações antes de usar a leitura por IA.");
+  const prompt = `Você é o motor de leitura de um sistema de digitalização de cartões de ponto físicos brasileiros (escritório de contabilidade). Analise a(s) foto(s) do cartão e extraia as marcações.
+REGRAS OBRIGATÓRIAS:
+1. Leia LINHA POR LINHA, conferindo cada dia individualmente contra a imagem. NUNCA copie o padrão de um dia para outro — dias curtos aparecem em qualquer dia da semana.
+2. Carimbo impresso pelo relógio = alta confiança. Anotação MANUSCRITA a caneta, rasura ou correção por cima = transcreva e adicione um motivo curto em "inc".
+3. Cada dia tem até 3 pares [entrada,saída]: m (manhã), t (tarde), e (extra). Se existe entrada da tarde sem saída da tarde e a única marcação seguinte é uma saída solta, ela FECHA a tarde (turno contínuo) — só crie "e" quando houver ENTRADA de extra explícita no cartão.
+4. Par incompleto (só uma ponta legível): mantenha com null na ponta faltante e explique em "inc".
+5. NUNCA invente horário. Célula ilegível mesmo ampliando = null + motivo em "inc". Célula vazia = simplesmente omita.
+6. Contexto do usuário: mês ${mes}, ano ${ano}. Valide o padrão semanal (sábados curtos, domingos vazios); se o cartão contradisser o mês/ano, registre em "obs".
+7. Dias sem NENHUMA marcação: omita do objeto "dias".
+8. Turnos que viram a meia-noite: se a saída acontecer depois das 00:00 (ex.: 00:30), transcreva exatamente como está no cartão ("00:30") — não converta, não descarte e não trate como erro.
+Responda SOMENTE com JSON compacto em uma única linha, sem markdown, sem texto antes ou depois, neste formato:
+{"funcionario":string|null,"mes":number|null,"ano":number|null,"dias":{"5":{"m":["08:01","12:02"],"t":["13:30",null],"inc":["saída da tarde manuscrita"]}},"obs":[string]}
+Horários sempre "HH:MM". Omita chaves m/t/e sem nenhum valor. Motivos em "inc": máximo 5 palavras, sem aspas internas. Seja o mais compacto possível.`;
+  const content: any[] = fotos.map((f) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: f.b64 } }));
+  content.push({ type: "text", text: prompt });
+  const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-api-key": apiKey,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true",
     },
-    dias: {},
-    obs: [],
-    status: "rascunho",
-    fechadaEm: null,
+    body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 4000, messages: [{ role: "user", content }] })
+  });
+  const data: any = await resp.json().catch(() => ({}));
+  const corpoErro = JSON.stringify(data || {});
+  if (!resp.ok || data.error || data.type === "exceeded_limit") {
+    if (resp.status === 429 || corpoErro.includes("exceeded_limit") || corpoErro.includes("rate_limit")) {
+      throw new Error("Limite de uso do plano Claude atingido — a leitura por IA consome a mesma cota do chat. Enquanto isso, dá pra preencher a ficha manualmente e fechar depois.");
+    }
+    throw new Error(data?.error?.message || `Erro na API (HTTP ${resp.status})`);
+  }
+  const text = (data.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
+  const clean = text.replace(/```json|```/g, "").trim();
+  const i = clean.indexOf("{");
+  if (i < 0) throw new Error("A leitura não retornou dados estruturados. Tente novamente ou preencha manualmente.");
+  const j = clean.lastIndexOf("}");
+  const bruto = clean.slice(i, j > i ? j + 1 : undefined);
+  let dados: any, reparada = false;
+  try { dados = JSON.parse(bruto); }
+  catch { dados = repararJSON(bruto); reparada = true; }
+  return { dados, cortada: data.stop_reason === "max_tokens", reparada };
+}
+function fecharAberto(s: string) {
+  const pilha: string[] = []; let emStr = false, esc = false;
+  for (const ch of s) {
+    if (esc) { esc = false; continue; }
+    if (ch === "\\") { esc = true; continue; }
+    if (ch === '"') { emStr = !emStr; continue; }
+    if (emStr) continue;
+    if (ch === "{") pilha.push("}");
+    else if (ch === "[") pilha.push("]");
+    else if (ch === "}" || ch === "]") pilha.pop();
+  }
+  let out = s;
+  if (emStr) out += '"';
+  out = out.replace(/,\s*$/, "");
+  return out + pilha.reverse().join("");
+}
+function repararJSON(s: string): any {
+  for (let corte = s.length; corte > 1;) {
+    const i = s.lastIndexOf("}", corte - 1);
+    const k = s.lastIndexOf("]", corte - 1);
+    const fim = Math.max(i, k);
+    if (fim <= 0) break;
+    try { return JSON.parse(fecharAberto(s.slice(0, fim + 1))); } catch { corte = fim; }
+  }
+  throw new Error("A resposta da leitura veio corrompida. Tente ler de novo ou preencha manualmente.");
+}
+function redimensionar(file: File): Promise<{dataUrl: string; b64: string; name: string}> {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 1600, sc = Math.min(1, MAX / Math.max(img.width, img.height));
+        const c = document.createElement("canvas");
+        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+        c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+        const dataUrl = c.toDataURL("image/jpeg", 0.85);
+        res({ dataUrl, b64: dataUrl.split(",")[1], name: file.name });
+      };
+      img.onerror = () => rej(new Error(`Não consegui abrir "${file.name}". Use JPG ou PNG.`));
+      img.src = r.result as string;
+    };
+    r.onerror = () => rej(new Error("Falha ao ler o arquivo."));
+    r.readAsDataURL(file);
+  });
+}
+
+/* ================= FICHA VAZIA ================= */
+const novaFicha = (emp: any): any => {
+  const fu = emp?.funcionarios?.[0];
+  return {
+    id: "f" + Date.now(), empresaId: emp?.id || "",
+    funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
+    mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(),
+    ano: new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear(),
+    jornada: { sem: fu?.jSem ?? emp?.jSem ?? 8, sex: fu?.jSex ?? emp?.jSex ?? emp?.jSem ?? 8, sab: fu?.jSab ?? emp?.jSab ?? 4, tol: fu?.tol ?? emp?.tol ?? 10, confirmada: false },
+    dias: {}, obs: [], status: "rascunho", fechadaEm: null
   };
 };
 
-const empFormVazio = (): any => ({
-  nome: "", cidade: "", uf: "MT",
-  jSem: 8, jSex: 8, jSab: 4, tol: 10,
-  corpus: true, carnaval: false, feriadosExtras: [],
-});
+/* ================= DSR (provisório) ================= */
+const DSR_FORMULA_OFICIAL = false;
+function calcularDSR({ base, salario, diasUteis, diasDescanso }: any) {
+  const bs = +(base ?? salario) || 0, du = +diasUteis || 0, dd = +diasDescanso || 0;
+  if (du <= 0) return { valor: 0, provisorio: !DSR_FORMULA_OFICIAL, detalhe: "dias úteis inválidos" };
+  const valor = (bs / du) * dd;
+  return { valor, provisorio: !DSR_FORMULA_OFICIAL, detalhe: `${du} dias úteis · ${dd} descansos` };
+}
+const brl = (v: any) => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-export default function PontoApp({ userEmail }: { userEmail: string }) {
-  const qc = useQueryClient();
-  const empresasQ = useQuery({ queryKey: ["empresas"], queryFn: listEmpresas });
-  const fichasQ = useQuery({ queryKey: ["fichas"], queryFn: listFichas });
-  const empresas = empresasQ.data || [];
-  const fichas = fichasQ.data || [];
+/* ============ SEED — Lucky Star ============ */
+const SEED_LUCKY_EMPRESA = {
+  id: "e_luckystar", nome: "Lucky Star", cidade: "", uf: "MT",
+  jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [],
+  funcionarios: [
+    { id: "u_estela", nome: "Estela Martins", jSem: 8, jSex: 8, jSab: 4, tol: 10 },
+    { id: "u_luzineide", nome: "Luzineide", jSem: 8, jSex: 8, jSab: 4, tol: 10 },
+    { id: "u_ademilson", nome: "Ademilson Martins", jSem: 9, jSex: 8, jSab: 0, tol: 10 },
+    { id: "u_elian", nome: "Elian Haschel", jSem: 9, jSex: 8, jSab: 0, tol: 10 }
+  ]
+};
 
-  const invEmp = () => qc.invalidateQueries({ queryKey: ["empresas"] });
-  const invFic = () => qc.invalidateQueries({ queryKey: ["fichas"] });
+/* ================= MINI-CALCULADORA ================= */
+function MiniCalc({ calc, setCalc }: any) {
+  const entrar = (d: string) => setCalc((c: any) => {
+    if (c.novo) return { ...c, tela: d === "." ? "0." : d, novo: false };
+    if (d === "." && c.tela.includes(".")) return c;
+    return { ...c, tela: c.tela.length < 14 ? (c.tela === "0" && d !== "." ? d : c.tela + d) : c.tela };
+  });
+  const aplicar = (a: number, b: number, op: string) => {
+    if (op === "+") return a + b; if (op === "-") return a - b;
+    if (op === "*") return a * b; if (op === "/") return b === 0 ? a : a / b;
+    return b;
+  };
+  const operar = (op: string) => setCalc((c: any) => {
+    const atual = parseFloat(c.tela) || 0;
+    if (c.acc == null) return { ...c, acc: atual, op, novo: true };
+    if (c.novo) return { ...c, op };
+    const r = aplicar(c.acc, atual, c.op);
+    return { ...c, tela: String(r), acc: r, op, novo: true };
+  });
+  const igual = () => setCalc((c: any) => {
+    if (c.op == null || c.acc == null) return { ...c, novo: true };
+    const r = aplicar(c.acc, parseFloat(c.tela) || 0, c.op);
+    return { ...c, tela: String(Math.round(r * 100) / 100), acc: null, op: null, novo: true };
+  });
+  const limpar = () => setCalc((c: any) => ({ ...c, tela: "0", acc: null, op: null, novo: true }));
+  const B = ({ children, onClick, cls }: any) => <button type="button" className={`mc-btn ${cls || ""}`} onClick={onClick}>{children}</button>;
+  return (
+    <div className="minicalc">
+      <div className="mc-tela">{calc.tela}</div>
+      <div className="mc-grid">
+        <B cls="mc-fn" onClick={limpar}>C</B>
+        <B cls="mc-fn" onClick={() => setCalc((c: any) => ({ ...c, tela: c.tela.length > 1 ? c.tela.slice(0, -1) : "0", novo: c.tela.length <= 1 }))}>⌫</B>
+        <B cls="mc-op" onClick={() => operar("/")}>÷</B>
+        <B cls="mc-op" onClick={() => operar("*")}>×</B>
+        <B onClick={() => entrar("7")}>7</B><B onClick={() => entrar("8")}>8</B><B onClick={() => entrar("9")}>9</B>
+        <B cls="mc-op" onClick={() => operar("-")}>−</B>
+        <B onClick={() => entrar("4")}>4</B><B onClick={() => entrar("5")}>5</B><B onClick={() => entrar("6")}>6</B>
+        <B cls="mc-op" onClick={() => operar("+")}>+</B>
+        <B onClick={() => entrar("1")}>1</B><B onClick={() => entrar("2")}>2</B><B onClick={() => entrar("3")}>3</B>
+        <B cls="mc-eq" onClick={igual}>=</B>
+        <B onClick={() => entrar("0")}>0</B><B onClick={() => entrar(".")}>,</B>
+      </div>
+    </div>
+  );
+}
 
-  const [view, setView] = useState<"lancar" | "empresas" | "fichas">("lancar");
-  const [draft, setDraft] = useState<Ficha | null>(null);
-  const [fotos, setFotos] = useState<Foto[]>([]);
+/* ================= APP ================= */
+export default function PontoApp(_props: { userEmail?: string }) {
+  const [view, setView] = useState<any>("painel");
+  const [empresas, setEmpresas] = useState<any[] | null>(null);
+  const [fichas, setFichas] = useState<any[] | null>(null);
+  const [draft, setDraft] = useState<any>(null);
+  const [fotos, setFotos] = useState<any[]>([]);
   const [lendo, setLendo] = useState(false);
   const [erroIA, setErroIA] = useState("");
-  const [editEmp, setEditEmp] = useState<Empresa | null>(null);
+  const [editEmp, setEditEmp] = useState<any>(null);
   const [verFotos, setVerFotos] = useState(false);
   const [fechadaAgora, setFechadaAgora] = useState(false);
-  const [tema, setTema] = useState<"claro" | "escuro">(
-    () => (typeof window !== "undefined" && localStorage.getItem("cp_tema") === "escuro") ? "escuro" : "claro"
-  );
+  const [tema, setTema] = useState<"claro" | "escuro">("claro");
   const [gaveta, setGaveta] = useState<string | null>(null);
   const [funcForm, setFuncForm] = useState<any>(null);
   const [salvarNoCadastro, setSalvarNoCadastro] = useState(true);
-  const [confirmar, setConfirmar] = useState<{ msg: string; acao: () => void } | null>(null);
+  const [confirmar, setConfirmar] = useState<any>(null);
   const pedirConfirmacao = (msg: string, acao: () => void) => setConfirmar({ msg, acao });
   const [gavFicha, setGavFicha] = useState<string | null>(null);
+  const [sideAberta, setSideAberta] = useState(true);
+  const [buscaFicha, setBuscaFicha] = useState("");
+  const [avisoRecibo, setAvisoRecibo] = useState("");
+  const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
+  const [avisoBackup, setAvisoBackup] = useState("");
+  const [rapido, setRapido] = useState<any>(null);
+  const [msgRapido, setMsgRapido] = useState("");
+  const [ocorLote, setOcorLote] = useState<any>(null);
+  useEffect(() => { setRapido(null); setMsgRapido(""); setOcorLote(null); }, [draft?.id]);
+  const [extr, setExtr] = useState<any>({ empresaId: "", funcionarioId: "" });
+  const [compFech, setCompFech] = useState(() => { const h = new Date(); const m = h.getMonth() === 0 ? 12 : h.getMonth(); const a = h.getMonth() === 0 ? h.getFullYear() - 1 : h.getFullYear(); return { mes: m, ano: a }; });
+  const [recibo, setRecibo] = useState<any>({ empresaId: "", funcNome: "", funcId: "", salario: "", comissao: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, descManual: false, descDias: "", descHoras: "", jornadaMes: 220, modoDiaria: false, qtdDiarias: "", valorDiaria: "" });
+  const [calc, setCalc] = useState({ aberta: false, tela: "0", acc: null as any, op: null as any, novo: true });
+  const [dsrCalc, setDsrCalc] = useState<any>({ salario: "", diasUteis: 25, diasDescanso: 5 });
+  const [cfgAberto, setCfgAberto] = useState(false);
+  const [cfgKey, setCfgKey] = useState("");
 
+  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[] });
   const [empForm, setEmpForm] = useState<any>(empFormVazio());
   const [efDia, setEfDia] = useState(""); const [efMes, setEfMes] = useState(""); const [efNome, setEfNome] = useState("");
+  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); }, [editEmp]);
+
   useEffect(() => {
-    setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [] } : empFormVazio());
-    setEfDia(""); setEfMes(""); setEfNome("");
-  }, [editEmp]);
+    const versaoLida = stGet("cp_versao", 1);
+    let emps = stGet<any[]>("cp_empresas", []).map(migrarEmpresa);
+    const fxs = stGet<any[]>("cp_fichas", []).map(migrarFicha);
+    const jaSemeado = stGet("cp_seed_lucky", false);
+    if (!jaSemeado) {
+      if (!emps.some((e) => (e.nome || "").trim().toLowerCase() === "lucky star")) {
+        emps = [...emps, SEED_LUCKY_EMPRESA].sort((a: any, b: any) => a.nome.localeCompare(b.nome));
+      }
+      stSet("cp_seed_lucky", true);
+    }
+    if (versaoLida !== SCHEMA_VERSAO || !jaSemeado) {
+      stSet("cp_empresas", emps); stSet("cp_fichas", fxs); stSet("cp_versao", SCHEMA_VERSAO);
+    }
+    setEmpresas(emps);
+    setFichas(fxs);
+    setTema(stGet("cp_tema", "claro"));
+    setSideAberta(stGet("cp_side", true));
+    setCfgKey(stGet("cp_ak", ""));
+  }, []);
 
-  const alternarTema = () => {
-    const t = tema === "claro" ? "escuro" : "claro";
-    setTema(t);
-    try { localStorage.setItem("cp_tema", t); } catch {}
+  const alternarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; setTema(t); stSet("cp_tema", t); };
+  const salvarEmpresas = (arr: any[]) => { setEmpresas(arr); stSet("cp_empresas", arr); };
+  const salvarFichas = (arr: any[]) => { setFichas(arr); stSet("cp_fichas", arr); };
+  const empresaDo = (f: any) => empresas?.find((e) => e.id === f?.empresaId);
+
+  const salvarFuncionario = (empresaId: string, func: any, removerId?: string) => {
+    if (!empresas) return;
+    const arr = empresas.map((e) => {
+      if (e.id !== empresaId) return e;
+      let fs = [...(e.funcionarios || [])];
+      if (removerId) fs = fs.filter((x: any) => x.id !== removerId);
+      else { fs = fs.filter((x: any) => x.id !== func.id); fs.push(func); fs.sort((a: any, b: any) => a.nome.localeCompare(b.nome)); }
+      return { ...e, funcionarios: fs };
+    });
+    salvarEmpresas(arr);
   };
 
-  const empresaDo = (f: Ficha | null) => empresas.find((e) => e.id === f?.empresaId) || null;
-
-  // ---------- MUTATIONS ----------
-  const mUpsertEmp = useMutation({ mutationFn: (e: Empresa) => upsertEmpresa(e), onSuccess: invEmp });
-  const mDeleteEmp = useMutation({ mutationFn: (id: string) => deleteEmpresa(id), onSuccess: () => { invEmp(); invFic(); } });
-  const mUpsertFunc = useMutation({
-    mutationFn: ({ empresaId, f }: { empresaId: string; f: Funcionario }) => upsertFuncionario(empresaId, f),
-    onSuccess: invEmp,
-  });
-  const mDeleteFunc = useMutation({ mutationFn: (id: string) => deleteFuncionario(id), onSuccess: invEmp });
-  const mUpsertFicha = useMutation({ mutationFn: (f: Ficha) => upsertFicha(f), onSuccess: invFic });
-  const mDeleteFicha = useMutation({ mutationFn: (id: string) => deleteFicha(id), onSuccess: invFic });
-
-  const lerCartaoFn = useServerFn(lerCartaoIA);
-
-  const salvarFuncionario = async (empresaId: string, func: Funcionario | null, removerId?: string) => {
-    if (removerId) await mDeleteFunc.mutateAsync(removerId);
-    else if (func) await mUpsertFunc.mutateAsync({ empresaId, f: func });
-  };
-
-  const totaisDe = (fx: Ficha) => {
+  const totaisDe = (fx: any) => {
     if (fx.totais) return fx.totais;
     const emp = empresaDo(fx); const fer = holidaysFor(fx.mes, fx.ano, emp);
     let tw = 0, tp = 0, ex = 0, fa = 0;
     for (let d = 1; d <= diasNoMes(fx.mes, fx.ano); d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
       const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol);
-      tw += c.worked; tp += c.prev;
-      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      tw += c.worked; tp += c.prev; if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
     }
     return { tw, tp, liq: tw - tp, ex, fa };
   };
 
-  if (empresasQ.isLoading || fichasQ.isLoading) {
-    return (
-      <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`}>
-        <style>{PONTO_CSS}</style>
-        <div className="cp-wrap"><div className="empty">
-          <Loader2 size={22} style={{ animation: "spin 1s linear infinite" }} />
-          <p>Carregando dados salvos…</p>
-        </div></div>
-      </div>
-    );
-  }
-  if (empresasQ.isError || fichasQ.isError) {
-    return (
-      <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`}>
-        <style>{PONTO_CSS}</style>
-        <div className="cp-wrap"><div className="empty">
-          <AlertTriangle size={22} />
-          <p>Não consegui carregar os dados. Recarregue a página.</p>
-        </div></div>
-      </div>
-    );
+  const reciboSecaoHTML = ({ empN, cidade, nome, total, composicao, ref, hoje, cnpj }: any) => {
+    const via = (etiqueta: string) => `
+  <div class="via">
+    <div class="via-tag">${etiqueta}</div>
+    <h1>RECIBO DE PAGAMENTO</h1><hr class="rule">
+    <p class="valor">Valor: ${brl(total)}</p>
+    <p class="corpo">Eu, <strong>${nome}</strong>, declaro ter recebido de <strong>${empN}</strong>${cnpj ? ` (${cnpj})` : ""} a importância de <strong>${brl(total)}</strong>${composicao}, referente a ${ref}, dando plena, geral e irrevogável quitação pelo valor discriminado.</p>
+    <p class="data">${cidade ? cidade + ", " : ""}${hoje}.</p>
+    <div class="assinaturas">
+      <div class="assin"><div class="linha"></div>${nome}<div class="sub">Empregado(a)</div></div>
+    </div>
+  </div>`;
+    return `
+<div class="doc pg">
+  ${via("1ª VIA — EMPREGADOR")}
+  <div class="corte"><span>✂ recorte aqui</span></div>
+  ${via("2ª VIA — EMPREGADO")}
+</div>`;
+  };
+
+  const abrirJanelaRecibos = (titulo: string, secoes: string) => {
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${titulo}</title>
+<style>
+  @page{size:A4;margin:16mm}
+  *{font-family:Arial,Helvetica,sans-serif;color:#111;box-sizing:border-box}
+  body{margin:0}
+  .doc{max-width:178mm;margin:0 auto}
+  .pg{page-break-after:always}
+  .pg:last-of-type{page-break-after:auto}
+  .via{padding:4mm 0}
+  .via-tag{font-family:Arial,sans-serif;font-size:9px;letter-spacing:1.5px;color:#666;text-align:right;margin-bottom:6px}
+  h1{font-size:19px;letter-spacing:2px;text-align:center;margin:0 0 4px;font-family:Arial,sans-serif}
+  .rule{border:none;border-top:1.5px solid #111;margin:8px 0 22px}
+  .valor{font-size:16px;font-weight:bold;margin:0 0 18px}
+  .corpo{font-size:13.5px;line-height:1.9;text-align:justify;margin:0 0 34px}
+  .data{font-size:13.5px;margin:0 0 42px}
+  .assinaturas{display:flex;gap:16mm;justify-content:flex-start}
+  .assin{width:80mm;font-size:12.5px;text-align:center}
+  .assin .linha{border-top:1px solid #111;margin-bottom:6px}
+  .assin .sub{font-size:10px;color:#555;margin-top:2px}
+  .corte{border-top:1px dashed #999;text-align:center;margin:6mm 0;position:relative}
+  .corte span{font-family:Arial,sans-serif;font-size:9px;color:#999;background:#fff;padding:0 8px;position:relative;top:-7px}
+  .noprint{margin:22px auto;display:block;padding:10px 18px;font-family:Arial,sans-serif;cursor:pointer}
+  @media print{.noprint{display:none}.corte{page-break-inside:avoid}}
+</style></head><body>${secoes}
+<button class="noprint" onclick="window.print()">Imprimir / Salvar em PDF</button>
+<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script></body></html>`;
+    const w = window.open("", "_blank");
+    if (w) { w.document.write(html); w.document.close(); return true; }
+    try {
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(titulo || "recibo").replace(/[^\w\s-]/g, "").replace(/\s+/g, "_")}.html`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      setAvisoRecibo("O navegador bloqueou a janela, então baixei o recibo como arquivo. Abra o arquivo baixado (dois cliques) — ele já abre a janela de impressão pra salvar em PDF.");
+      return true;
+    } catch {
+      setAvisoRecibo("Não consegui abrir nem baixar o recibo. Verifique as permissões do navegador e tente de novo.");
+      return false;
+    }
+  };
+
+  /* ---- Ainda dentro do App: guardas de carregamento ---- */
+  const cssTag = <style>{PONTO_CSS + "@keyframes spin{to{transform:rotate(360deg)}}"}</style>;
+  if (empresas === null || fichas === null) {
+    return (<div className="cp-app">{cssTag}
+      <div className="cp-wrap"><div className="empty"><Loader2 size={22} style={{ animation: "spin 1s linear infinite" }} /><p>Carregando dados salvos…</p></div></div></div>);
   }
 
-  // ---------- Ações da ficha (draft) ----------
-  const setDia = (d: number, patch: any) =>
-    setDraft((f) => f ? ({
-      ...f,
-      dias: {
-        ...f.dias,
-        [d]: { ...(f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false }), ...patch },
-      },
-    }) : f);
-
-  const setPar = (d: number, k: "m" | "t" | "e", i: number, v: string) =>
-    setDraft((f) => {
-      if (!f) return f;
-      const dia: any = f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
-      const par = [...(dia[k] || ["", ""])];
-      par[i] = v;
-      return { ...f, dias: { ...f.dias, [d]: { ...dia, [k]: par } } };
-    });
+  /* ---------- ações da ficha ---------- */
+  const setDia = (d: number, patch: any) => setDraft((f: any) => ({ ...f, dias: { ...f.dias, [d]: { ...(f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false }), ...patch } } }));
+  const setPar = (d: number, k: string, i: number, v: string) => setDraft((f: any) => {
+    const dia = f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
+    const par = [...(dia[k] || ["", ""])]; par[i] = v;
+    return { ...f, dias: { ...f.dias, [d]: { ...dia, [k]: par } } };
+  });
 
   async function executarLeitura() {
-    if (!draft) return;
     setErroIA(""); setLendo(true);
     try {
-      const { dados: out, cortada, reparada } = await lerCartaoFn({
-        data: { fotos: fotos.map((f) => f.b64), mes: draft.mes, ano: draft.ano },
-      }) as any;
-      const dias: Record<string, any> = {};
-      Object.entries((out.dias || {}) as Record<string, any>).forEach(([d, v]: any) => {
+      const { dados: out, cortada, reparada } = await lerCartaoIA(fotos, draft.mes, draft.ano);
+      const dias: any = {};
+      Object.entries(out.dias || {}).forEach(([d, v]: any) => {
         if (+d < 1 || +d > diasNoMes(draft.mes, draft.ano)) return;
         dias[d] = {
           m: [(v.m?.[0]) || "", (v.m?.[1]) || ""],
           t: [(v.t?.[0]) || "", (v.t?.[1]) || ""],
           e: [(v.e?.[0]) || "", (v.e?.[1]) || ""],
-          oc: "", inc: v.inc || [], ok: false,
+          oc: "", inc: v.inc || [], ok: false
         };
       });
-      const obs: string[] = [...(out.obs || [])];
+      const obs = [...(out.obs || [])];
       if (cortada || reparada) {
         const lidos = Object.keys(dias).map(Number);
         const maxDia = lidos.length ? Math.max(...lidos) : 0;
         if (maxDia) dias[maxDia].inc = [...(dias[maxDia].inc || []), "leitura cortada aqui — confira"];
-        obs.unshift(`A resposta da leitura foi ${cortada ? "cortada pelo limite" : "recuperada de um corte"}${maxDia ? ` — aproveitei os dias completos até o dia ${maxDia}` : ""}. Confira o fim do mês contra a foto e, se faltarem dias, rode a leitura de novo.`);
+        obs.unshift(`A resposta da leitura foi ${cortada ? "cortada pelo limite de tamanho" : "recuperada de um corte"}${maxDia ? ` — aproveitei os dias completos até o dia ${maxDia}` : ""}. Confira o fim do mês contra a foto.`);
       }
       if (out.mes && out.mes !== draft.mes) obs.unshift(`A IA leu mês ${out.mes} no cartão, diferente do selecionado (${draft.mes}). Confira.`);
       if (out.ano && out.ano !== draft.ano) obs.unshift(`A IA leu ano ${out.ano} no cartão, diferente do selecionado (${draft.ano}). Confira.`);
-      setDraft((f) => f ? ({ ...f, dias, obs, funcionario: f.funcionario || out.funcionario || "" }) : f);
-    } catch (e: any) { setErroIA(e?.message || String(e)); }
+      setDraft((f: any) => ({ ...f, dias, obs, funcionario: f.funcionario || out.funcionario || "" }));
+    } catch (e: any) { setErroIA(e.message || String(e)); }
     setLendo(false);
   }
 
-  async function fecharPonto(totais: any) {
-    if (!draft) return;
-    const fx: Ficha = { ...draft, status: "fechada", fechadaEm: new Date().toISOString(), totais };
-    const saved = await mUpsertFicha.mutateAsync(fx);
-    setDraft(saved); setFechadaAgora(true);
+  function fecharPonto(totais: any) {
+    const fx = { ...draft, status: "fechada", fechadaEm: new Date().toISOString(), totais };
+    const arr = fichas!.filter((f) => f.id !== fx.id); arr.unshift(fx);
+    salvarFichas(arr); setDraft(fx); setFechadaAgora(true);
   }
 
-  async function salvarRascunho() {
-    if (!draft) return;
-    const saved = await mUpsertFicha.mutateAsync(draft);
-    setDraft(saved);
+  function montarAba(f: any) {
+    const emp = empresaDo(f) || {} as any;
+    const fer = holidaysFor(f.mes, f.ano, emp);
+    const nDias = diasNoMes(f.mes, f.ano);
+    const jor = f.jornada || {};
+    const ws: any = {};
+    const merges: any[] = [];
+    const put = (r: number, c: number, cell: any) => { ws[XLSX.utils.encode_cell({ r: r - 1, c: c - 1 })] = cell; };
+    const txt = (v: any) => ({ t: "s", v });
+    const num = (v: any, z?: any) => ({ t: "n", v, z });
+    const fx = (formula: string, z?: any, t?: any) => ({ t: t || "n", v: t === "s" ? "" : 0, f: formula, z });
+    const tempo = (str: any) => { const m = parseTime(str); return m == null ? null : m / 1440; };
+    merges.push({ s: { r: 0, c: 0 }, e: { r: 0, c: 10 } });
+    put(1, 1, txt(`CARTÃO DE PONTO — ${(f.funcionario || "").toUpperCase()} — ${MESES[f.mes - 1].toUpperCase()}/${f.ano}`));
+    put(2, 1, txt("Funcionário:"));
+    merges.push({ s: { r: 1, c: 1 }, e: { r: 1, c: 5 } });
+    put(2, 2, txt(f.funcionario || ""));
+    put(3, 1, txt("Empresa:"));
+    merges.push({ s: { r: 2, c: 1 }, e: { r: 2, c: 5 } });
+    put(3, 2, txt(`${emp.nome || ""}${emp.cidade ? " — " + emp.cidade + "/" + (emp.uf || "") : ""}`));
+    put(1, 13, txt("PARÂMETROS (ajustáveis)"));
+    put(2, 13, txt("Jornada Seg–Qui (h):")); put(2, 14, num(+jor.sem || 0));
+    put(3, 13, txt("Jornada Sábado (h):")); put(3, 14, num(+jor.sab || 0));
+    put(4, 13, txt("Tolerância diária (min):")); put(4, 14, num(+jor.tol || 0));
+    put(5, 13, txt("Jornada Sexta (h):")); put(5, 14, num(+(jor.sex ?? jor.sem) || 0));
+    put(6, 13, txt("Regra CLT: até 5 min de variação em cada marcação, limitado a este total por dia — Súmula 366/TST."));
+    const HEADS = ["Data", "Dia da Semana", "Entrada Manhã", "Saída Manhã", "Entrada Tarde", "Saída Tarde", "Entrada Extra", "Saída Extra", "Horas Trabalhadas", "Jornada Prevista", "Saldo do Dia (c/ tolerância)"];
+    HEADS.forEach((h, i) => put(4, i + 1, txt(h)));
+    put(4, 12, txt("Aux"));
+    const start = 5;
+    for (let d = 1; d <= nDias; d++) {
+      const r = start + d - 1;
+      const dia = f.dias?.[d];
+      const oc = dia?.oc || "";
+      const temBatida = !!(dia && ["m", "t", "e"].some((k) => dia[k]?.[0] || dia[k]?.[1]));
+      put(r, 1, { t: "d", v: new Date(f.ano, f.mes - 1, d), z: "dd/mm/yyyy" });
+      put(r, 2, fx(`CHOOSE(WEEKDAY(A${r}),"Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado")`, "@", "s"));
+      const raw = `(I${r}-J${r})`, tolr = `($N$4/1440)`;
+      const adj = `IF(ABS(${raw})<=${tolr},0,${raw})`;
+      const prevFx = `IF(WEEKDAY(A${r})=1,0,IF(WEEKDAY(A${r})=7,$N$3/24,IF(WEEKDAY(A${r})=6,$N$5/24,$N$2/24)))`;
+      const jPrev = fer[d] ? num(0, "[h]:mm") : fx(prevFx, "[h]:mm");
+      const faltaInj = oc === "FALTA (injustificada)";
+      const ocLabel = oc && !faltaInj ? oc : (!oc && fer[d] && !temBatida ? `FERIADO (${fer[d]})` : null);
+      if (ocLabel || faltaInj) {
+        merges.push({ s: { r: r - 1, c: 2 }, e: { r: r - 1, c: 7 } });
+        put(r, 3, txt(faltaInj ? oc : ocLabel));
+        put(r, 9, num(0, "[h]:mm"));
+        put(r, 10, faltaInj ? jPrev : num(0, "[h]:mm"));
+      } else {
+        const px: any = { m: [3, 4], t: [5, 6], e: [7, 8] };
+        Object.keys(px).forEach((k) => {
+          const vi = tempo(dia?.[k]?.[0]); const vo = tempo(dia?.[k]?.[1]);
+          if (vi != null) put(r, px[k][0], num(vi, "hh:mm"));
+          if (vo != null) put(r, px[k][1], num(vo, "hh:mm"));
+        });
+        put(r, 9, fx(`IF(AND(C${r}="",D${r}="",E${r}="",F${r}="",G${r}="",H${r}=""),"",IF(AND(C${r}<>"",D${r}<>""),MOD(D${r}-C${r},1),0)+IF(AND(E${r}<>"",F${r}<>""),MOD(F${r}-E${r},1),0)+IF(AND(G${r}<>"",H${r}<>""),MOD(H${r}-G${r},1),0))`, "[h]:mm"));
+        put(r, 10, jPrev);
+      }
+      put(r, 11, fx(`IF(I${r}="",IF(J${r}=0,"0:00","-"&TEXT(J${r},"[h]:mm")),IF((${adj})=0,"0:00",IF((${adj})<0,"-","+")&TEXT(ABS(${adj}),"[h]:mm")))`, "@", "s"));
+      put(r, 12, fx(`IF(I${r}="",-J${r}*24,(${adj})*24)`, "0.00"));
+    }
+    const last = start + nDias - 1;
+    const sr = last + 2;
+    merges.push({ s: { r: sr - 1, c: 0 }, e: { r: sr - 1, c: 1 } });
+    put(sr, 1, txt("RESUMO DO MÊS"));
+    put(sr + 1, 1, txt("Total Horas Trabalhadas:")); put(sr + 1, 2, fx(`SUM(I${start}:I${last})`, "[h]:mm"));
+    put(sr + 2, 1, txt("Total Horas Previstas:")); put(sr + 2, 2, fx(`SUM(J${start}:J${last})`, "[h]:mm"));
+    put(sr + 3, 1, txt("Saldo Final (horas):")); put(sr + 3, 2, fx(`SUM(L${start}:L${last})`, "0.00"));
+    put(sr + 4, 1, txt("Saldo Final (hh:mm):")); put(sr + 4, 2, fx(`IF(B${sr + 3}<0,"-","+")&TEXT(ABS(B${sr + 3})/24,"[h]:mm")`, "@", "s"));
+    put(sr + 5, 1, txt("Situação:")); put(sr + 5, 2, fx(`IF(B${sr + 3}>0,"Horas extras",IF(B${sr + 3}<0,"Horas faltantes","Em dia"))`, "@", "s"));
+    const dr = sr + 7;
+    merges.push({ s: { r: dr - 1, c: 0 }, e: { r: dr - 1, c: 1 } });
+    put(dr, 1, txt("EXTRAS E FALTAS (sem compensar entre si)"));
+    put(dr + 1, 1, txt("Total Horas Extras:")); put(dr + 1, 2, fx(`SUMIF(L${start}:L${last},">0")/24`, "[h]:mm"));
+    put(dr + 2, 1, txt("Total Horas Faltantes:")); put(dr + 2, 2, fx(`ABS(SUMIF(L${start}:L${last},"<0"))/24`, "[h]:mm"));
+    ws["!ref"] = `A1:N${dr + 2}`;
+    ws["!merges"] = merges;
+    ws["!cols"] = [{ wch: 12 }, { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 16 }, { wch: 15 }, { wch: 14 }, { wch: 6, hidden: true }, { wch: 20 }, { wch: 8 }];
+    return { ws };
   }
-
-  const signOut = async () => {
-    await qc.cancelQueries();
-    qc.clear();
-    await supabase.auth.signOut();
-    window.location.replace("/auth");
+  const nomeAbaLimpo = (t: any) => String(t || "Ponto").replace(/[\\/?*\[\]:]/g, "").slice(0, 28) || "Ponto";
+  function exportXLSX(f: any) {
+    const emp = empresaDo(f) || {} as any;
+    const { ws } = montarAba(f);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, nomeAbaLimpo(f.funcionario));
+    XLSX.writeFile(wb, `ponto_${(emp.nome || "empresa").replace(/\s+/g, "_")}_${(f.funcionario || "func").replace(/\s+/g, "_")}_${pad2(f.mes)}_${f.ano}.xlsx`);
+  }
+  function exportMes(emp: any, lista: any[], mes: number, ano: number) {
+    const wb = XLSX.utils.book_new();
+    const usados: any = {};
+    [...lista].sort((a, b) => (a.funcionario || "").localeCompare(b.funcionario || "")).forEach((f) => {
+      const { ws } = montarAba(f);
+      let nome = nomeAbaLimpo(f.funcionario);
+      if (usados[nome] != null) { usados[nome] += 1; nome = `${nome.slice(0, 25)}_${usados[nome]}`; } else usados[nome] = 0;
+      XLSX.utils.book_append_sheet(wb, ws, nome);
+    });
+    XLSX.writeFile(wb, `ponto_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}_todas.xlsx`);
+  }
+  function exportResumoMes(emp: any, lista: any[], mes: number, ano: number) {
+    const rows: any[] = [
+      ["RESUMO MENSAL DE PONTO"],
+      [`Empresa: ${emp?.nome || "—"}  ·  ${emp?.cidade || ""}/${emp?.uf || ""}`],
+      [`Competência: ${MESES[mes - 1]}/${ano}`],
+      ["Tolerância diária conforme Súmula 366 TST · extras e faltas sem compensar entre si"],
+      [],
+      ["Funcionário", "Trabalhado", "Previsto", "Extras", "Faltas", "Saldo", "Situação", "Status da ficha"]
+    ];
+    let tw = 0, tp = 0, tex = 0, tfa = 0;
+    [...lista].sort((a, b) => (a.funcionario || "").localeCompare(b.funcionario || "")).forEach((f) => {
+      const t = totaisDe(f);
+      tw += t.tw; tp += t.tp; tex += t.ex; tfa += t.fa;
+      rows.push([f.funcionario || "—", fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.fa), fmtHM(t.liq, true),
+        t.liq > 0 ? "Horas extras" : t.liq < 0 ? "Horas faltantes" : "Em dia",
+        f.status === "fechada" ? "Fechada" : "Rascunho"]);
+    });
+    rows.push([]);
+    rows.push(["TOTAL", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = [{ wch: 28 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Resumo");
+    XLSX.writeFile(wb, `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`);
+  }
+  const abrirLancamento = (emp: any, fu: any, mes: number, ano: number) => {
+    setDraft({
+      id: "f" + Date.now(), empresaId: emp.id,
+      funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
+      mes, ano,
+      jornada: { sem: fu?.jSem ?? emp.jSem, sex: fu?.jSex ?? emp.jSex, sab: fu?.jSab ?? emp.jSab, tol: fu?.tol ?? emp.tol, confirmada: false },
+      dias: {}, obs: [], status: "rascunho", fechadaEm: null
+    });
+    setFotos([]); setFechadaAgora(false); setErroIA(""); setView("lancar");
   };
 
-  const Header = (
-    <header className="cp-top">
-      <div className="cp-brand">
-        <span className="lbl">Escritório · Apuração de ponto · {userEmail}</span>
-        <h1>Cartão de Ponto → Folha</h1>
-      </div>
-      <nav className="tabs" aria-label="Seções">
-        {([["lancar", "Lançar ponto"], ["empresas", "Empresas"], ["fichas", "Fichas"]] as const).map(([k, n]) => (
-          <button key={k} className={`tab ${view === k ? "on" : ""}`} onClick={() => { setView(k); setEditEmp(null); }}>{n}</button>
-        ))}
-        <button className="theme-btn" aria-label="Alternar modo noturno" title="Modo noturno" onClick={alternarTema}>
-          {tema === "escuro" ? <Sun size={14} /> : <Moon size={14} />}
+  /* ================= NAV / SIDEBAR ================= */
+  const NAV: any[] = [
+    { setor: "", itens: [
+      ["painel", "Painel", LayoutDashboard],
+    ]},
+    { setor: "Departamento Pessoal", itens: [
+      ["lancar", "Lançar ponto", Camera],
+      ["empresas", "Empresas", Building2],
+      ["fichas", "Fichas", CalendarDays],
+      ["fechamento", "Fechamento do mês", CalendarCheck],
+      ["extrato", "Extrato do funcionário", History],
+      ["recibos", "Recibos", Receipt],
+      ["dsr", "Calculadora DSR", Calculator],
+    ]},
+    { setor: "Próximos módulos", itens: [
+      ["contabil", "Contábil", Landmark, { travado: true }],
+      ["fiscal", "Fiscal", Percent, { travado: true }],
+      ["rural", "Rural", Tractor, { travado: true }],
+    ]},
+    { setor: "Sistema", itens: [
+      ["backup", "Backup e dados", Database],
+      ["config", "Configurações", Key],
+    ]},
+  ];
+  const CTX: any = {
+    painel: ["Painel", "Visão geral do escritório"],
+    lancar: ["Lançar ponto", "Da foto do cartão à apuração conferida"],
+    empresas: ["Empresas", "Gaveteiro de clientes e funcionários"],
+    fichas: ["Fichas", "Apurações arquivadas por empresa e mês"],
+    recibos: ["Recibos", "Emissão de recibo de pagamento em PDF"],
+    dsr: ["Calculadora DSR", "Descanso semanal remunerado"],
+    fechamento: ["Fechamento do mês", "Quem já fechou e quem falta na competência"],
+    extrato: ["Extrato do funcionário", "Banco de horas acumulado, mês a mês"],
+    backup: ["Backup e dados", "Exportar e restaurar tudo em um arquivo"],
+    config: ["Configurações", "Chave da IA e preferências locais"],
+  };
+
+  const Sidebar = (
+    <aside className={`side ${sideAberta ? "" : "collapsed"}`}>
+      <div className="side-top">
+        <div className="logo"><span>P</span></div>
+        <span className="brand-txt logo-name">Ponto.Folha</span>
+        <button className="side-toggle" aria-label={sideAberta ? "Recolher menu" : "Expandir menu"} title={sideAberta ? "Recolher" : "Expandir"}
+          onClick={() => { const v = !sideAberta; setSideAberta(v); stSet("cp_side", v); }}>
+          {sideAberta ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
         </button>
-        <button className="theme-btn" aria-label="Sair" title="Sair" onClick={signOut}><LogOut size={14} /></button>
+      </div>
+      <button className="acct" title="Escritório Contábil">
+        <span className="acct-badge">E</span>
+        <span className="acct-name brand-txt">Escritório Contábil</span>
+        <ChevronDown size={15} className="brand-txt acct-caret" />
+      </button>
+      <nav className="nav-list">
+        {NAV.map(({ setor, itens }: any, si: number) => (
+          <div key={setor || `s${si}`} className="nav-sector">
+            {setor ? <div className="nav-sector-lbl brand-txt">{setor}</div> : null}
+            {itens.map(([k, n, Icon, opts]: any) => opts?.travado ? (
+              <button key={k} className="nav-item locked" aria-disabled="true"
+                title="Módulo em desenvolvimento — chega nas próximas fases do sistema">
+                <Icon size={18} /> <span className="txt brand-txt">{n}</span>
+                <Lock size={13} className="lockic" />
+              </button>
+            ) : (
+              <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
+                onClick={() => { setView(k); setEditEmp(null); }}>
+                <Icon size={18} /> <span className="txt brand-txt">{n}</span>
+              </button>
+            ))}
+          </div>
+        ))}
       </nav>
-    </header>
+      <div className="side-foot">
+        <button className="acct foot-acct" title={tema === "escuro" ? "Tema claro" : "Tema escuro"} onClick={alternarTema}>
+          {tema === "escuro" ? <Sun size={17} /> : <Moon size={17} />}
+          <span className="acct-name brand-txt">{tema === "escuro" ? "Tema claro" : "Tema escuro"}</span>
+        </button>
+      </div>
+    </aside>
   );
 
-  // ---------- EMPRESAS ----------
+  /* ---------- EMPRESAS ---------- */
   const renderEmpresas = () => {
     const form = empForm, setForm = setEmpForm;
     const fd = efDia, setFd = setEfDia, fm = efMes, setFm = setEfMes, fn = efNome, setFn = setEfNome;
-    const salvar = async () => {
+    const salvar = () => {
       if (!form.nome.trim()) return;
-      const e: Empresa = {
-        id: form.id || "",
-        nome: form.nome, cidade: form.cidade || "", uf: form.uf || "MT",
-        jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0,
-        corpus: !!form.corpus, carnaval: !!form.carnaval,
-        feriadosExtras: form.feriadosExtras || [],
-        funcionarios: [],
-      };
-      await mUpsertEmp.mutateAsync(e);
-      setEditEmp(null); setEmpForm(empFormVazio());
+      const e = { ...form, id: form.id || "e" + Date.now(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
+      const arr = empresas.filter((x: any) => x.id !== e.id); arr.push(e);
+      arr.sort((a: any, b: any) => a.nome.localeCompare(b.nome));
+      salvarEmpresas(arr); setEditEmp(null); setEmpForm(empFormVazio());
     };
     return (<>
       <div className="card">
@@ -292,14 +757,14 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
         </div>
         <hr className="hr" />
         <div style={{ display: "flex", gap: 10 }}>
-          <button className="btn" onClick={salvar} disabled={mUpsertEmp.isPending}><CheckCircle2 size={14} /> Salvar empresa</button>
+          <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>
           {form.id && <button className="btn ghost" onClick={() => setEditEmp(null)}>Cancelar</button>}
         </div>
       </div>
       <div className="card">
         <h2>Gaveteiro — empresas e funcionários ({empresas.length})</h2>
-        {!empresas.length && <div className="empty"><Building2 size={22} /><p>Nenhuma empresa ainda. O cadastro acima leva menos de um minuto.</p></div>}
-        {empresas.map((e) => {
+        {!empresas.length && <div className="empty"><Building2 size={22} /><p>Nenhuma empresa ainda. O cadastro acima leva menos de um minuto — e vale para todos os meses.</p></div>}
+        {empresas.map((e: any) => {
           const aberto = gaveta === e.id;
           const fs = e.funcionarios || [];
           return (
@@ -311,20 +776,20 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }} onClick={(ev) => ev.stopPropagation()}>
                   <button className="btn ghost sm" onClick={() => { setEditEmp(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={13} /> Empresa</button>
-                  <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Excluir ${e.nome} e todos os funcionários desta gaveta?`, () => mDeleteEmp.mutate(e.id))}><Trash2 size={13} /></button>
+                  <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Excluir ${e.nome} e todos os funcionários desta gaveta?`, () => salvarEmpresas(empresas.filter((x: any) => x.id !== e.id)))}><Trash2 size={13} /></button>
                   <ChevronDown size={16} style={{ transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} onClick={() => { setGaveta(aberto ? null : e.id); setFuncForm(null); }} />
                 </div>
               </div>
               {aberto && (
                 <div className="gav-body">
-                  {fs.map((fu) => (
+                  {fs.map((fu: any) => (
                     <div key={fu.id} className="func-row">
                       <div>
                         <strong>{fu.nome}</strong>
-                        <div className="lbl" style={{ marginTop: 2 }}>carga individual: seg–qui {fu.jSem}h · sex {fu.jSex}h · sáb {fu.jSab}h · tol {fu.tol}min</div>
+                        <div className="lbl" style={{ marginTop: 2 }}>carga individual: seg–qui {fu.jSem}h · sex {fu.jSex}h · sáb {fu.jSab}h · tol {fu.tol}min{fu.salario ? ` · ${brl(fu.salario)}` : ""}</div>
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
-                        <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol })}><Pencil size={13} /></button>
+                        <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>
                         <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Remover ${fu.nome} do gaveteiro?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>
                       </div>
                     </div>
@@ -335,27 +800,22 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
                       <span className="lbl">{funcForm.id ? "Editar funcionário" : "Novo funcionário"} · carga horária individual</span>
                       <div className="fld" style={{ marginTop: 8 }}><span className="lbl">Nome</span><input value={funcForm.nome} onChange={(ev) => setFuncForm({ ...funcForm, nome: ev.target.value })} placeholder="Nome completo" /></div>
                       <div className="grid g4" style={{ marginTop: 10 }}>
-                        {([["jSem", "Seg–qui (h)"], ["jSex", "Sexta (h)"], ["jSab", "Sábado (h)"], ["tol", "Tolerância (min)"]] as const).map(([k, n]) => (
+                        {[["jSem", "Seg–qui (h)"], ["jSex", "Sexta (h)"], ["jSab", "Sábado (h)"], ["tol", "Tolerância (min)"], ["salario", "Salário (R$)"]].map(([k, n]: any) => (
                           <div className="fld" key={k}><span className="lbl">{n}</span>
-                            <input className="mono" type="number" step={k === "tol" ? 1 : 0.5} value={funcForm[k]} onChange={(ev) => setFuncForm({ ...funcForm, [k]: ev.target.value })} /></div>
+                            <input className="mono" type="number" step={k === "tol" ? 1 : k === "salario" ? 0.01 : 0.5} value={funcForm[k]} onChange={(ev) => setFuncForm({ ...funcForm, [k]: ev.target.value })} /></div>
                         ))}
                       </div>
                       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                         <button className="btn sm" onClick={() => {
                           if (!funcForm.nome.trim()) return;
-                          salvarFuncionario(e.id, {
-                            id: funcForm.id || "",
-                            nome: funcForm.nome.trim(),
-                            jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0,
-                            jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0,
-                          });
+                          salvarFuncionario(e.id, { id: funcForm.id || "u" + Date.now(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: funcForm.salario === "" || funcForm.salario == null ? null : +funcForm.salario || 0 });
                           setFuncForm(null);
                         }}><CheckCircle2 size={13} /> Salvar funcionário</button>
                         <button className="btn ghost sm" onClick={() => setFuncForm(null)}>Cancelar</button>
                       </div>
                     </div>
                   ) : (
-                    <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol })}><Users size={13} /> Adicionar funcionário</button>
+                    <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Users size={13} /> Adicionar funcionário</button>
                   )}
                 </div>
               )}
@@ -366,7 +826,7 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
     </>);
   };
 
-  // ---------- LANÇAR ----------
+  /* ---------- LANÇAR ---------- */
   const renderLancar = () => {
     if (!draft) {
       return (<div className="card">
@@ -375,24 +835,105 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
         <hr className="hr" />
         {!empresas.length
           ? <div className="empty"><Building2 size={22} /><p>Cadastre a primeira empresa cliente para começar.</p><button className="btn" onClick={() => setView("empresas")}>Ir para o cadastro</button></div>
-          : <button className="btn" onClick={() => { setDraft(novaFichaTmp(empresas[0])); setFotos([]); setErroIA(""); setFechadaAgora(false); }}><Plus size={14} /> Criar ficha</button>}
+          : <button className="btn" onClick={() => { setDraft(novaFicha(empresas[0])); setFotos([]); setErroIA(""); setFechadaAgora(false); }}><Plus size={14} /> Criar ficha</button>}
       </div>);
     }
 
     const f = draft, emp = empresaDo(f);
+    const fu = (emp?.funcionarios || []).find((x: any) => x.id === f.funcionarioId);
     const fer = holidaysFor(f.mes, f.ano, emp);
     const nDias = diasNoMes(f.mes, f.ano);
-    const temLeitura = Object.keys(f.dias).length > 0;
+    const temLeitura = Object.keys(f.dias).length > 0 || !!f.manual;
     const fechada = f.status === "fechada";
+    const abrirRapido = () => {
+      const h = fu?.horarios;
+      setRapido({
+        m1: h?.m?.[0] || "08:00", m2: h?.m?.[1] || "12:00",
+        t1: h?.t?.[0] || "14:00", t2: h?.t?.[1] || "18:00",
+        s1: h?.sab?.[0] || (f.jornada.sab > 0 ? "08:00" : ""), s2: h?.sab?.[1] || (f.jornada.sab > 0 ? "12:00" : ""),
+        d1: h?.df?.[0] || h?.sab?.[0] || "08:00", d2: h?.df?.[1] || h?.sab?.[1] || "12:00",
+        dom: !!h?.dom, fer: !!h?.fer,
+        salvar: true
+      });
+    };
+    const parOk = (a: any, b: any) => parseTime(a) !== null && parseTime(b) !== null;
+    const rapidoValido = rapido && (parOk(rapido.m1, rapido.m2) || parOk(rapido.t1, rapido.t2) || ((rapido.dom || rapido.fer) && parOk(rapido.d1, rapido.d2)));
+    const aplicarRapido = () => {
+      const g = rapido;
+      const mOk = parOk(g.m1, g.m2), tOk = parOk(g.t1, g.t2), sOk = parOk(g.s1, g.s2), dOk = parOk(g.d1, g.d2);
+      const semanaM = mOk ? [normTime(g.m1), normTime(g.m2)] : ["", ""];
+      const semanaT = tOk ? [normTime(g.t1), normTime(g.t2)] : ["", ""];
+      const sab = sOk ? [normTime(g.s1), normTime(g.s2)] : ["", ""];
+      const df = dOk ? [normTime(g.d1), normTime(g.d2)] : ["", ""];
+      let n = 0, nDF = 0;
+      const dias = { ...f.dias };
+      for (let d = 1; d <= nDias; d++) {
+        const wd = new Date(f.ano, f.mes - 1, d).getDay();
+        const atual = dias[d];
+        const vazio = !atual || (!atual.oc && ["m", "t", "e"].every((k) => !(atual[k]?.[0]) && !(atual[k]?.[1])));
+        if (!vazio) continue;
+        if (fer[d]) {
+          if (!(g.fer && dOk)) continue;
+          dias[d] = { m: [...df], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
+          n++; nDF++;
+        } else if (wd === 0) {
+          if (!(g.dom && dOk)) continue;
+          dias[d] = { m: [...df], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
+          n++; nDF++;
+        } else if (wd === 6) {
+          if (!(f.jornada.sab > 0) || !sOk) continue;
+          dias[d] = { m: [...sab], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
+          n++;
+        } else {
+          if (!mOk && !tOk) continue;
+          dias[d] = { m: [...semanaM], t: [...semanaT], e: ["", ""], oc: "", inc: [], ok: false };
+          n++;
+        }
+      }
+      if (g.salvar && f.funcionarioId && (emp?.funcionarios || []).some((x: any) => x.id === f.funcionarioId)) {
+        salvarEmpresas(empresas.map((e2: any) => e2.id !== f.empresaId ? e2 : ({
+          ...e2,
+          funcionarios: e2.funcionarios.map((x: any) => x.id === f.funcionarioId ? { ...x, horarios: { m: semanaM, t: semanaT, sab, df, dom: !!g.dom, fer: !!g.fer } } : x)
+        })));
+      }
+      setDraft({ ...f, manual: true, dias });
+      setRapido(null);
+      setMsgRapido(`Preenchi ${n} dia(s) com o horário padrão — só os que estavam vazios${nDF > 0 ? `, incluindo ${nDF} domingo(s)/feriado(s) como extra` : " (domingos e feriados ficaram de fora)"}.`);
+    };
+    const aplicarOcorrencia = () => {
+      const g = ocorLote;
+      const de = Math.max(1, Math.min(nDias, +g.de || 1));
+      const ate = Math.max(de, Math.min(nDias, +g.ate || de));
+      const executar = () => {
+        const dias = { ...f.dias };
+        let n = 0;
+        for (let d = de; d <= ate; d++) {
+          if (fer[d]) continue;
+          dias[d] = { m: ["", ""], t: ["", ""], e: ["", ""], oc: g.oc, inc: [], ok: false };
+          n++;
+        }
+        setDraft({ ...f, manual: true, dias });
+        setOcorLote(null);
+        setMsgRapido(`Marquei ${g.oc} do dia ${pad2(de)} ao dia ${pad2(ate)} — ${n} dia(s); feriados do período continuam como feriado.`);
+      };
+      const comDados: number[] = [];
+      for (let d = de; d <= ate; d++) {
+        const a = f.dias[d];
+        if (a && (a.oc || ["m", "t", "e"].some((k) => a[k]?.[0] || a[k]?.[1]))) comDados.push(d);
+      }
+      if (comDados.length) pedirConfirmacao(`${comDados.length} dia(s) do período (${comDados.slice(0, 10).join(", ")}${comDados.length > 10 ? "…" : ""}) já tem marcações ou ocorrência — serão substituídas por ${g.oc}. Continuar?`, executar);
+      else executar();
+    };
 
-    let tw = 0, tp = 0, ex = 0, fa = 0; const pend: number[] = [];
+    let tw = 0, tp = 0, ex = 0, fa = 0;
+    const pend: number[] = []; const vazios: number[] = [];
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(f.ano, f.mes - 1, d).getDay();
-      const dia: any = f.dias[d] || {};
+      const dia = f.dias[d] || {};
       const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
-      tw += c.worked; tp += c.prev;
-      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
-      if (((dia.inc?.length || 0) > 0 || c.incompleto) && !dia.ok) pend.push(d);
+      tw += c.worked; tp += c.prev; if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      if (((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito) && !dia.ok) pend.push(d);
+      if (c.prev > 0 && c.worked === 0 && !dia.oc) vazios.push(d);
     }
     const liq = tw - tp;
     const passo = fechada ? 5 : !f.funcionarioId ? 1 : !f.jornada.confirmada ? 2 : !temLeitura ? 3 : 4;
@@ -403,8 +944,8 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
         {fechada ? <span className="stamp green">Ponto fechado</span> : pend.length > 0 && temLeitura ? <span className="stamp">Aguardando conferência</span> : null}
       </div>
       <div className="steps" role="list">
-        {["1 · Identificação", "2 · Jornada", "3 · Foto + IA", "4 · Conferência", "5 · Fechado"].map((s, i) => (
-          <div key={s} role="listitem" className={`step ${passo === i + 1 ? "on" : passo > i + 1 ? "done" : ""}`}>{s}</div>
+        {["Identificação", "Jornada", "Foto + IA", "Conferência", "Fechado"].map((s, i) => (
+          <div key={s} role="listitem" className={`step ${passo === i + 1 ? "on" : passo > i + 1 ? "done" : ""}`}><span className="stepn">{i + 1}</span>{s}</div>
         ))}
       </div>
 
@@ -412,26 +953,14 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
         <h2>Identificação</h2>
         <div className="grid g4" style={{ marginTop: 12 }}>
           <div className="fld"><span className="lbl">Empresa</span>
-            <select disabled={fechada} value={f.empresaId} onChange={(e) => {
-              const ne = empresas.find((x) => x.id === e.target.value);
-              if (!ne) return;
-              const fu = ne.funcionarios?.[0];
-              setDraft({
-                ...f, empresaId: ne.id, funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
-                jornada: { sem: fu?.jSem ?? ne.jSem, sex: fu?.jSex ?? ne.jSex, sab: fu?.jSab ?? ne.jSab, tol: fu?.tol ?? ne.tol, confirmada: false },
-              });
-            }}>
-              {empresas.map((e) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            <select disabled={fechada} value={f.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const nfu = ne.funcionarios?.[0]; setDraft({ ...f, empresaId: ne.id, funcionarioId: nfu?.id || "", funcionario: nfu?.nome || "", jornada: { sem: nfu?.jSem ?? ne.jSem, sex: nfu?.jSex ?? ne.jSex, sab: nfu?.jSab ?? ne.jSab, tol: nfu?.tol ?? ne.tol, confirmada: false } }); }}>
+              {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
             </select></div>
           <div className="fld"><span className="lbl">Funcionário</span>
             {(emp?.funcionarios || []).length || f.funcionarioId
-              ? <select disabled={fechada} value={f.funcionarioId} onChange={(e) => {
-                  const fu = emp?.funcionarios.find((x) => x.id === e.target.value);
-                  if (!fu) return;
-                  setDraft({ ...f, funcionarioId: fu.id, funcionario: fu.nome, jornada: { sem: fu.jSem, sex: fu.jSex, sab: fu.jSab, tol: fu.tol, confirmada: false } });
-                }}>
-                  {!(emp?.funcionarios || []).some((x) => x.id === f.funcionarioId) && <option value={f.funcionarioId}>{f.funcionario || "— selecione —"}{f.funcionario ? " (fora do gaveteiro)" : ""}</option>}
-                  {(emp?.funcionarios || []).map((fu) => <option key={fu.id} value={fu.id}>{fu.nome}</option>)}
+              ? <select disabled={fechada} value={f.funcionarioId} onChange={(e) => { const nfu = emp.funcionarios.find((x: any) => x.id === e.target.value); if (!nfu) return; setDraft({ ...f, funcionarioId: nfu.id, funcionario: nfu.nome, jornada: { sem: nfu.jSem, sex: nfu.jSex, sab: nfu.jSab, tol: nfu.tol, confirmada: false } }); }}>
+                  {!(emp?.funcionarios || []).some((x: any) => x.id === f.funcionarioId) && <option value={f.funcionarioId}>{f.funcionario || "— selecione —"}{f.funcionario ? " (fora do gaveteiro)" : ""}</option>}
+                  {(emp?.funcionarios || []).map((nfu: any) => <option key={nfu.id} value={nfu.id}>{nfu.nome}</option>)}
                 </select>
               : <button className="btn ghost sm" style={{ justifyContent: "center" }} onClick={() => { setGaveta(f.empresaId); setView("empresas"); }}><Users size={13} /> Cadastrar no gaveteiro</button>}
           </div>
@@ -447,22 +976,19 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
         </div>
         <p className="lbl" style={{ marginTop: 4 }}>Carga individual do funcionário pré-carregada — confirme ou ajuste para esta ficha</p>
         <div className="grid g4" style={{ marginTop: 12 }}>
-          {([["sem", "Seg–qui (h)"], ["sex", "Sexta (h)"], ["sab", "Sábado (h)"], ["tol", "Tolerância (min)"]] as const).map(([k, n]) => (
+          {[["sem", "Seg–qui (h)"], ["sex", "Sexta (h)"], ["sab", "Sábado (h)"], ["tol", "Tolerância (min)"]].map(([k, n]: any) => (
             <div className="fld" key={k}><span className="lbl">{n}</span>
               <input className="mono" type="number" step={k === "tol" ? 1 : 0.5} disabled={f.jornada.confirmada || fechada}
-                value={(f.jornada as any)[k]} onChange={(e) => setDraft({ ...f, jornada: { ...f.jornada, [k]: +e.target.value || 0 } })} /></div>
+                value={f.jornada[k]} onChange={(e) => setDraft({ ...f, jornada: { ...f.jornada, [k]: +e.target.value || 0 } })} /></div>
           ))}
         </div>
         <div style={{ marginTop: 14, display: "flex", gap: 14, alignItems: "center", flexWrap: "wrap" }}>
           {!f.jornada.confirmada
             ? <>
                 <button className="btn red" disabled={!f.funcionarioId} title={!f.funcionarioId ? "Selecione o funcionário primeiro" : ""}
-                  onClick={async () => {
-                    if (salvarNoCadastro && f.funcionarioId && (emp?.funcionarios || []).some((x) => x.id === f.funcionarioId)) {
-                      await salvarFuncionario(f.empresaId, {
-                        id: f.funcionarioId, nome: f.funcionario,
-                        jSem: f.jornada.sem, jSex: f.jornada.sex, jSab: f.jornada.sab, tol: f.jornada.tol,
-                      });
+                  onClick={() => {
+                    if (salvarNoCadastro && f.funcionarioId && (emp?.funcionarios || []).some((x: any) => x.id === f.funcionarioId)) {
+                      salvarFuncionario(f.empresaId, { id: f.funcionarioId, nome: f.funcionario, jSem: f.jornada.sem, jSex: f.jornada.sex, jSab: f.jornada.sab, tol: f.jornada.tol });
                     }
                     setDraft({ ...f, jornada: { ...f.jornada, confirmada: true } });
                   }}><CheckCircle2 size={14} /> Confirmar jornada desta ficha</button>
@@ -482,17 +1008,11 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
             <label className="btn ghost" style={{ cursor: "pointer" }}>
               <Camera size={14} /> Adicionar foto(s)
-              <input type="file" accept="image/*" multiple hidden onChange={async (ev) => {
+              <input type="file" accept="image/*" multiple hidden onChange={async (ev: any) => {
                 setErroIA("");
-                try {
-                  const arr: Foto[] = [];
-                  for (const file of Array.from(ev.target.files || []).slice(0, 3 - fotos.length)) {
-                    arr.push(await redimensionar(file));
-                  }
-                  setFotos((p) => [...p, ...arr]);
-                }
+                try { const arr = []; for (const file of Array.from(ev.target.files as FileList).slice(0, 3 - fotos.length)) arr.push(await redimensionar(file as File)); setFotos((p) => [...p, ...arr]); }
                 catch (e: any) { setErroIA(e.message); }
-                (ev.target as HTMLInputElement).value = "";
+                ev.target.value = "";
               }} />
             </label>
             {fotos.map((ft, i) => (
@@ -504,7 +1024,7 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
             <button className="btn" disabled={!fotos.length || lendo} onClick={executarLeitura}>
               {lendo ? <><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> Lendo cartão…</> : <>Ler cartão com IA</>}
             </button>
-            {!temLeitura && <button className="btn ghost sm" onClick={() => setDia(1, {})}>Preencher manualmente</button>}
+            {!temLeitura && <button className="btn ghost sm" onClick={() => { setDraft({ ...f, manual: true }); abrirRapido(); }}><Wand2 size={13} /> Preencher manualmente (sem foto)</button>}
           </div>
           {erroIA && <div className="banner" style={{ marginTop: 12 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Leitura falhou.</strong> {erroIA}</div></div>}
         </div>
@@ -516,13 +1036,88 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
             <h2>Conferência — {MESES[f.mes - 1]}/{f.ano}</h2>
             <div style={{ display: "flex", gap: 8 }}>
               {fotos.length > 0 && <button className="btn ghost sm" onClick={() => setVerFotos(!verFotos)}><Camera size={13} /> {verFotos ? "Ocultar fotos" : "Ver fotos"}</button>}
-              {!fechada && <button className="btn ghost sm" onClick={() => pedirConfirmacao("Limpar todas as marcações lidas desta ficha?", () => setDraft((d) => d ? ({ ...d, dias: {}, obs: [] }) : d))}><RotateCcw size={13} /> Limpar</button>}
+              {!fechada && <button className="btn ghost sm" onClick={() => rapido ? setRapido(null) : abrirRapido()}><Wand2 size={13} /> Preenchimento rápido</button>}
+              {!fechada && <button className="btn ghost sm" onClick={() => setOcorLote(ocorLote ? null : { oc: "FÉRIAS", de: 1, ate: nDias })}><CalendarX size={13} /> Ocorrência em lote</button>}
+              {!fechada && <button className="btn ghost sm" onClick={() => pedirConfirmacao("Limpar todas as marcações lidas desta ficha?", () => setDraft((d: any) => ({ ...d, dias: {}, obs: [] })))}><RotateCcw size={13} /> Limpar</button>}
             </div>
           </div>
-          {f.obs?.length > 0 && <div className="banner"><AlertTriangle size={16} color="var(--red)" /><div><strong>Observações da leitura:</strong><br />{f.obs.map((o, i) => <span key={i}>• {o}<br /></span>)}</div></div>}
+          {f.obs?.length > 0 && <div className="banner"><AlertTriangle size={16} color="var(--red)" /><div><strong>Observações da leitura:</strong><br />{f.obs.map((o: any, i: number) => <span key={i}>• {o}<br /></span>)}</div></div>}
           {pend.length > 0 && !fechada && (
             <div className="banner"><AlertTriangle size={16} color="var(--red)" />
               <div><strong>{pend.length} dia(s) exigem conferência humana antes de fechar o ponto:</strong> {pend.join(", ")}. Compare com a foto, corrija se preciso e marque ✓ Conferido em cada um.</div>
+            </div>
+          )}
+          {msgRapido && <div className="banner grn"><CheckCircle2 size={16} color="var(--green)" /><div style={{ flex: 1 }}>{msgRapido}</div><button className="mini-x" aria-label="Fechar aviso" onClick={() => setMsgRapido("")}><X size={14} /></button></div>}
+          {rapido && !fechada && (
+            <div style={{ marginTop: 14, border: "1px solid var(--line)", borderRadius: "var(--rad-s)", background: "var(--surface2)", padding: "16px 18px" }}>
+              <strong>Preenchimento rápido</strong>
+              <p className="lbl" style={{ marginTop: 3 }}>Aplica o horário padrão nos dias vazios · domingos e feriados entram só se você marcar abaixo</p>
+              <div className={`grid ${f.jornada.sab > 0 ? "g3" : "g2"}`} style={{ marginTop: 12 }}>
+                <div className="fld"><span className="lbl">Manhã · entrada / saída</span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m1} onChange={(ev) => setRapido({ ...rapido, m1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, m1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m2} onChange={(ev) => setRapido({ ...rapido, m2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, m2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                  </div></div>
+                <div className="fld"><span className="lbl">Tarde · entrada / saída</span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t1} onChange={(ev) => setRapido({ ...rapido, t1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, t1: normTime(ev.target.value) || ev.target.value })} placeholder="14:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t2} onChange={(ev) => setRapido({ ...rapido, t2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, t2: normTime(ev.target.value) || ev.target.value })} placeholder="18:00" />
+                  </div></div>
+                {f.jornada.sab > 0 && (
+                  <div className="fld"><span className="lbl">Sábado · entrada / saída</span>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s1} onChange={(ev) => setRapido({ ...rapido, s1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, s1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s2} onChange={(ev) => setRapido({ ...rapido, s2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, s2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                    </div></div>
+                )}
+              </div>
+              <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--line)" }}>
+                <div style={{ display: "flex", gap: 18, flexWrap: "wrap", alignItems: "center" }}>
+                  <label style={{ display: "flex", gap: 7, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+                    <input type="checkbox" checked={rapido.dom} onChange={(ev) => setRapido({ ...rapido, dom: ev.target.checked })} /> Preencher domingos
+                  </label>
+                  <label style={{ display: "flex", gap: 7, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+                    <input type="checkbox" checked={rapido.fer} onChange={(ev) => setRapido({ ...rapido, fer: ev.target.checked })} /> Preencher feriados
+                  </label>
+                  <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>comércio / escala de revezamento</span>
+                </div>
+                {(rapido.dom || rapido.fer) && (
+                  <div className="grid g2" style={{ marginTop: 10, alignItems: "end" }}>
+                    <div className="fld"><span className="lbl">Domingo/Feriado · entrada / saída</span>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d1} onChange={(ev) => setRapido({ ...rapido, d1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, d1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d2} onChange={(ev) => setRapido({ ...rapido, d2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, d2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                      </div></div>
+                    <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>As horas nesses dias contam como extra (jornada prevista 0). O percentual — dobro, 100% — é assunto da folha.</span>
+                  </div>
+                )}
+              </div>
+              <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", marginTop: 12, fontSize: 13.5 }}>
+                <input type="checkbox" checked={rapido.salvar} onChange={(ev) => setRapido({ ...rapido, salvar: ev.target.checked })} />
+                Salvar como horário padrão de {f.funcionario || "este funcionário"} no gaveteiro
+              </label>
+              <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+                <button className="btn" disabled={!rapidoValido} title={!rapidoValido ? "Preencha ao menos um par completo (entrada e saída)" : ""} onClick={aplicarRapido}><Wand2 size={14} /> Aplicar nos dias vazios</button>
+                <button className="btn ghost" onClick={() => setRapido(null)}>Fechar</button>
+              </div>
+            </div>
+          )}
+          {ocorLote && !fechada && (
+            <div style={{ marginTop: 14, border: "1px solid var(--line)", borderRadius: "var(--rad-s)", background: "var(--surface2)", padding: "16px 18px" }}>
+              <strong>Ocorrência em lote</strong>
+              <p className="lbl" style={{ marginTop: 3 }}>Marca férias, atestado ou afastamento num período inteiro · limpa as batidas dos dias marcados</p>
+              <div className="grid g3" style={{ marginTop: 12, alignItems: "end" }}>
+                <div className="fld"><span className="lbl">Ocorrência</span>
+                  <select value={ocorLote.oc} onChange={(ev) => setOcorLote({ ...ocorLote, oc: ev.target.value })}>
+                    {OCORRENCIAS.filter(Boolean).map((o) => <option key={o}>{o}</option>)}
+                  </select></div>
+                <div className="fld"><span className="lbl">Do dia</span><input className="tin" style={{ width: 90 }} type="number" min={1} max={nDias} value={ocorLote.de} onChange={(ev) => setOcorLote({ ...ocorLote, de: ev.target.value })} /></div>
+                <div className="fld"><span className="lbl">Até o dia</span><input className="tin" style={{ width: 90 }} type="number" min={1} max={nDias} value={ocorLote.ate} onChange={(ev) => setOcorLote({ ...ocorLote, ate: ev.target.value })} /></div>
+              </div>
+              <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+                <button className="btn" onClick={aplicarOcorrencia}><CalendarX size={14} /> Aplicar no período</button>
+                <button className="btn ghost" onClick={() => setOcorLote(null)}>Fechar</button>
+              </div>
             </div>
           )}
           {verFotos && <div className="fotos-view">{fotos.map((ft, i) => <img key={i} src={ft.dataUrl} alt={`Cartão ${i + 1}`} />)}</div>}
@@ -537,9 +1132,9 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
               <tbody>
                 {Array.from({ length: nDias }, (_, i) => i + 1).map((d) => {
                   const wd = new Date(f.ano, f.mes - 1, d).getDay();
-                  const dia: any = f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
+                  const dia = f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
                   const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
-                  const isPend = ((dia.inc?.length || 0) > 0 || c.incompleto);
+                  const isPend = ((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito);
                   const cls = fer[d] ? "hol" : wd === 0 ? "dom" : isPend && !dia.ok ? "inc" : isPend && dia.ok ? "okc" : "";
                   return (
                     <tr key={d} className={cls}>
@@ -548,16 +1143,20 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
                       <td style={{ minWidth: 140 }}>
                         {fer[d]
                           ? <span className="chip">FERIADO · {fer[d]}</span>
-                          : <select disabled={fechada} value={dia.oc || ""} onChange={(e) => setDia(d, { oc: e.target.value })} style={{ border: "1px solid var(--line)", borderRadius: 2, padding: "4px 5px", fontSize: 12, background: "var(--surface)", maxWidth: 160 }}>
+                          : <select disabled={fechada} value={dia.oc} onChange={(e) => setDia(d, { oc: e.target.value })} style={{ border: "1px solid var(--line)", borderRadius: 6, padding: "4px 5px", fontSize: 12, background: "var(--surface)", maxWidth: 160 }}>
                               {OCORRENCIAS.map((o) => <option key={o} value={o}>{o || "—"}</option>)}
                             </select>}
-                        {dia.inc?.map((m: string, i: number) => <div key={i} className="chip red" style={{ marginTop: 4, display: "block" }}>IA: {m}</div>)}
+                        {dia.inc?.map((m: any, i: number) => <div key={i} className="chip red" style={{ marginTop: 4, display: "block" }}>IA: {m}</div>)}
                         {c.incompleto && <div className="chip red" style={{ marginTop: 4, display: "block" }}>par incompleto — não soma</div>}
+                        {c.suspeito && <div className="chip red" style={{ marginTop: 4, display: "block" }}>horário suspeito — confira</div>}
+                        {c.virada && !c.suspeito && <div className="chip" style={{ marginTop: 4, display: "block" }}>vira a meia-noite — saída no dia seguinte</div>}
                       </td>
-                      {(["m", "t", "e"] as const).map((k) => [0, 1].map((i) => (
+                      {["m", "t", "e"].map((k) => [0, 1].map((i) => (
                         <td key={k + i}>
                           <input className="tin" disabled={fechada} value={dia[k]?.[i] || ""} placeholder="—"
                             onChange={(e) => setPar(d, k, i, e.target.value)}
+                            onFocus={(e) => (e.target as HTMLInputElement).select()}
+                            onKeyDown={(e: any) => { if (e.key === "Enter") { e.preventDefault(); const tins = Array.from(e.target.closest("table").querySelectorAll("input.tin:not(:disabled)")); const ix = tins.indexOf(e.target); if (ix > -1 && tins[ix + 1]) (tins[ix + 1] as HTMLInputElement).focus(); } }}
                             onBlur={(e) => setPar(d, k, i, normTime(e.target.value) || e.target.value.trim())} />
                         </td>
                       )))}
@@ -578,30 +1177,30 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
 
           <hr className="hr" />
           <div className="grid g4">
-            {([["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Extras (bruto)", fmtHM(ex)], ["Faltas (bruto)", fmtHM(fa)]] as const).map(([n, v]) => (
-              <div key={n}><span className="lbl">{n}</span><div className="num" style={{ fontSize: 19, fontWeight: 700, marginTop: 3 }}>{v}</div></div>
+            {[["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Extras (bruto)", fmtHM(ex)], ["Faltas (bruto)", fmtHM(fa)]].map(([n, v]: any) => (
+              <div key={n}><span className="lbl">{n}</span><div className="hero-num" style={{ fontSize: 24, marginTop: 4 }}>{v}</div></div>
             ))}
           </div>
           <div style={{ marginTop: 14, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
             <div><span className="lbl">Saldo final</span>
-              <div className={`num ${liq > 0 ? "pos" : liq < 0 ? "neg" : ""}`} style={{ fontSize: 26, fontWeight: 800 }}>{fmtHM(liq, true)}</div>
-              <span className="lbl">{liq > 0 ? "horas extras" : liq < 0 ? "horas faltantes" : "em dia"} · tolerância {f.jornada.tol} min/dia (Súmula 366)</span>
+              <div className={`hero-num ${liq > 0 ? "pos" : liq < 0 ? "neg" : ""}`} style={{ fontSize: 34 }}>{fmtHM(liq, true)}</div>
+              <span className="lbl">{liq > 0 ? "horas extras" : liq < 0 ? "horas faltantes" : "em dia"} · tolerância {f.jornada.tol} min/dia</span>
             </div>
             <div style={{ flex: 1 }} />
-            {fechadaAgora && <span className="stamp green big">Ponto fechado</span>}
+            {fechadaAgora && <span className="stamp green big"><CheckCircle2 size={13} /> Ponto fechado</span>}
             {!fechada
-              ? <>
-                  <button className="btn ghost" onClick={salvarRascunho} disabled={mUpsertFicha.isPending}>Salvar rascunho</button>
-                  <button className="btn green" disabled={pend.length > 0 || mUpsertFicha.isPending} title={pend.length ? "Confira os dias pendentes primeiro" : ""}
-                    onClick={() => fecharPonto({ tw, tp, liq, ex, fa })}><CheckCircle2 size={15} /> Fechar ponto</button>
-                </>
+              ? <button className="btn green" disabled={pend.length > 0} title={pend.length ? "Confira os dias pendentes primeiro" : ""}
+                  onClick={() => {
+                    if (vazios.length > 0) {
+                      const lista = vazios.length > 12 ? `${vazios.slice(0, 12).join(", ")} e mais ${vazios.length - 12}` : vazios.join(", ");
+                      pedirConfirmacao(vazios.length === 1
+                        ? `O dia ${lista} está sem nenhuma marcação e vai contar como FALTA na apuração. Fechar mesmo assim?`
+                        : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa }));
+                    } else fecharPonto({ tw, tp, liq, ex, fa });
+                  }}><CheckCircle2 size={15} /> Fechar ponto</button>
               : <>
-                  <button className="btn" onClick={() => exportXLSX(f, emp)}><FileDown size={14} /> Exportar Excel</button>
-                  <button className="btn ghost" onClick={async () => {
-                    const reopened: Ficha = { ...f, status: "rascunho", fechadaEm: null };
-                    const saved = await mUpsertFicha.mutateAsync(reopened);
-                    setDraft(saved); setFechadaAgora(false);
-                  }}>Reabrir</button>
+                  <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>
+                  <button className="btn ghost" onClick={() => { setDraft({ ...f, status: "rascunho", fechadaEm: null }); setFechadaAgora(false); }}>Reabrir</button>
                 </>}
           </div>
         </div>
@@ -609,24 +1208,35 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
     </>);
   };
 
-  // ---------- FICHAS ----------
+  /* ---------- FICHAS ---------- */
   const renderFichas = () => {
-    const porEmp: Record<string, Ficha[]> = {};
-    fichas.forEach((fx) => { (porEmp[fx.empresaId] = porEmp[fx.empresaId] || []).push(fx); });
-    const ids = Object.keys(porEmp).sort((a, b) =>
-      (empresas.find((e) => e.id === a)?.nome || "zzz").localeCompare(empresas.find((e) => e.id === b)?.nome || "zzz")
-    );
+    const norm = (t: any) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const q = norm(buscaFicha.trim());
+    const base = q ? fichas.filter((fx: any) => {
+      const emp = empresas.find((e: any) => e.id === fx.empresaId);
+      return norm(fx.funcionario).includes(q) || norm(emp?.nome).includes(q) ||
+        norm(`${MESES[fx.mes - 1]} ${fx.ano} ${pad2(fx.mes)}/${fx.ano}`).includes(q);
+    }) : fichas;
+    const porEmp: any = {};
+    base.forEach((fx: any) => { (porEmp[fx.empresaId] = porEmp[fx.empresaId] || []).push(fx); });
+    const ids = Object.keys(porEmp).sort((a, b) => (empresas.find((e: any) => e.id === a)?.nome || "zzz").localeCompare(empresas.find((e: any) => e.id === b)?.nome || "zzz"));
     return (
       <div className="card">
         <h2>Arquivo de fichas ({fichas.length})</h2>
-        <p className="lbl" style={{ marginTop: 4 }}>Organizado por empresa → competência → funcionário · extras e faltas visíveis sem abrir</p>
+        <p className="lbl" style={{ marginTop: 4 }}>Organizado por empresa → competência → funcionário</p>
+        <div className="searchbar">
+          <Search size={16} style={{ opacity: .5, flexShrink: 0 }} />
+          <input value={buscaFicha} onChange={(e) => setBuscaFicha(e.target.value)} placeholder="Buscar por funcionário, empresa ou mês…" />
+          {buscaFicha && <button className="mini-x" aria-label="Limpar busca" onClick={() => setBuscaFicha("")}><X size={14} /></button>}
+        </div>
+        {q && !ids.length && fichas.length > 0 && <div className="empty"><Search size={22} /><p>Nada encontrado para "{buscaFicha}".</p></div>}
         {!fichas.length && <div className="empty"><CalendarDays size={22} /><p>Nenhuma ficha ainda. As fichas fechadas entram aqui automaticamente.</p></div>}
         {ids.map((id) => {
-          const emp = empresas.find((e) => e.id === id);
+          const emp = empresas.find((e: any) => e.id === id);
           const lista = porEmp[id];
-          const aberto = gavFicha === id;
-          const porMes: Record<string, Ficha[]> = {};
-          lista.forEach((fx) => { const k = `${fx.ano}-${pad2(fx.mes)}`; (porMes[k] = porMes[k] || []).push(fx); });
+          const aberto = q ? true : gavFicha === id;
+          const porMes: any = {};
+          lista.forEach((fx: any) => { const k = `${fx.ano}-${pad2(fx.mes)}`; (porMes[k] = porMes[k] || []).push(fx); });
           const chaves = Object.keys(porMes).sort().reverse();
           return (
             <div key={id} className="gav">
@@ -643,8 +1253,14 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
                     const [a, m] = k.split("-");
                     return (
                       <div key={k} style={{ marginBottom: 16 }}>
-                        <span className="lbl" style={{ display: "block", borderBottom: "1px solid var(--line)", paddingBottom: 5, marginBottom: 4 }}>{MESES[+m - 1]} / {a} · {porMes[k].length} ficha(s)</span>
-                        {porMes[k].sort((x, y) => (x.funcionario || "").localeCompare(y.funcionario || "")).map((fx) => {
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 5, marginBottom: 4 }}>
+                          <span className="lbl">{MESES[+m - 1]} / {a} · {porMes[k].length} ficha(s)</span>
+                          <div style={{ display: "flex", gap: 6 }}>
+                            <button className="btn ghost sm" title="Planilha única com totais" onClick={() => exportResumoMes(emp, porMes[k], +m, +a)}><FileSpreadsheet size={13} /> Resumo</button>
+                            <button className="btn ghost sm" title="Excel detalhado" onClick={() => exportMes(emp, porMes[k], +m, +a)}><FileDown size={13} /> Detalhado</button>
+                          </div>
+                        </div>
+                        {porMes[k].sort((x: any, y: any) => (x.funcionario || "").localeCompare(y.funcionario || "")).map((fx: any) => {
                           const t = totaisDe(fx);
                           return (
                             <div key={fx.id} className="func-row">
@@ -658,9 +1274,9 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
                               </div>
                               <div style={{ display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}>
                                 <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
-                                <button className="btn ghost sm" title="Exportar Excel" onClick={() => exportXLSX(fx, empresaDo(fx))}><FileDown size={13} /></button>
+                                <button className="btn ghost sm" title="Exportar Excel" onClick={() => exportXLSX(fx)}><FileDown size={13} /></button>
                                 <button className="btn ghost sm" title="Abrir ficha" onClick={() => { setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /></button>
-                                <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => mDeleteFicha.mutate(fx.id))}><Trash2 size={13} /></button>
+                                <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => salvarFichas(fichas.filter((x: any) => x.id !== fx.id)))}><Trash2 size={13} /></button>
                               </div>
                             </div>
                           );
@@ -678,18 +1294,582 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
     );
   };
 
+  /* ---------- EXTRATO ---------- */
+  const renderExtrato = () => {
+    const empE = empresas.find((e: any) => e.id === extr.empresaId);
+    const funcsE = empE?.funcionarios || [];
+    const fuE = funcsE.find((x: any) => x.id === extr.funcionarioId);
+    const nrm = (t: any) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const linhas = fuE ? fichas
+      .filter((fx: any) => fx.empresaId === empE.id && (fx.funcionarioId === fuE.id || nrm(fx.funcionario) === nrm(fuE.nome)))
+      .sort((a: any, b: any) => (a.ano - b.ano) || (a.mes - b.mes))
+      .map((fx: any) => ({ fx, t: totaisDe(fx) })) : [];
+    let acum = 0;
+    const comAcum = linhas.map((l: any) => {
+      const fech = l.fx.status === "fechada";
+      if (fech) acum += l.t.liq;
+      return { ...l, fech, ac: fech ? acum : null };
+    });
+    const exportExtrato = () => {
+      const rows: any[] = [
+        ["EXTRATO DE BANCO DE HORAS"],
+        [`Empresa: ${empE.nome}  ·  Funcionário: ${fuE.nome}`],
+        ["Rascunhos aparecem na lista mas não entram no acumulado"],
+        [],
+        ["Competência", "Status", "Trabalhado", "Previsto", "Extras", "Faltas", "Saldo do mês", "Acumulado"]
+      ];
+      comAcum.forEach(({ fx, t, fech, ac }: any) => rows.push([
+        `${MESES[fx.mes - 1]}/${fx.ano}`, fech ? "Fechada" : "Rascunho",
+        fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.fa), fmtHM(t.liq, true), fech ? fmtHM(ac, true) : "—"
+      ]));
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, ...Array(6).fill({ wch: 12 })];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Extrato");
+      XLSX.writeFile(wb, `extrato_${fuE.nome.replace(/\s+/g, "_")}.xlsx`);
+    };
+    return (
+      <div className="card">
+        <h2>Banco de horas</h2>
+        <p className="lbl" style={{ marginTop: 4 }}>Todas as competências do funcionário, com saldo acumulado correndo</p>
+        <hr className="hr" />
+        <div className="grid g2">
+          <div className="fld"><span className="lbl">Empresa</span>
+            <select value={extr.empresaId} onChange={(ev) => setExtr({ empresaId: ev.target.value, funcionarioId: "" })}>
+              <option value="">— selecione —</option>
+              {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            </select></div>
+          <div className="fld"><span className="lbl">Funcionário</span>
+            <select value={extr.funcionarioId} onChange={(ev) => setExtr({ ...extr, funcionarioId: ev.target.value })} disabled={!empE}>
+              <option value="">— selecione —</option>
+              {funcsE.map((fu2: any) => <option key={fu2.id} value={fu2.id}>{fu2.nome}</option>)}
+            </select></div>
+        </div>
+        {fuE && (comAcum.length ? (<>
+          <hr className="hr" />
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+            <div><span className="lbl">Saldo acumulado (só fichas fechadas)</span>
+              <div className={`hero-num ${acum > 0 ? "pos" : acum < 0 ? "neg" : ""}`} style={{ fontSize: 34, marginTop: 4 }}>{fmtHM(acum, true)}</div></div>
+            <div style={{ flex: 1 }} />
+            <button className="btn ghost" onClick={exportExtrato}><FileSpreadsheet size={14} /> Exportar extrato (Excel)</button>
+          </div>
+          <div className="tblwrap" style={{ maxHeight: "none" }}>
+            <table className="ledger">
+              <thead><tr><th>Competência</th><th>Status</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
+              <tbody>
+                {comAcum.map(({ fx, t, fech, ac }: any) => (
+                  <tr key={fx.id}>
+                    <td style={{ fontWeight: 600 }}>{MESES[fx.mes - 1]}/{fx.ano}</td>
+                    <td><span className={`chip ${fech ? "grn" : ""}`}>{fech ? "fechada" : "rascunho"}</span></td>
+                    <td className="num">{fmtHM(t.tw)}</td>
+                    <td className="num">{fmtHM(t.tp)}</td>
+                    <td className={`num ${t.ex > 0 ? "pos" : ""}`}>{fmtHM(t.ex)}</td>
+                    <td className={`num ${t.fa > 0 ? "neg" : ""}`}>{fmtHM(t.fa)}</td>
+                    <td className={`num ${t.liq > 0 ? "pos" : t.liq < 0 ? "neg" : ""}`}>{fmtHM(t.liq, true)}</td>
+                    <td className={`num ${ac != null ? (ac > 0 ? "pos" : ac < 0 ? "neg" : "") : ""}`} style={{ fontWeight: 700 }}>{ac != null ? fmtHM(ac, true) : "—"}</td>
+                    <td><div style={{ display: "flex", gap: 6 }}>
+                      <button className="btn ghost sm" title="Abrir ficha" onClick={() => { setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /></button>
+                      <button className="btn ghost sm" title="Excel da ficha" onClick={() => exportXLSX(fx)}><FileDown size={13} /></button>
+                    </div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>) : <div className="empty"><History size={22} /><p>Nenhuma ficha deste funcionário ainda.</p></div>)}
+        {!fuE && <div className="empty"><History size={22} /><p>Escolha empresa e funcionário para ver o extrato.</p></div>}
+      </div>
+    );
+  };
+
+  /* ---------- FECHAMENTO ---------- */
+  const renderFechamento = () => {
+    const { mes, ano } = compFech;
+    const anoAtu = new Date().getFullYear();
+    const anos = [...new Set([anoAtu - 2, anoAtu - 1, anoAtu, anoAtu + 1, ano])].sort();
+    const nrm = (t: any) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const linhas = [...empresas].sort((a, b) => a.nome.localeCompare(b.nome)).map((e: any) => {
+      const fs = e.funcionarios || [];
+      const doMes = fichas.filter((f: any) => f.empresaId === e.id && f.mes === mes && f.ano === ano);
+      const fech = doMes.filter((f: any) => f.status === "fechada");
+      const temFicha = (fu: any) => fech.some((f: any) => f.funcionarioId === fu.id || nrm(f.funcionario) === nrm(fu.nome));
+      const pend = fs.filter((fu: any) => !temFicha(fu));
+      const rasc = doMes.length - fech.length;
+      return { e, fs, fech, pend, rasc };
+    });
+    const completas = linhas.filter((l: any) => l.fs.length > 0 && l.pend.length === 0).length;
+    return (
+      <div className="card">
+        <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h2>Situação por empresa</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>{empresas.length ? `${completas} de ${linhas.length} empresa(s) completa(s) em ${MESES[mes - 1]}/${ano}` : "Cadastre empresas para acompanhar o fechamento"}</p>
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <div className="fld" style={{ width: 150 }}><span className="lbl">Mês</span>
+              <select value={mes} onChange={(ev) => setCompFech({ ...compFech, mes: +ev.target.value })}>{MESES.map((mm, i) => <option key={mm} value={i + 1}>{mm}</option>)}</select></div>
+            <div className="fld" style={{ width: 100 }}><span className="lbl">Ano</span>
+              <select value={ano} onChange={(ev) => setCompFech({ ...compFech, ano: +ev.target.value })}>{anos.map((aa) => <option key={aa}>{aa}</option>)}</select></div>
+          </div>
+        </div>
+        {!empresas.length && <div className="empty"><Building2 size={22} /><p>Nenhuma empresa no gaveteiro ainda.</p></div>}
+        {linhas.map(({ e, fs, fech, pend, rasc }: any) => (
+          <div key={e.id} className="gav">
+            <div className="gav-head" style={{ cursor: "default", alignItems: "flex-start" }}>
+              <div style={{ flex: 1, minWidth: 230 }}>
+                <strong>{e.nome}</strong>
+                <div className="lbl" style={{ marginTop: 3 }}>{fech.length} de {fs.length} ficha(s) fechada(s){rasc > 0 ? ` · ${rasc} rascunho(s)` : ""}</div>
+                <div className="prog"><div className="prog-fill" style={{ width: fs.length ? `${Math.min(100, (fech.length / fs.length) * 100)}%` : "0%" }} /></div>
+                {pend.length > 0 && (
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
+                    {pend.map((fu: any) => (
+                      <button key={fu.id} className="chip red" style={{ cursor: "pointer" }} title={`Lançar o ponto de ${fu.nome} em ${MESES[mes - 1]}/${ano}`}
+                        onClick={() => abrirLancamento(e, fu, mes, ano)}>+ {fu.nome}</button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                {fs.length === 0 ? <span className="chip">sem funcionários</span>
+                  : pend.length === 0 ? <span className="stamp green" style={{ fontSize: 10, padding: "5px 11px" }}>Completo</span>
+                  : fech.length > 0 ? <span className="chip">parcial</span>
+                  : <span className="chip red">não iniciado</span>}
+                {fech.length > 0 && <button className="btn ghost sm" title="Planilha única" onClick={() => exportResumoMes(e, fech, mes, ano)}><FileSpreadsheet size={13} /> Resumo</button>}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  /* ---------- BACKUP ---------- */
+  const renderBackup = () => {
+    const nFunc = empresas.reduce((a: number, e: any) => a + (e.funcionarios || []).length, 0);
+    const exportar = () => {
+      const dados = { app: "ponto.folha", versao: SCHEMA_VERSAO, exportadoEm: new Date().toISOString(), empresas, fichas };
+      const blob = new Blob([JSON.stringify(dados, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = `pontofolha_backup_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+    };
+    const importar = (ev: any) => {
+      const file = ev.target.files?.[0]; ev.target.value = "";
+      if (!file) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          const d = JSON.parse(r.result as string);
+          if (!Array.isArray(d.empresas) || !Array.isArray(d.fichas)) throw new Error("estrutura");
+          const emps = d.empresas.map(migrarEmpresa);
+          const fxsImp = d.fichas.map(migrarFicha);
+          pedirConfirmacao(
+            `O arquivo contém ${emps.length} empresa(s) e ${d.fichas.length} ficha(s). Isso vai SUBSTITUIR os dados atuais (${empresas.length} empresa(s), ${fichas.length} ficha(s)). Continuar?`,
+            () => { salvarEmpresas(emps); salvarFichas(fxsImp); stSet("cp_versao", SCHEMA_VERSAO); setAvisoBackup(""); }
+          );
+        } catch { setAvisoBackup("Arquivo inválido — selecione um backup gerado por este sistema (.json)."); }
+      };
+      r.onerror = () => setAvisoBackup("Não consegui ler o arquivo. Tente de novo.");
+      r.readAsText(file);
+    };
+    return (
+      <div className="card">
+        <h2>Backup e restauração</h2>
+        <p className="lbl" style={{ marginTop: 4 }}>Tudo em um arquivo · proteção e transporte entre computadores</p>
+        {avisoBackup && <div className="banner"><AlertTriangle size={16} color="var(--red)" /><div>{avisoBackup}</div></div>}
+        <hr className="hr" />
+        <div className="grid g3">
+          <div className="stat"><span className="lbl">Empresas</span><div className="hero-num">{empresas.length}</div></div>
+          <div className="stat"><span className="lbl">Funcionários</span><div className="hero-num">{nFunc}</div></div>
+          <div className="stat"><span className="lbl">Fichas</span><div className="hero-num">{fichas.length}</div></div>
+        </div>
+        <hr className="hr" />
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          <button className="btn" onClick={exportar}><Download size={14} /> Exportar tudo (.json)</button>
+          <label className="btn ghost" style={{ cursor: "pointer" }}><Upload size={14} /> Importar backup
+            <input type="file" accept=".json,application/json" hidden onChange={importar} /></label>
+        </div>
+        <div className="banner info" style={{ marginTop: 18 }}>
+          <Database size={16} color="var(--accent-ink)" />
+          <div>Os dados vivem neste navegador. <strong>Exporte com frequência</strong> e guarde o arquivo em local seguro. Para usar em outro computador: exporte aqui e importe lá. A importação <strong>substitui</strong> os dados atuais.</div>
+        </div>
+      </div>
+    );
+  };
+
+  /* ---------- PAINEL ---------- */
+  const renderPainel = () => {
+    const hoje = new Date();
+    const mesAtu = hoje.getMonth() + 1, anoAtu = hoje.getFullYear();
+    const nFunc = empresas.reduce((a: number, e: any) => a + (e.funcionarios || []).length, 0);
+    const fechadas = fichas.filter((f: any) => f.status === "fechada");
+    const doMes = fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu);
+    let exM = 0, faM = 0;
+    doMes.forEach((f: any) => { const t = totaisDe(f); exM += t.ex; faM += t.fa; });
+    const recentes = fichas.slice(0, 5);
+    return (<>
+      <div className="card">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+          <div>
+            <h2>Resumo do escritório</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>Competência atual: {MESES[mesAtu - 1]}/{anoAtu}</p>
+          </div>
+          <div style={{ display: "flex", gap: 10 }}>
+            <button className="btn" onClick={() => setView("lancar")}><Camera size={14} /> Lançar ponto</button>
+            <button className="btn ghost" onClick={() => setView("empresas")}><Building2 size={14} /> Empresas</button>
+            <button className="btn ghost" onClick={() => setView("fechamento")}><CalendarCheck size={14} /> Fechamento</button>
+          </div>
+        </div>
+        <hr className="hr" />
+        <div className="grid g4">
+          <div className="stat"><span className="lbl">Empresas</span><div className="hero-num">{empresas.length}</div><div className="sub">{nFunc} funcionário(s) no gaveteiro</div></div>
+          <div className="stat"><span className="lbl">Fichas fechadas</span><div className="hero-num">{fechadas.length}</div><div className="sub">{doMes.length} na competência atual</div></div>
+          <div className="stat"><span className="lbl">Extras no mês</span><div className={`hero-num ${exM > 0 ? "pos" : ""}`}>{fmtHM(exM)}</div><div className="sub">fichas de {MESES[mesAtu - 1]}/{anoAtu}</div></div>
+          <div className="stat"><span className="lbl">Faltas no mês</span><div className={`hero-num ${faM > 0 ? "neg" : ""}`}>{fmtHM(faM)}</div><div className="sub">sem compensar com extras</div></div>
+        </div>
+      </div>
+      <div className="card">
+        <h2>Fichas recentes</h2>
+        <p className="lbl" style={{ marginTop: 4 }}>As últimas apurações fechadas ou em andamento</p>
+        {!recentes.length && <div className="empty"><CalendarDays size={22} /><p>Nenhuma ficha ainda — comece lançando o primeiro cartão de ponto.</p></div>}
+        {recentes.map((fx: any) => {
+          const emp = empresaDo(fx); const t = totaisDe(fx);
+          return (
+            <div key={fx.id} className="func-row">
+              <div style={{ minWidth: 200 }}>
+                <strong>{fx.funcionario || "—"}</strong> <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>· {emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}</span>
+                <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                  <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
+                  <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
+                  <span className={`chip ${t.liq > 0 ? "grn" : t.liq < 0 ? "red" : ""}`}>saldo {fmtHM(t.liq, true)}</span>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
+                <button className="btn ghost sm" onClick={() => { setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /> Abrir</button>
+              </div>
+            </div>
+          );
+        })}
+        {fichas.length > 5 && <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => setView("fichas")}>Ver todas as fichas ({fichas.length})</button>}
+      </div>
+    </>);
+  };
+
+  /* ---------- RECIBOS ---------- */
+  const nrmNome = (t: any) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  const _descontoFaltas = (empId: string, nome: string, funcId: string, mes: any, ano: any, salario: any) => {
+    const fx = fichas.find((f: any) => f.empresaId === empId && f.status === "fechada" && f.mes === +mes && f.ano === +ano &&
+      (funcId ? f.funcionarioId === funcId : nrmNome(f.funcionario) === nrmNome(nome)));
+    if (!fx) return { achou: false, faMin: 0, horasMes: 0, valorHora: 0, valor: 0 };
+    const t = totaisDe(fx);
+    const horasMes = t.tp / 60;
+    const valorHora = horasMes > 0 ? (+salario || 0) / horasMes : 0;
+    const valor = valorHora * (t.fa / 60);
+    return { achou: true, fx, faMin: t.fa, horasMes, valorHora, valor };
+  };
+  void _descontoFaltas;
+
+  const renderRecibos = () => {
+    const emp = empresas.find((e: any) => e.id === recibo.empresaId) || empresas[0];
+    const funcs = emp?.funcionarios || [];
+    const emDiaria = recibo.modoDiaria;
+    const qDiarias = +recibo.qtdDiarias || 0;
+    const vDiaria = +recibo.valorDiaria || 0;
+    const totalDiarias = qDiarias * vDiaria;
+    const rSal = emDiaria ? 0 : (+recibo.salario || 0);
+    const rCom = emDiaria ? 0 : (+recibo.comissao || 0);
+    const dsr = (!emDiaria && recibo.usarDSR) ? calcularDSR({ base: rCom, diasUteis: recibo.diasUteis, diasDescanso: recibo.diasDescanso }) : null;
+    const jMes = +recibo.jornadaMes || 220;
+    const valorDia = rSal / 30;
+    const valorHora = jMes > 0 ? rSal / jMes : 0;
+    const nDiasDesc = +recibo.descDias || 0;
+    const nHorasDesc = +recibo.descHoras || 0;
+    const descDiasV = valorDia * nDiasDesc;
+    const descHorasV = valorHora * nHorasDesc;
+    const valorDesc = (!emDiaria && recibo.descManual) ? (descDiasV + descHorasV) : 0;
+    const total = emDiaria ? totalDiarias : (rSal + rCom + (dsr ? dsr.valor : 0) - valorDesc);
+    const gerarPDF = () => {
+      const nome = recibo.funcNome || "____________________";
+      const empN = emp?.nome || "____________________";
+      const ref = recibo.referente || "pagamento de salário";
+      const cidade = emp?.cidade || "____________";
+      const hoje = new Date().toLocaleDateString("pt-BR");
+      let composicao = "";
+      if (emDiaria && qDiarias > 0) {
+        composicao = ` (referente a ${qDiarias} diária(s) de ${brl(vDiaria)})`;
+      } else if (valorDesc > 0) {
+        const dd = [];
+        if (nDiasDesc) dd.push(`${nDiasDesc} dia(s)`);
+        if (nHorasDesc) dd.push(`${nHorasDesc}h`);
+        composicao = ` (já descontado(s) ${dd.join(" e ")}, no valor de ${brl(valorDesc)})`;
+      }
+      if (abrirJanelaRecibos(`Recibo ${nome}`, reciboSecaoHTML({ empN, cidade, nome, total, composicao, ref, hoje }))) setAvisoRecibo("");
+    };
+    const empL = empresas.find((e: any) => e.id === lote.empresaId);
+    const funcsL = empL?.funcionarios || [];
+    const dsrLoteDe = (sal: number) => (lote.usarDSR && sal > 0) ? calcularDSR({ salario: sal, diasUteis: lote.diasUteis, diasDescanso: lote.diasDescanso }).valor : 0;
+    const prontos = funcsL.filter((fu: any) => +lote.salarios[fu.id] > 0);
+    const pulados = funcsL.filter((fu: any) => !(+lote.salarios[fu.id] > 0));
+    const totalLote = prontos.reduce((a: number, fu: any) => { const sal = +lote.salarios[fu.id] || 0; return a + sal + dsrLoteDe(sal); }, 0);
+    const gerarLote = () => {
+      const ref = lote.referente || "pagamento de salário";
+      const cidade = empL?.cidade || "____________";
+      const hoje = new Date().toLocaleDateString("pt-BR");
+      const secoes = prontos.map((fu: any) => {
+        const sal = +lote.salarios[fu.id] || 0, d = dsrLoteDe(sal);
+        const composicao = lote.usarDSR ? ` (sendo ${brl(sal)} de salário e ${brl(d)} de DSR)` : "";
+        return reciboSecaoHTML({ empN: empL.nome, cidade, nome: fu.nome, total: sal + d, composicao, ref, hoje });
+      }).join("\n");
+      if (lote.salvar) {
+        salvarEmpresas(empresas.map((e: any) => e.id !== empL.id ? e : ({ ...e, funcionarios: (e.funcionarios || []).map((fu: any) => (lote.salarios[fu.id] !== undefined && lote.salarios[fu.id] !== "") ? { ...fu, salario: +lote.salarios[fu.id] || 0 } : fu) })));
+      }
+      if (abrirJanelaRecibos(`Recibos ${empL.nome}`, secoes)) setAvisoRecibo("");
+    };
+    return (<>
+      <div className="card">
+        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
+          <div>
+            <h2>Emissão de recibo</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>Genérico · valor total · PDF pronto pra assinar</p>
+          </div>
+          <button className="btn ghost sm" title="Calculadora rápida" onClick={() => setCalc({ ...calc, aberta: !calc.aberta })}><Calculator size={14} /> Calculadora</button>
+        </div>
+        {calc.aberta && <MiniCalc calc={calc} setCalc={setCalc} />}
+        {avisoRecibo && <div className="banner info"><AlertTriangle size={16} color="var(--accent-ink)" /><div>{avisoRecibo}</div></div>}
+        <hr className="hr" />
+        <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600, marginBottom: 14 }}>
+          <input type="checkbox" checked={recibo.modoDiaria} onChange={(e) => setRecibo({ ...recibo, modoDiaria: e.target.checked })} /> Diária de funcionário avulso (sem vínculo)
+        </label>
+        <div className="grid g2">
+          <div className="fld"><span className="lbl">Empresa</span>
+            <select value={recibo.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); setRecibo({ ...recibo, empresaId: ne?.id || "", funcNome: "" }); }}>
+              <option value="">— selecione —</option>
+              {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            </select></div>
+          <div className="fld"><span className="lbl">{recibo.modoDiaria ? "Nome do avulso" : "Funcionário"}</span>
+            {(!recibo.modoDiaria && funcs.length)
+              ? <select value={recibo.funcNome} onChange={(e) => { const ff = funcs.find((x: any) => x.nome === e.target.value); setRecibo({ ...recibo, funcNome: e.target.value, funcId: ff?.id || "", salario: ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : recibo.salario }); }}>
+                  <option value="">— selecione ou digite abaixo —</option>
+                  {funcs.map((fu: any) => <option key={fu.id} value={fu.nome}>{fu.nome}</option>)}
+                </select>
+              : <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" />}
+          </div>
+        </div>
+        {!recibo.modoDiaria && funcs.length > 0 && <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Ou digite outro nome (fora do cadastro)</span>
+          <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" /></div>}
+        {recibo.modoDiaria ? (
+          <div className="grid g2" style={{ marginTop: 12 }}>
+            <div className="fld"><span className="lbl">Quantidade de diárias</span><input className="mono" type="number" step="1" value={recibo.qtdDiarias} onChange={(e) => setRecibo({ ...recibo, qtdDiarias: e.target.value })} placeholder="0" /></div>
+            <div className="fld"><span className="lbl">Valor da diária (R$)</span><input className="mono" type="number" step="0.01" value={recibo.valorDiaria} onChange={(e) => setRecibo({ ...recibo, valorDiaria: e.target.value })} placeholder="0,00" /></div>
+          </div>
+        ) : (
+          <div className="grid g2" style={{ marginTop: 12 }}>
+            <div className="fld"><span className="lbl">Salário / valor fixo (R$)</span><input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" /></div>
+            <div className="fld"><span className="lbl">Comissão (R$)</span><input className="mono" type="number" step="0.01" value={recibo.comissao} onChange={(e) => setRecibo({ ...recibo, comissao: e.target.value })} placeholder="0,00" /></div>
+          </div>
+        )}
+        <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Referente a</span><input value={recibo.referente} onChange={(e) => setRecibo({ ...recibo, referente: e.target.value })} placeholder={recibo.modoDiaria ? "Ex.: diárias de serviço avulso" : "Ex.: pagamento de salário de junho/2026"} /></div>
+
+        {!recibo.modoDiaria && <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+            <input type="checkbox" checked={recibo.usarDSR} onChange={(e) => setRecibo({ ...recibo, usarDSR: e.target.checked })} /> Incluir DSR (calculado sobre a comissão)
+          </label>
+          {recibo.usarDSR && <>
+            <div className="banner" style={{ marginTop: 10 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Fórmula de DSR provisória.</strong> A base usada aqui é <strong>só a comissão</strong> ({brl(rCom)}).</div></div>
+            {!(rCom > 0) && <p className="lbl" style={{ marginTop: 10, textTransform: "none", letterSpacing: 0 }}>Informe a comissão para o DSR ter base de cálculo.</p>}
+            <div className="grid g3" style={{ marginTop: 12 }}>
+              <div className="fld"><span className="lbl">Dias úteis</span><input className="mono" type="number" value={recibo.diasUteis} onChange={(e) => setRecibo({ ...recibo, diasUteis: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={recibo.diasDescanso} onChange={(e) => setRecibo({ ...recibo, diasDescanso: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">DSR sobre comissão</span><input className="mono" value={dsr ? brl(dsr.valor) : "—"} disabled /></div>
+            </div>
+          </>}
+        </div>}
+
+        {!recibo.modoDiaria && <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+            <input type="checkbox" checked={recibo.descManual} onChange={(e) => setRecibo({ ...recibo, descManual: e.target.checked })} /> Descontar dias e/ou horas
+          </label>
+          {recibo.descManual && <>
+            <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>Desconto sobre salário fixo · dia = salário ÷ 30 · hora = salário ÷ jornada mensal</p>
+            <div className="grid g3" style={{ marginTop: 12 }}>
+              <div className="fld"><span className="lbl">Dias a descontar</span><input className="mono" type="number" step="1" value={recibo.descDias} onChange={(e) => setRecibo({ ...recibo, descDias: e.target.value })} placeholder="0" /></div>
+              <div className="fld"><span className="lbl">Horas a descontar</span><input className="mono" type="number" step="0.5" value={recibo.descHoras} onChange={(e) => setRecibo({ ...recibo, descHoras: e.target.value })} placeholder="0" /></div>
+              <div className="fld"><span className="lbl">Jornada mensal (h)</span><input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
+            </div>
+            {(nDiasDesc > 0 || nHorasDesc > 0) && rSal > 0 && (
+              <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
+                {nDiasDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{nDiasDesc} dia(s) × {brl(valorDia)}</span><span className="num neg">− {brl(descDiasV)}</span></div>}
+                {nHorasDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{nHorasDesc}h × {brl(valorHora)}</span><span className="num neg">− {brl(descHorasV)}</span></div>}
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--line)", fontWeight: 700 }}><span>Desconto total</span><span className="num neg">− {brl(valorDesc)}</span></div>
+              </div>
+            )}
+          </>}
+        </div>}
+
+        <div style={{ marginTop: 16, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "16px 18px" }}>
+          <span className="lbl">Composição do recibo</span>
+          <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+            {emDiaria && qDiarias > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{qDiarias} diária(s) × {brl(vDiaria)}</span><span className="num">{brl(totalDiarias)}</span></div>}
+            {!emDiaria && rSal > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Salário</span><span className="num">{brl(rSal)}</span></div>}
+            {rCom > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Comissão</span><span className="num">{brl(rCom)}</span></div>}
+            {dsr && dsr.valor > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre comissão</span><span className="num pos">+ {brl(dsr.valor)}</span></div>}
+            {valorDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Descontos</span><span className="num neg">− {brl(valorDesc)}</span></div>}
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
+            <span className="lbl">Valor total do recibo</span>
+            <span className="hero-num" style={{ fontSize: 30 }}>{brl(total)}</span>
+          </div>
+        </div>
+        <hr className="hr" />
+        <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", justifyContent: "flex-end" }}>
+          <button className="btn" disabled={!(total > 0)} onClick={gerarPDF}><FileText size={14} /> Gerar recibo em PDF (2 vias)</button>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2>Recibos em lote</h2>
+        <p className="lbl" style={{ marginTop: 4 }}>Todos os funcionários de uma empresa · um PDF com um recibo por página</p>
+        <hr className="hr" />
+        <div className="grid g2">
+          <div className="fld"><span className="lbl">Empresa</span>
+            <select value={lote.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const sal: any = {}; (ne?.funcionarios || []).forEach((fu: any) => { sal[fu.id] = fu.salario ?? ""; }); setLote({ ...lote, empresaId: ne?.id || "", salarios: sal }); }}>
+              <option value="">— selecione —</option>
+              {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+            </select></div>
+          <div className="fld"><span className="lbl">Referente a</span><input value={lote.referente} onChange={(e) => setLote({ ...lote, referente: e.target.value })} placeholder="Ex.: pagamento de salário de junho/2026" /></div>
+        </div>
+        {empL && (funcsL.length ? (<>
+          <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+              <input type="checkbox" checked={lote.usarDSR} onChange={(e) => setLote({ ...lote, usarDSR: e.target.checked })} /> Incluir DSR nos valores
+            </label>
+            {lote.usarDSR && <>
+              <div className="banner" style={{ marginTop: 10 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Fórmula de DSR provisória</strong> — aguardando a fórmula oficial; não use em recibo real ainda.</div></div>
+              <div className="grid g2" style={{ marginTop: 12 }}>
+                <div className="fld"><span className="lbl">Dias úteis</span><input className="mono" type="number" value={lote.diasUteis} onChange={(e) => setLote({ ...lote, diasUteis: e.target.value })} /></div>
+                <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={lote.diasDescanso} onChange={(e) => setLote({ ...lote, diasDescanso: e.target.value })} /></div>
+              </div>
+            </>}
+          </div>
+          <div className="tblwrap" style={{ maxHeight: "none" }}>
+            <table className="ledger">
+              <thead><tr><th>Funcionário</th><th>Salário (R$)</th>{lote.usarDSR && <th>DSR</th>}<th>Total</th></tr></thead>
+              <tbody>
+                {funcsL.map((fu: any) => {
+                  const sal = +lote.salarios[fu.id] || 0;
+                  const d = dsrLoteDe(sal);
+                  return (
+                    <tr key={fu.id}>
+                      <td><strong>{fu.nome}</strong></td>
+                      <td><input className="tin" style={{ width: 110, textAlign: "right" }} type="number" step="0.01" value={lote.salarios[fu.id] ?? ""} placeholder="0,00"
+                        onChange={(e) => setLote({ ...lote, salarios: { ...lote.salarios, [fu.id]: e.target.value } })} /></td>
+                      {lote.usarDSR && <td className="num">{sal > 0 ? brl(d) : "—"}</td>}
+                      <td className="num" style={{ fontWeight: 600 }}>{sal > 0 ? brl(sal + d) : "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", marginTop: 12, fontSize: 13.5 }}>
+            <input type="checkbox" checked={lote.salvar} onChange={(e) => setLote({ ...lote, salvar: e.target.checked })} /> Salvar estes salários no gaveteiro
+          </label>
+          <hr className="hr" />
+          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
+            <div><span className="lbl">Total do lote ({prontos.length} recibo{prontos.length === 1 ? "" : "s"})</span>
+              <div className="hero-num" style={{ fontSize: 28, marginTop: 4 }}>{brl(totalLote)}</div></div>
+            <div style={{ flex: 1 }} />
+            <button className="btn" disabled={!prontos.length} onClick={gerarLote}><FileText size={14} /> Gerar {prontos.length || ""} recibo{prontos.length === 1 ? "" : "s"} em PDF</button>
+          </div>
+          {pulados.length > 0 && <p className="lbl" style={{ marginTop: 10, textTransform: "none", letterSpacing: 0 }}>Sem salário informado: {pulados.map((f: any) => f.nome).join(", ")}.</p>}
+        </>) : <p className="lbl" style={{ marginTop: 14, textTransform: "none", letterSpacing: 0 }}>Esta empresa ainda não tem funcionários no gaveteiro.</p>)}
+      </div>
+    </>);
+  };
+
+  /* ---------- DSR ---------- */
+  const renderDSR = () => {
+    const r = calcularDSR({ salario: dsrCalc.salario, diasUteis: dsrCalc.diasUteis, diasDescanso: dsrCalc.diasDescanso });
+    return (
+      <div className="card">
+        <h2>Calculadora de DSR</h2>
+        <p className="lbl" style={{ marginTop: 4 }}>Só calcula — não emite recibo nem salva nada</p>
+        <div className="banner" style={{ marginTop: 12 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Fórmula provisória.</strong> Assim que você enviar a fórmula oficial, troco aqui.</div></div>
+        <hr className="hr" />
+        <div className="grid g3">
+          <div className="fld"><span className="lbl">Salário / base (R$)</span><input className="mono" type="number" step="0.01" value={dsrCalc.salario} onChange={(e) => setDsrCalc({ ...dsrCalc, salario: e.target.value })} placeholder="0,00" /></div>
+          <div className="fld"><span className="lbl">Dias úteis no mês</span><input className="mono" type="number" value={dsrCalc.diasUteis} onChange={(e) => setDsrCalc({ ...dsrCalc, diasUteis: e.target.value })} /></div>
+          <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={dsrCalc.diasDescanso} onChange={(e) => setDsrCalc({ ...dsrCalc, diasDescanso: e.target.value })} /></div>
+        </div>
+        <hr className="hr" />
+        <div><span className="lbl">DSR</span>
+          <div className="hero-num" style={{ fontSize: 40, marginTop: 6, color: "var(--accent-ink)" }}>{brl(r.valor)}</div>
+          <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{r.detalhe}</span></div>
+      </div>
+    );
+  };
+
+  /* ---------- CONFIGURAÇÕES ---------- */
+  const renderConfig = () => {
+    const salvarChave = () => { stSet("cp_ak", cfgKey.trim()); setCfgAberto(true); setTimeout(() => setCfgAberto(false), 2000); };
+    const limparChave = () => { setCfgKey(""); stSet("cp_ak", ""); };
+    return (
+      <div className="card">
+        <h2>Chave da API Anthropic</h2>
+        <p className="lbl" style={{ marginTop: 4 }}>Necessária para a leitura de cartão por IA · guardada apenas neste navegador</p>
+        <hr className="hr" />
+        <div className="fld">
+          <span className="lbl">Chave (sk-ant-...)</span>
+          <input type="password" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} placeholder="sk-ant-api03-..." autoComplete="off" />
+        </div>
+        <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
+          <button className="btn" onClick={salvarChave}><CheckCircle2 size={14} /> Salvar chave</button>
+          <button className="btn ghost" onClick={limparChave}><Trash2 size={14} /> Remover</button>
+          {cfgAberto && <span className="chip grn">salva</span>}
+        </div>
+        <div className="banner info" style={{ marginTop: 18 }}>
+          <Key size={16} color="var(--accent-ink)" />
+          <div>A chave fica apenas em <strong>localStorage</strong> deste navegador — nunca sai daqui a não ser nas requisições diretas ao endpoint da Anthropic. Para produção, mova para um servidor seguro.</div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`}>
-      <style>{PONTO_CSS}</style>
-      <div className="cp-wrap">
-        {Header}
-        {view === "empresas" && renderEmpresas()}
-        {view === "lancar" && renderLancar()}
-        {view === "fichas" && renderFichas()}
+      {cssTag}
+      <div className="shell" style={{ ["--side-w" as any]: sideAberta ? "260px" : "72px" }}>
+        {Sidebar}
+        <main className="main">
+          <div className="main-head">
+            <div>
+              <h2>{CTX[view]?.[0] || view}</h2>
+              <div className="lbl sub">{CTX[view]?.[1] || ""}</div>
+            </div>
+          </div>
+          {view === "painel" && renderPainel()}
+          {view === "empresas" && renderEmpresas()}
+          {view === "lancar" && renderLancar()}
+          {view === "fichas" && renderFichas()}
+          {view === "fechamento" && renderFechamento()}
+          {view === "extrato" && renderExtrato()}
+          {view === "backup" && renderBackup()}
+          {view === "recibos" && renderRecibos()}
+          {view === "dsr" && renderDSR()}
+          {view === "config" && renderConfig()}
+          <footer className="foot">
+            <span>Ponto.Folha · escritório de contabilidade</span>
+            <span>Toda leitura por IA passa por conferência humana</span>
+          </footer>
+        </main>
         {confirmar && (
           <div className="modal-bg" onClick={() => setConfirmar(null)}>
             <div className="modal" onClick={(ev) => ev.stopPropagation()}>
               <span className="lbl" style={{ display: "flex", alignItems: "center", gap: 7 }}><AlertTriangle size={13} color="var(--red)" /> Confirmação</span>
+              <h3>Tem certeza?</h3>
               <p>{confirmar.msg}</p>
               <div style={{ display: "flex", gap: 10 }}>
                 <button className="btn red" onClick={() => { const a = confirmar.acao; setConfirmar(null); a(); }}>Confirmar</button>
@@ -698,10 +1878,6 @@ export default function PontoApp({ userEmail }: { userEmail: string }) {
             </div>
           </div>
         )}
-        <footer className="foot">
-          <span>Escritório · Apuração de ponto</span>
-          <span>Leitura por IA sujeita a conferência humana</span>
-        </footer>
       </div>
     </div>
   );

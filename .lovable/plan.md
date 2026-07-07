@@ -1,82 +1,74 @@
 
-## Goal
+# Migrar o protótipo completo e modernizar a estética
 
-Turn the pasted single-file React prototype (`Cartão de Ponto → Folha`) into the real app on this TanStack Start project, with:
-- Email + password login (shared data across all logged-in users)
-- All companies / employees / time cards persisted in Lovable Cloud (Postgres) instead of `window.storage`
-- Photo-based card reading calling Anthropic from a server function using an `ANTHROPIC_API_KEY` secret (no browser API key)
-- Excel export kept client-side (xlsx)
+## O que está faltando hoje
 
-## What gets built
+O `PontoApp.tsx` atual (708 linhas) implementa só três telas: **Lançar ponto**, **Empresas** e **Fichas**. O protótipo enviado (2071 linhas) tem muito mais:
 
-### 1. Backend (Lovable Cloud)
-Enable Cloud, then create three shared tables (any signed-in user can read/write — office tool):
+- **Sidebar lateral** com navegação colapsável e agrupada por setores
+- **Painel** (dashboard) com números-herói, atalhos e resumo
+- **Busca** de fichas
+- **Recibos** de pagamento (1ª/2ª via, impressão A4, calculadora embutida)
+- **Folha em lote** por empresa/mês
+- **Calculadora de DSR** (fórmula provisória sinalizada)
+- **Histórico** de fichas fechadas
+- **Backup** (exportar/importar JSON)
+- **Seed** automático da empresa "Lucky Star"
+- Mini-calculadora, atalhos rápidos, ocorrências em lote
+- Modais de confirmação, banners informativos, chips
 
-- `empresas` — id, nome, cidade, uf, jornada defaults (jSem/jSex/jSab/tol), flags (corpus, carnaval), `feriados_extras` jsonb, timestamps
-- `funcionarios` — id, empresa_id (fk cascade), nome, jSem/jSex/jSab/tol
-- `fichas` — id, empresa_id, funcionario_id, funcionario (nome snapshot), mes, ano, jornada jsonb, dias jsonb, obs jsonb, status, fechada_em, totais jsonb, timestamps; unique (empresa_id, funcionario_id, mes, ano)
+## Escopo desta entrega
 
-Each table: GRANTs for `authenticated`/`service_role`, RLS ON, policies "authenticated can select/insert/update/delete" (shared workspace model).
+1. **Substituir `PontoApp.tsx`** pelo conteúdo do protótipo, adaptado ao projeto (TSX, imports do projeto, sem `React.` explícito).
+2. **Persistência**: manter o padrão do protótipo (localStorage) para preservar o comportamento inteiro sem quebrar nada — os módulos Supabase (`repo.ts`) continuam no repositório mas ficam parados até você pedir. Motivo: o protótipo usa localStorage em ~40 pontos; converter tudo para Supabase agora sai do escopo "só mudar estética".
+3. **IA**: manter a chamada direta ao Claude do protótipo, com campo para o usuário colar a chave (persistida em localStorage). Assim funciona sem servidor. O `ia.functions.ts` fica no repo mas sem uso.
+4. **Estética moderna e empresarial**:
+   - Paleta neutra corporativa (grafite/branco/azul-esverdeado sóbrio no lugar do verde-água mais vivo do protótipo)
+   - Tipografia: display serifada refinada (Fraunces) + Inter para corpo + JetBrains Mono
+   - Sombras em camadas, cantos suaves, densidade tipo dashboard SaaS
+   - Sidebar com hierarquia clara, ícone-marca discreto, seções tipográficas
+   - Cards com header/label tipo relatório contábil
+   - Tabelas tipo "ledger" com zebra sutil e destaques por cor
+   - Estados de foco/hover consistentes e acessíveis
+   - Modo escuro refinado (não só inverter cores)
+   - Micro-animações discretas (entrada de modal, hover de card, transição de sidebar)
 
-Seed Lucky Star (from the prototype) via migration only if the table is empty.
+## Estrutura de arquivos
 
-### 2. Auth
-- Enable email+password (no confirmation required for faster dev testing — user can toggle later)
-- `/auth` public route: sign in / sign up card
-- Managed `_authenticated` layout gates the whole app
-- Root `onAuthStateChange` wired per Lovable pattern
-- Header shows signed-in email + "Sair" button
+```text
+src/
+├── components/
+│   └── PontoApp.tsx            (reescrito — ~2000 linhas do protótipo, TSX)
+├── lib/ponto/
+│   ├── styles.ts               (reescrito — CSS empresarial moderno)
+│   ├── calculo.ts              (mantido — reusado pelo novo App)
+│   ├── xlsx.ts                 (mantido)
+│   ├── types.ts                (mantido, possivelmente ampliado)
+│   ├── ia.functions.ts         (mantido — sem uso por ora)
+│   └── repo.ts                 (mantido — sem uso por ora)
+└── routes/
+    ├── __root.tsx              (link para fontes Fraunces/Inter/JetBrains)
+    └── index.tsx               (renderiza PontoApp sem prop de auth)
+```
 
-### 3. Routes
-Move everything under `_authenticated`:
-- `/_authenticated/index.tsx` → main app (single-page tabs: Lançar / Empresas / Fichas, exactly as prototype)
-- `/auth.tsx` → login page
+## Detalhes técnicos
 
-### 4. Frontend refactor of the prototype
-Split the 877-line file into:
-- `src/lib/ponto/tipos.ts` — types (Empresa, Funcionario, Ficha, Dia, Jornada)
-- `src/lib/ponto/calculo.ts` — pure functions (`parseTime`, `fmtHM`, `calcDia`, `diasNoMes`, `holidaysFor`, `easter`, `SEM`, `MESES`, `OC_ZERA`)
-- `src/lib/ponto/repo.ts` — Cloud CRUD wrappers using the browser Supabase client (RLS as authenticated user)
-- `src/lib/ponto/ia.functions.ts` — `lerCartaoIA` server function: takes photos (base64) + mes/ano, calls Anthropic Messages API server-side, returns parsed `{dados, cortada, reparada}` (keeps the existing prompt and repair logic verbatim)
-- `src/lib/ponto/xlsx.ts` — `exportXLSX(ficha, empresa)`
-- `src/components/ponto/*` — Tabs, EmpresasView, LancarView (upload/foto/grade), FichasView, Gaveta, FuncForm, Confirmar (broken out from the giant `App`)
-- Styles: move the prototype's `CSS` string into `src/styles.css` as a plain CSS block (keeps the exact "office paper" look — beige `#E7E4DC`, ink `#23272E`, mono labels, red/green tints). Dark mode toggled by adding `class="dark"` to root, tokens redefined under `.dark`.
+- Todo o código do protótipo é copiado 1:1 preservando lógica (cálculos, migrações de schema, seed Lucky Star, reparo de JSON da IA, redimensionamento de imagem, geração de recibo HTML). Só ajustes de sintaxe: JS → TSX com `any` onde o protótipo não tipava, `React.` → import direto, `Component.tsx` como default export.
+- O CSS do protótipo é totalmente reescrito com uma paleta e tipografia novas, mas **preserva todos os nomes de classe** (`.shell`, `.side`, `.card`, `.ledger`, `.stamp`, `.minicalc`, `.gav`, etc.) para não quebrar o JSX.
+- Fontes carregadas via `<link>` em `__root.tsx` (não `@import` em CSS — regra do Tailwind v4).
+- Chave Anthropic guardada em `localStorage["cp_ak"]`; modal de "Configurações" para colar/limpar.
+- Auth continua desligada (rota `/` renderiza direto).
 
-Data flow: TanStack Query
-- `empresas` query (with nested funcionarios)
-- `fichas` query
-- Mutations for CRUD; invalidate on success
-- Loaders `ensureQueryData` in `_authenticated` layout
+## Fora do escopo desta entrega
 
-### 5. AI card reader (server-side Anthropic)
-- `ANTHROPIC_API_KEY` requested via `add_secret` (user brings their key from console.anthropic.com)
-- Server function validates input (Zod: array of base64 strings ≤ 6 items, ≤ 4 MB each), calls `https://api.anthropic.com/v1/messages` with the existing prompt and `claude-sonnet-4-5` (the prototype's `claude-sonnet-4-6` is not a real model id — will use `claude-sonnet-4-5-20250929`)
-- Returns the parsed JSON + `cortada`/`reparada` flags
-- Client `redimensionar` image resize stays in the browser; only the base64 crosses the wire
+- Migrar dados de localStorage para Supabase
+- Multi-usuário / compartilhamento entre contadores
+- Rota `/auth` (segue removida)
+- Refazer o motor de IA para server function
+- Testes automatizados
 
-### 6. Head metadata
-Set real title on root: "Cartão de Ponto → Folha" + description "Apuração mensal de ponto para escritório de contabilidade — leitura por foto, cálculo de saldo e exportação em Excel."
+Quando você quiser sincronizar dados na nuvem ou voltar login, faço numa próxima etapa.
 
-## Technical details
+## Confirmação
 
-- Package: `bun add xlsx lucide-react @supabase/supabase-js zod` (lucide already installed; xlsx new)
-- Anthropic call goes through `fetch` inside a `.handler()` — no SDK dependency, keeps the Worker runtime happy
-- `feriadosExtras` on empresa: `[{dia, mes, nome}]` jsonb
-- Types generated from Supabase are used in repo layer
-- Prototype's `SEED_LUCKY_EMPRESA` inserted via migration guarded by `NOT EXISTS`
-- Dark mode preference stored in `localStorage` (UI-only, not DB)
-
-## Out of scope (this pass)
-
-- Per-user private data (all signed-in users share the workspace, as you chose)
-- Password reset flow (can be added later)
-- Photo storage in Cloud Storage (photos are only used at read-time, not persisted — matches the prototype)
-- Multi-tenant / role permissions
-
-## Secrets needed
-
-- `ANTHROPIC_API_KEY` — you'll paste it in a secure form when I ask, after Cloud is enabled. Get it from https://console.anthropic.com/settings/keys.
-
-## After you approve
-
-Order of operations: enable Cloud → migration (tables + seed) → request ANTHROPIC_API_KEY → auth pages + managed layout → split prototype into modules → wire repo/queries → server function for IA → mount under `/_authenticated/` → verify build.
+Se ok, executo a substituição inteira em um passo e mando print do resultado (claro e escuro).
