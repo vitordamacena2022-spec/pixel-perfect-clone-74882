@@ -255,22 +255,55 @@ export const PONTO_CSS = `
   --bg-a:rgba(10,14,20,.86);
 }
 
+/* Auto-collapse sidebar to icon rail on mid widths, without needing React state */
+@media(max-width:1180px) and (min-width:841px){
+  .shell{grid-template-columns:72px 1fr !important}
+  .side{padding:18px 8px 16px}
+  .brand-txt,.logo-name{opacity:0;width:0;pointer-events:none;white-space:nowrap;overflow:hidden}
+  .side-top{justify-content:center}
+  .side-toggle{display:none}
+  .acct{justify-content:center;padding:9px 0;border-color:transparent}
+  .acct-name,.acct-caret{display:none}
+  .nav-sector-lbl{height:0;padding:0;opacity:0;overflow:hidden}
+  .nav-sector + .nav-sector{margin-top:10px;padding-top:10px}
+  .nav-item{justify-content:center;padding:11px 0}
+  .nav-item .txt{opacity:0;width:0;position:absolute;overflow:hidden}
+  .nav-item .lockic{display:none}
+  .nav-item.on::before{left:-8px}
+  .main{padding:0 28px 80px}
+  .main-head{margin:0 -28px 0;padding:24px 28px 16px}
+  .main-head h2{font-size:26px}
+}
+
 @media(max-width:840px){
-  .shell{grid-template-columns:1fr}
-  .side{position:sticky;top:0;height:auto;flex-direction:row;flex-wrap:nowrap;gap:4px;align-items:center;padding:12px 14px;z-index:31;overflow-x:auto;border-right:none;border-bottom:1px solid var(--nav-line)}
-  .side-top{padding:0 8px 0 4px;flex-shrink:0}
-  .side-top .logo-name,.side-top .side-toggle{display:none}
+  .shell{grid-template-columns:1fr !important}
+  .side{position:sticky;top:0;height:auto;flex-direction:row;flex-wrap:nowrap;gap:4px;align-items:center;padding:10px 12px;z-index:31;overflow-x:auto;overflow-y:hidden;border-right:none;border-bottom:1px solid var(--nav-line)}
+  .side::-webkit-scrollbar{height:0}
+  .side-top{padding:0 6px 0 2px;flex-shrink:0}
+  .side-top .logo-name,.side-top .side-toggle,.brand-txt{display:none}
   .acct{display:none}
-  .nav-list{flex-direction:row;gap:4px;margin:0;flex:1;overflow-x:auto}
+  .nav-list{flex-direction:row;gap:4px;margin:0;flex:1;overflow-x:auto;overflow-y:hidden}
+  .nav-list::-webkit-scrollbar{height:0}
   .nav-sector{flex-direction:row;gap:4px}
   .nav-sector + .nav-sector{border-top:none;padding-top:0;margin-top:0;border-left:1px solid var(--nav-line);padding-left:6px;margin-left:2px}
   .nav-sector-lbl{display:none}
-  .nav-item{width:auto;padding:9px 13px;white-space:nowrap;flex-shrink:0}
-  .nav-item span.txt{display:none}
-  .nav-item.on span.txt{display:inline}
-  .side-foot{margin:0 0 0 auto;border-top:none;padding:0;flex-shrink:0}
-  .main{padding:0 18px 80px}
-  .main-head{margin:0 -18px 0;padding:20px 18px 14px}
-  .main-head h2{font-size:24px}
+  .nav-item{width:auto;padding:9px 12px;white-space:nowrap;flex-shrink:0;font-size:13px}
+  .nav-item .txt{position:static;width:auto;opacity:1;overflow:visible}
+  .nav-item.on::before{display:none}
+  .nav-item .lockic{display:none}
+  .side-foot{margin:0 0 0 auto;border-top:none;padding:0;flex-shrink:0;display:none}
+  .main{padding:0 16px 80px}
+  .main-head{margin:0 -16px 0;padding:18px 16px 12px;gap:10px}
+  .main-head h2{font-size:22px}
+  .main-head .sub{font-size:12.5px}
+  .cp-wrap{padding:24px 14px 80px}
+}
+
+@media(max-width:520px){
+  .main{padding:0 12px 72px}
+  .main-head{margin:0 -12px 0;padding:16px 12px 10px}
+  .main-head h2{font-size:20px}
+  .card{padding:14px}
+  .btn{padding:8px 12px;font-size:13px}
 }
 `;
