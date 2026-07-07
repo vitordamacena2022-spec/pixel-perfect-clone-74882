@@ -1010,7 +1010,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <Camera size={14} /> Adicionar foto(s)
               <input type="file" accept="image/*" multiple hidden onChange={async (ev: any) => {
                 setErroIA("");
-                try { const arr = []; for (const file of Array.from(ev.target.files as FileList).slice(0, 3 - fotos.length)) arr.push(await redimensionar(file as File)); setFotos((p) => [...p, ...arr]); }
+                try { const arr: any[] = []; for (const file of Array.from(ev.target.files as FileList).slice(0, 3 - fotos.length)) arr.push(await redimensionar(file as File)); setFotos((p) => [...p, ...arr]); }
                 catch (e: any) { setErroIA(e.message); }
                 ev.target.value = "";
               }} />
