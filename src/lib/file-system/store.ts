@@ -126,7 +126,7 @@ export function getPath(tree: FsTree, id: string): FsNode[] {
   const path: FsNode[] = [];
   let cur: string | null = id;
   while (cur) {
-    const n = tree[cur];
+    const n: FsNode | undefined = tree[cur];
     if (!n) break;
     path.unshift(n);
     cur = n.parentId;
