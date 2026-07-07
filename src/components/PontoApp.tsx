@@ -352,6 +352,17 @@ export default function PontoApp(_props: { userEmail?: string }) {
   }, []);
 
   const alternarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; setTema(t); stSet("cp_tema", t); };
+  const alternarSide = () => { setSideAberta((v: boolean) => { const nv = !v; stSet("cp_side", nv); return nv; }); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const editing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target as HTMLElement)?.isContentEditable;
+      if (editing) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "b") { e.preventDefault(); alternarSide(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   const salvarEmpresas = (arr: any[]) => { setEmpresas(arr); stSet("cp_empresas", arr); };
   const salvarFichas = (arr: any[]) => { setFichas(arr); stSet("cp_fichas", arr); };
   const empresaDo = (f: any) => empresas?.find((e) => e.id === f?.empresaId);
