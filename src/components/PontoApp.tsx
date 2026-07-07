@@ -341,7 +341,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       }
       stSet("cp_seed_lucky", true);
     }
-    if (versaoLida !== SCHEMA_VERSAO || !jaSemeado) {
+    if ((versaoLida as number) !== SCHEMA_VERSAO || !jaSemeado) {
       stSet("cp_empresas", emps); stSet("cp_fichas", fxs); stSet("cp_versao", SCHEMA_VERSAO);
     }
     setEmpresas(emps);
