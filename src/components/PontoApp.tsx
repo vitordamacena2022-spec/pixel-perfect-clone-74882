@@ -1873,7 +1873,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {view === "dsr" && renderDSR()}
           {view === "config" && renderConfig()}
           <footer className="foot">
-            <span>Ponto.Folha · escritório de contabilidade</span>
+            <span>Barth Ribeiro RH</span>
             <span>Toda leitura por IA passa por conferência humana</span>
           </footer>
         </main>
