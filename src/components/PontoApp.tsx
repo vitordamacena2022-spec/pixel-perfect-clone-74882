@@ -680,8 +680,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const Sidebar = (
     <aside className={`side ${sideAberta ? "" : "collapsed"}`} aria-label="Navegação principal">
       <div className="side-top">
-        <div className="logo" aria-hidden="true"><span>P</span></div>
-        <span className="brand-txt logo-name">Ponto.Folha</span>
+        <div className="logo" aria-hidden="true"><span>B</span></div>
+        <span className="brand-txt logo-name">Barth Ribeiro RH</span>
         <button className="side-toggle" aria-label={sideAberta ? "Recolher menu (Ctrl+B)" : "Expandir menu (Ctrl+B)"} aria-pressed={!sideAberta} aria-keyshortcuts="Control+B" title={sideAberta ? "Recolher (Ctrl+B)" : "Expandir (Ctrl+B)"}
           onClick={alternarSide}>
           {sideAberta ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
