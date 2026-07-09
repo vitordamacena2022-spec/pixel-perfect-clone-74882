@@ -58,6 +58,19 @@ export function holidaysFor(mes: number, ano: number, emp?: Partial<Empresa> | n
 
 export const diasNoMes = (m: number, a: number) => new Date(a, m, 0).getDate();
 
+// Minutos da interseção do intervalo [e, s] (em minutos desde 00:00 do dia da entrada,
+// s pode ser > 1440 quando vira a meia-noite) com a faixa noturna 22h–05h.
+// Considera as faixas do dia anterior, do dia e do dia seguinte, cobrindo todas as viradas usuais.
+export function noturnoMin(e: number, s: number): number {
+  const janelas: [number, number][] = [[-120, 300], [1320, 1740], [2760, 3180]];
+  let acc = 0;
+  for (const [a, b] of janelas) {
+    const lo = Math.max(e, a), hi = Math.min(s, b);
+    if (hi > lo) acc += hi - lo;
+  }
+  return acc;
+}
+
 export function calcDia(dia: Dia, wd: number, feriado: boolean, jor: Jornada, tolMin: number) {
   let worked = 0, incompleto = false;
   (["m", "t", "e"] as const).forEach((k) => {
