@@ -591,10 +591,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
     put(sr + 4, 1, txt("Saldo Final (hh:mm):")); put(sr + 4, 2, fx(`IF(B${sr + 3}<0,"-","+")&TEXT(ABS(B${sr + 3})/24,"[h]:mm")`, "@", "s"));
     put(sr + 5, 1, txt("Situação:")); put(sr + 5, 2, fx(`IF(B${sr + 3}>0,"Horas extras",IF(B${sr + 3}<0,"Horas faltantes","Em dia"))`, "@", "s"));
     const dr = sr + 7;
+    const ntMin = totaisDe(f).nt || 0;
     merges.push({ s: { r: dr - 1, c: 0 }, e: { r: dr - 1, c: 1 } });
-    put(dr, 1, txt("EXTRAS E FALTAS (sem compensar entre si)"));
+    put(dr, 1, txt("EXTRAS, NOTURNAS E FALTAS (sem compensar entre si)"));
     put(dr + 1, 1, txt("Total Horas Extras:")); put(dr + 1, 2, fx(`SUMIF(L${start}:L${last},">0")/24`, "[h]:mm"));
-    put(dr + 2, 1, txt("Total Horas Faltantes:")); put(dr + 2, 2, fx(`ABS(SUMIF(L${start}:L${last},"<0"))/24`, "[h]:mm"));
+    put(dr + 2, 1, txt("Total Horas Noturnas (22h–5h):")); put(dr + 2, 2, num(ntMin / 1440, "[h]:mm"));
+    put(dr + 3, 1, txt("Total Horas Faltantes:")); put(dr + 3, 2, fx(`ABS(SUMIF(L${start}:L${last},"<0"))/24`, "[h]:mm"));
     ws["!ref"] = `A1:N${dr + 2}`;
     ws["!merges"] = merges;
     ws["!cols"] = [{ wch: 12 }, { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 16 }, { wch: 15 }, { wch: 14 }, { wch: 6, hidden: true }, { wch: 20 }, { wch: 8 }];
