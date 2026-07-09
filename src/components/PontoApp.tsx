@@ -597,7 +597,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     put(dr + 1, 1, txt("Total Horas Extras:")); put(dr + 1, 2, fx(`SUMIF(L${start}:L${last},">0")/24`, "[h]:mm"));
     put(dr + 2, 1, txt("Total Horas Noturnas (22h–5h):")); put(dr + 2, 2, num(ntMin / 1440, "[h]:mm"));
     put(dr + 3, 1, txt("Total Horas Faltantes:")); put(dr + 3, 2, fx(`ABS(SUMIF(L${start}:L${last},"<0"))/24`, "[h]:mm"));
-    ws["!ref"] = `A1:N${dr + 2}`;
+    ws["!ref"] = `A1:N${dr + 3}`;
     ws["!merges"] = merges;
     ws["!cols"] = [{ wch: 12 }, { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 16 }, { wch: 15 }, { wch: 14 }, { wch: 6, hidden: true }, { wch: 20 }, { wch: 8 }];
     return { ws };
