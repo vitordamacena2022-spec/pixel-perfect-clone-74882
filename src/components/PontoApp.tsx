@@ -1397,7 +1397,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
           <div className="tblwrap" style={{ maxHeight: "none" }}>
             <table className="ledger">
-              <thead><tr><th>Competência</th><th>Status</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
+              <thead><tr><th>Competência</th><th>Status</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Noturnas</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
               <tbody>
                 {comAcum.map(({ fx, t, fech, ac }: any) => (
                   <tr key={fx.id}>
@@ -1406,6 +1406,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     <td className="num">{fmtHM(t.tw)}</td>
                     <td className="num">{fmtHM(t.tp)}</td>
                     <td className={`num ${t.ex > 0 ? "pos" : ""}`}>{fmtHM(t.ex)}</td>
+                    <td className="num">{fmtHM(t.nt || 0)}</td>
                     <td className={`num ${t.fa > 0 ? "neg" : ""}`}>{fmtHM(t.fa)}</td>
                     <td className={`num ${t.liq > 0 ? "pos" : t.liq < 0 ? "neg" : ""}`}>{fmtHM(t.liq, true)}</td>
                     <td className={`num ${ac != null ? (ac > 0 ? "pos" : ac < 0 ? "neg" : "") : ""}`} style={{ fontWeight: 700 }}>{ac != null ? fmtHM(ac, true) : "—"}</td>
