@@ -628,20 +628,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
       [`Competência: ${MESES[mes - 1]}/${ano}`],
       ["Tolerância diária conforme Súmula 366 TST · extras e faltas sem compensar entre si"],
       [],
-      ["Funcionário", "Trabalhado", "Previsto", "Extras", "Faltas", "Saldo", "Situação", "Status da ficha"]
+      ["Funcionário", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo", "Situação", "Status da ficha"]
     ];
-    let tw = 0, tp = 0, tex = 0, tfa = 0;
+    let tw = 0, tp = 0, tex = 0, tnt = 0, tfa = 0;
     [...lista].sort((a, b) => (a.funcionario || "").localeCompare(b.funcionario || "")).forEach((f) => {
       const t = totaisDe(f);
-      tw += t.tw; tp += t.tp; tex += t.ex; tfa += t.fa;
-      rows.push([f.funcionario || "—", fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.fa), fmtHM(t.liq, true),
+      tw += t.tw; tp += t.tp; tex += t.ex; tnt += (t.nt || 0); tfa += t.fa;
+      rows.push([f.funcionario || "—", fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true),
         t.liq > 0 ? "Horas extras" : t.liq < 0 ? "Horas faltantes" : "Em dia",
         f.status === "fechada" ? "Fechada" : "Rascunho"]);
     });
     rows.push([]);
-    rows.push(["TOTAL", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
+    rows.push(["TOTAL", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tnt), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
     const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws["!cols"] = [{ wch: 28 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
+    ws["!cols"] = [{ wch: 28 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Resumo");
     XLSX.writeFile(wb, `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`);
