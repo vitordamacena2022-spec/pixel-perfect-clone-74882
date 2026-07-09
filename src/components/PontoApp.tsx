@@ -61,17 +61,30 @@ const diasNoMes = (m: number, a: number) => new Date(a, m, 0).getDate();
 const OCORRENCIAS = ["", "FALTA (injustificada)", "ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"];
 const OC_ZERA = new Set(["ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"]);
 
+// Minutos da interseção do intervalo [e, s] (em minutos desde 00:00 do dia da entrada,
+// s pode ser > 1440 quando vira a meia-noite) com a faixa noturna 22h–05h.
+// Considera as faixas do dia anterior, do dia e do dia seguinte, cobrindo todas as viradas usuais.
+function noturnoMin(e: number, s: number) {
+  const janelas: [number, number][] = [[-120, 300], [1320, 1740], [2760, 3180]];
+  let acc = 0;
+  for (const [a, b] of janelas) {
+    const lo = Math.max(e, a), hi = Math.min(s, b);
+    if (hi > lo) acc += hi - lo;
+  }
+  return acc;
+}
+
 function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number) {
-  let worked = 0, incompleto = false, virada = false, suspeito = false;
+  let worked = 0, noturno = 0, incompleto = false, virada = false, suspeito = false;
   ["m", "t", "e"].forEach((k) => {
     const p = dia?.[k] || ["", ""];
-    const e = parseTime(p[0]), s = parseTime(p[1]);
-    if (e !== null && s !== null) {
-      let dur = s - e;
-      if (dur < 0) { dur += 1440; virada = true; }
+    const e = parseTime(p[0]), s0 = parseTime(p[1]);
+    if (e !== null && s0 !== null) {
+      let s = s0, dur = s - e;
+      if (dur < 0) { s = s0 + 1440; dur = s - e; virada = true; }
       if (dur === 0 || dur > 16 * 60) suspeito = true;
-      else worked += dur;
-    } else if ((e !== null) !== (s !== null)) incompleto = true;
+      else { worked += dur; noturno += noturnoMin(e, s); }
+    } else if ((e !== null) !== (s0 !== null)) incompleto = true;
   });
   let prev = 0;
   const oc = dia?.oc || "";
@@ -82,7 +95,7 @@ function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: numbe
   else prev = Math.round((jor.sem || 0) * 60);
   let saldo = worked - prev;
   if (Math.abs(saldo) <= (tolMin || 0)) saldo = 0;
-  return { worked, prev, saldo, incompleto, virada, suspeito };
+  return { worked, prev, saldo, incompleto, virada, suspeito, noturno };
 }
 
 /* ================= STORAGE (localStorage) ================= */
@@ -381,15 +394,16 @@ export default function PontoApp(_props: { userEmail?: string }) {
   };
 
   const totaisDe = (fx: any) => {
-    if (fx.totais) return fx.totais;
+    if (fx.totais && typeof fx.totais.nt === "number") return fx.totais;
     const emp = empresaDo(fx); const fer = holidaysFor(fx.mes, fx.ano, emp);
-    let tw = 0, tp = 0, ex = 0, fa = 0;
+    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
     for (let d = 1; d <= diasNoMes(fx.mes, fx.ano); d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
       const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol);
-      tw += c.worked; tp += c.prev; if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      tw += c.worked; tp += c.prev; nt += c.noturno;
+      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
     }
-    return { tw, tp, liq: tw - tp, ex, fa };
+    return { tw, tp, liq: tw - tp, ex, fa, nt };
   };
 
   const reciboSecaoHTML = ({ empN, cidade, nome, total, composicao, ref, hoje, cnpj }: any) => {
@@ -577,11 +591,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
     put(sr + 4, 1, txt("Saldo Final (hh:mm):")); put(sr + 4, 2, fx(`IF(B${sr + 3}<0,"-","+")&TEXT(ABS(B${sr + 3})/24,"[h]:mm")`, "@", "s"));
     put(sr + 5, 1, txt("Situação:")); put(sr + 5, 2, fx(`IF(B${sr + 3}>0,"Horas extras",IF(B${sr + 3}<0,"Horas faltantes","Em dia"))`, "@", "s"));
     const dr = sr + 7;
+    const ntMin = totaisDe(f).nt || 0;
     merges.push({ s: { r: dr - 1, c: 0 }, e: { r: dr - 1, c: 1 } });
-    put(dr, 1, txt("EXTRAS E FALTAS (sem compensar entre si)"));
+    put(dr, 1, txt("EXTRAS, NOTURNAS E FALTAS (sem compensar entre si)"));
     put(dr + 1, 1, txt("Total Horas Extras:")); put(dr + 1, 2, fx(`SUMIF(L${start}:L${last},">0")/24`, "[h]:mm"));
-    put(dr + 2, 1, txt("Total Horas Faltantes:")); put(dr + 2, 2, fx(`ABS(SUMIF(L${start}:L${last},"<0"))/24`, "[h]:mm"));
-    ws["!ref"] = `A1:N${dr + 2}`;
+    put(dr + 2, 1, txt("Total Horas Noturnas (22h–5h):")); put(dr + 2, 2, num(ntMin / 1440, "[h]:mm"));
+    put(dr + 3, 1, txt("Total Horas Faltantes:")); put(dr + 3, 2, fx(`ABS(SUMIF(L${start}:L${last},"<0"))/24`, "[h]:mm"));
+    ws["!ref"] = `A1:N${dr + 3}`;
     ws["!merges"] = merges;
     ws["!cols"] = [{ wch: 12 }, { wch: 13 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 13 }, { wch: 12 }, { wch: 16 }, { wch: 15 }, { wch: 14 }, { wch: 6, hidden: true }, { wch: 20 }, { wch: 8 }];
     return { ws };
@@ -612,20 +628,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
       [`Competência: ${MESES[mes - 1]}/${ano}`],
       ["Tolerância diária conforme Súmula 366 TST · extras e faltas sem compensar entre si"],
       [],
-      ["Funcionário", "Trabalhado", "Previsto", "Extras", "Faltas", "Saldo", "Situação", "Status da ficha"]
+      ["Funcionário", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo", "Situação", "Status da ficha"]
     ];
-    let tw = 0, tp = 0, tex = 0, tfa = 0;
+    let tw = 0, tp = 0, tex = 0, tnt = 0, tfa = 0;
     [...lista].sort((a, b) => (a.funcionario || "").localeCompare(b.funcionario || "")).forEach((f) => {
       const t = totaisDe(f);
-      tw += t.tw; tp += t.tp; tex += t.ex; tfa += t.fa;
-      rows.push([f.funcionario || "—", fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.fa), fmtHM(t.liq, true),
+      tw += t.tw; tp += t.tp; tex += t.ex; tnt += (t.nt || 0); tfa += t.fa;
+      rows.push([f.funcionario || "—", fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true),
         t.liq > 0 ? "Horas extras" : t.liq < 0 ? "Horas faltantes" : "Em dia",
         f.status === "fechada" ? "Fechada" : "Rascunho"]);
     });
     rows.push([]);
-    rows.push(["TOTAL", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
+    rows.push(["TOTAL", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tnt), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
     const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws["!cols"] = [{ wch: 28 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
+    ws["!cols"] = [{ wch: 28 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Resumo");
     XLSX.writeFile(wb, `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`);
@@ -949,13 +965,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
       else executar();
     };
 
-    let tw = 0, tp = 0, ex = 0, fa = 0;
+    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
     const pend: number[] = []; const vazios: number[] = [];
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(f.ano, f.mes - 1, d).getDay();
       const dia = f.dias[d] || {};
       const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
-      tw += c.worked; tp += c.prev; if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      tw += c.worked; tp += c.prev; nt += c.noturno;
+      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
       if (((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito) && !dia.ok) pend.push(d);
       if (c.prev > 0 && c.worked === 0 && !dia.oc) vazios.push(d);
     }
@@ -1201,7 +1218,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
           <hr className="hr" />
           <div className="grid g4">
-            {[["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Extras (bruto)", fmtHM(ex)], ["Faltas (bruto)", fmtHM(fa)]].map(([n, v]: any) => (
+            {[["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Extras (bruto)", fmtHM(ex)], ["Noturnas (22h–5h)", fmtHM(nt)], ["Faltas (bruto)", fmtHM(fa)]].map(([n, v]: any) => (
               <div key={n}><span className="lbl">{n}</span><div className="hero-num" style={{ fontSize: 24, marginTop: 4 }}>{v}</div></div>
             ))}
           </div>
@@ -1219,8 +1236,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       const lista = vazios.length > 12 ? `${vazios.slice(0, 12).join(", ")} e mais ${vazios.length - 12}` : vazios.join(", ");
                       pedirConfirmacao(vazios.length === 1
                         ? `O dia ${lista} está sem nenhuma marcação e vai contar como FALTA na apuração. Fechar mesmo assim?`
-                        : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa }));
-                    } else fecharPonto({ tw, tp, liq, ex, fa });
+                        : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa, nt }));
+                    } else fecharPonto({ tw, tp, liq, ex, fa, nt });
                   }}><CheckCircle2 size={15} /> Fechar ponto</button>
               : <>
                   <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>
@@ -1292,6 +1309,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                                 <strong>{fx.funcionario || "—"}</strong>
                                 <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
                                   <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
+                                  {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
                                   <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
                                   <span className={`chip ${t.liq > 0 ? "grn" : t.liq < 0 ? "red" : ""}`}>saldo {fmtHM(t.liq, true)}</span>
                                 </div>
@@ -1340,14 +1358,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
         [`Empresa: ${empE.nome}  ·  Funcionário: ${fuE.nome}`],
         ["Rascunhos aparecem na lista mas não entram no acumulado"],
         [],
-        ["Competência", "Status", "Trabalhado", "Previsto", "Extras", "Faltas", "Saldo do mês", "Acumulado"]
+        ["Competência", "Status", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo do mês", "Acumulado"]
       ];
       comAcum.forEach(({ fx, t, fech, ac }: any) => rows.push([
         `${MESES[fx.mes - 1]}/${fx.ano}`, fech ? "Fechada" : "Rascunho",
-        fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.fa), fmtHM(t.liq, true), fech ? fmtHM(ac, true) : "—"
+        fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true), fech ? fmtHM(ac, true) : "—"
       ]));
       const ws = XLSX.utils.aoa_to_sheet(rows);
-      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, ...Array(6).fill({ wch: 12 })];
+      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, ...Array(7).fill({ wch: 12 })];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Extrato");
       XLSX.writeFile(wb, `extrato_${fuE.nome.replace(/\s+/g, "_")}.xlsx`);
@@ -1379,7 +1397,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
           <div className="tblwrap" style={{ maxHeight: "none" }}>
             <table className="ledger">
-              <thead><tr><th>Competência</th><th>Status</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
+              <thead><tr><th>Competência</th><th>Status</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Noturnas</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
               <tbody>
                 {comAcum.map(({ fx, t, fech, ac }: any) => (
                   <tr key={fx.id}>
@@ -1388,6 +1406,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     <td className="num">{fmtHM(t.tw)}</td>
                     <td className="num">{fmtHM(t.tp)}</td>
                     <td className={`num ${t.ex > 0 ? "pos" : ""}`}>{fmtHM(t.ex)}</td>
+                    <td className="num">{fmtHM(t.nt || 0)}</td>
                     <td className={`num ${t.fa > 0 ? "neg" : ""}`}>{fmtHM(t.fa)}</td>
                     <td className={`num ${t.liq > 0 ? "pos" : t.liq < 0 ? "neg" : ""}`}>{fmtHM(t.liq, true)}</td>
                     <td className={`num ${ac != null ? (ac > 0 ? "pos" : ac < 0 ? "neg" : "") : ""}`} style={{ fontWeight: 700 }}>{ac != null ? fmtHM(ac, true) : "—"}</td>
@@ -1566,6 +1585,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 <strong>{fx.funcionario || "—"}</strong> <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>· {emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}</span>
                 <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
                   <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
+                  {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
                   <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
                   <span className={`chip ${t.liq > 0 ? "grn" : t.liq < 0 ? "red" : ""}`}>saldo {fmtHM(t.liq, true)}</span>
                 </div>
