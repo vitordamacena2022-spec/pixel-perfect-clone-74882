@@ -394,15 +394,16 @@ export default function PontoApp(_props: { userEmail?: string }) {
   };
 
   const totaisDe = (fx: any) => {
-    if (fx.totais) return fx.totais;
+    if (fx.totais && typeof fx.totais.nt === "number") return fx.totais;
     const emp = empresaDo(fx); const fer = holidaysFor(fx.mes, fx.ano, emp);
-    let tw = 0, tp = 0, ex = 0, fa = 0;
+    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
     for (let d = 1; d <= diasNoMes(fx.mes, fx.ano); d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
       const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol);
-      tw += c.worked; tp += c.prev; if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      tw += c.worked; tp += c.prev; nt += c.noturno;
+      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
     }
-    return { tw, tp, liq: tw - tp, ex, fa };
+    return { tw, tp, liq: tw - tp, ex, fa, nt };
   };
 
   const reciboSecaoHTML = ({ empN, cidade, nome, total, composicao, ref, hoje, cnpj }: any) => {
