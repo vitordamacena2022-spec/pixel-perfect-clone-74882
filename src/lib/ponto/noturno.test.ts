@@ -57,8 +57,8 @@ describe("noturnoMin — faixa noturna 22:00–05:00", () => {
       expect(noturnoMin(t("20:00"), tCross("08:00"))).toBe(420);
     });
 
-    it("21:30 → 05:30 do dia seguinte: 30 + 300 = 330 min", () => {
-      expect(noturnoMin(t("21:30"), tCross("05:30"))).toBe(330);
+    it("21:30 → 05:30 do dia seguinte: cobre toda a faixa 22–05 = 420 min", () => {
+      expect(noturnoMin(t("21:30"), tCross("05:30"))).toBe(420);
     });
 
     it("00:30 → 03:30 (mesmo intervalo, sem cruzamento) → 180 min", () => {
