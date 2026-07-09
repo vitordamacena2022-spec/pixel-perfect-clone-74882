@@ -965,13 +965,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
       else executar();
     };
 
-    let tw = 0, tp = 0, ex = 0, fa = 0;
+    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
     const pend: number[] = []; const vazios: number[] = [];
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(f.ano, f.mes - 1, d).getDay();
       const dia = f.dias[d] || {};
       const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
-      tw += c.worked; tp += c.prev; if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      tw += c.worked; tp += c.prev; nt += c.noturno;
+      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
       if (((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito) && !dia.ok) pend.push(d);
       if (c.prev > 0 && c.worked === 0 && !dia.oc) vazios.push(d);
     }
