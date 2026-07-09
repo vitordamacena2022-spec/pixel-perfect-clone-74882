@@ -1218,7 +1218,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
           <hr className="hr" />
           <div className="grid g4">
-            {[["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Extras (bruto)", fmtHM(ex)], ["Faltas (bruto)", fmtHM(fa)]].map(([n, v]: any) => (
+            {[["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Extras (bruto)", fmtHM(ex)], ["Noturnas (22h–5h)", fmtHM(nt)], ["Faltas (bruto)", fmtHM(fa)]].map(([n, v]: any) => (
               <div key={n}><span className="lbl">{n}</span><div className="hero-num" style={{ fontSize: 24, marginTop: 4 }}>{v}</div></div>
             ))}
           </div>
