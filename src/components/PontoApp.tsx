@@ -61,17 +61,30 @@ const diasNoMes = (m: number, a: number) => new Date(a, m, 0).getDate();
 const OCORRENCIAS = ["", "FALTA (injustificada)", "ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"];
 const OC_ZERA = new Set(["ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"]);
 
+// Minutos da interseção do intervalo [e, s] (em minutos desde 00:00 do dia da entrada,
+// s pode ser > 1440 quando vira a meia-noite) com a faixa noturna 22h–05h.
+// Considera as faixas do dia anterior, do dia e do dia seguinte, cobrindo todas as viradas usuais.
+function noturnoMin(e: number, s: number) {
+  const janelas: [number, number][] = [[-120, 300], [1320, 1740], [2760, 3180]];
+  let acc = 0;
+  for (const [a, b] of janelas) {
+    const lo = Math.max(e, a), hi = Math.min(s, b);
+    if (hi > lo) acc += hi - lo;
+  }
+  return acc;
+}
+
 function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number) {
-  let worked = 0, incompleto = false, virada = false, suspeito = false;
+  let worked = 0, noturno = 0, incompleto = false, virada = false, suspeito = false;
   ["m", "t", "e"].forEach((k) => {
     const p = dia?.[k] || ["", ""];
-    const e = parseTime(p[0]), s = parseTime(p[1]);
-    if (e !== null && s !== null) {
-      let dur = s - e;
-      if (dur < 0) { dur += 1440; virada = true; }
+    const e = parseTime(p[0]), s0 = parseTime(p[1]);
+    if (e !== null && s0 !== null) {
+      let s = s0, dur = s - e;
+      if (dur < 0) { s = s0 + 1440; dur = s - e; virada = true; }
       if (dur === 0 || dur > 16 * 60) suspeito = true;
-      else worked += dur;
-    } else if ((e !== null) !== (s !== null)) incompleto = true;
+      else { worked += dur; noturno += noturnoMin(e, s); }
+    } else if ((e !== null) !== (s0 !== null)) incompleto = true;
   });
   let prev = 0;
   const oc = dia?.oc || "";
@@ -82,7 +95,7 @@ function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: numbe
   else prev = Math.round((jor.sem || 0) * 60);
   let saldo = worked - prev;
   if (Math.abs(saldo) <= (tolMin || 0)) saldo = 0;
-  return { worked, prev, saldo, incompleto, virada, suspeito };
+  return { worked, prev, saldo, incompleto, virada, suspeito, noturno };
 }
 
 /* ================= STORAGE (localStorage) ================= */
