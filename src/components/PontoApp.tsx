@@ -1236,8 +1236,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       const lista = vazios.length > 12 ? `${vazios.slice(0, 12).join(", ")} e mais ${vazios.length - 12}` : vazios.join(", ");
                       pedirConfirmacao(vazios.length === 1
                         ? `O dia ${lista} está sem nenhuma marcação e vai contar como FALTA na apuração. Fechar mesmo assim?`
-                        : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa }));
-                    } else fecharPonto({ tw, tp, liq, ex, fa });
+                        : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa, nt }));
+                    } else fecharPonto({ tw, tp, liq, ex, fa, nt });
                   }}><CheckCircle2 size={15} /> Fechar ponto</button>
               : <>
                   <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>
