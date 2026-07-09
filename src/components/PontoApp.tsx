@@ -1358,14 +1358,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
         [`Empresa: ${empE.nome}  ·  Funcionário: ${fuE.nome}`],
         ["Rascunhos aparecem na lista mas não entram no acumulado"],
         [],
-        ["Competência", "Status", "Trabalhado", "Previsto", "Extras", "Faltas", "Saldo do mês", "Acumulado"]
+        ["Competência", "Status", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo do mês", "Acumulado"]
       ];
       comAcum.forEach(({ fx, t, fech, ac }: any) => rows.push([
         `${MESES[fx.mes - 1]}/${fx.ano}`, fech ? "Fechada" : "Rascunho",
-        fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.fa), fmtHM(t.liq, true), fech ? fmtHM(ac, true) : "—"
+        fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true), fech ? fmtHM(ac, true) : "—"
       ]));
       const ws = XLSX.utils.aoa_to_sheet(rows);
-      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, ...Array(6).fill({ wch: 12 })];
+      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, ...Array(7).fill({ wch: 12 })];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Extrato");
       XLSX.writeFile(wb, `extrato_${fuE.nome.replace(/\s+/g, "_")}.xlsx`);
