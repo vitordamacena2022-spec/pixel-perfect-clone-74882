@@ -59,7 +59,7 @@ describe("Extrato de banco de horas — coluna Noturnas", () => {
 
   it("preenche a célula de Noturnas com o valor em hh:mm (fmtHM)", () => {
     const linhaFicha = rows[EXTRATO_HEADER_ROW + 1];
-    expect(linhaFicha[EXTRATO_NT_COL]).toBe(fmtHM(totais.nt));
+    expect(linhaFicha[EXTRATO_NT_COL]).toBe(fmtHM(totais.nt || 0));
     // 420 min = 7:00
     expect(linhaFicha[EXTRATO_NT_COL]).toBe("7:00");
   });
@@ -89,14 +89,14 @@ describe("Resumo mensal (Excel) — coluna Noturnas", () => {
   });
 
   it("preenche a linha do funcionário com noturnas em hh:mm", () => {
-    expect(rows[RESUMO_HEADER_ROW + 1][RESUMO_NT_COL]).toBe(fmtHM(totais.nt));
+    expect(rows[RESUMO_HEADER_ROW + 1][RESUMO_NT_COL]).toBe(fmtHM(totais.nt || 0));
     expect(rows[RESUMO_HEADER_ROW + 1][RESUMO_NT_COL]).toBe("7:00");
   });
 
   it("totaliza noturnas na linha TOTAL", () => {
     const totalRow = rows[rows.length - 1];
     expect(totalRow[0]).toBe("TOTAL");
-    expect(totalRow[RESUMO_NT_COL]).toBe(fmtHM(totais.nt));
+    expect(totalRow[RESUMO_NT_COL]).toBe(fmtHM(totais.nt || 0));
   });
 });
 
