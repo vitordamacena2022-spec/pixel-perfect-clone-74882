@@ -801,6 +801,40 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {!form.feriadosExtras.length && <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>Nenhum cadastrado — os nacionais são automáticos.</span>}
         </div>
         <hr className="hr" />
+        <span className="lbl">Setores (aparecem para escolher no lançamento da ficha e nos relatórios)</span>
+        <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div className="fld" style={{ flex: 1, minWidth: 220 }}>
+            <span className="lbl">Novo setor</span>
+            <input
+              value={novoSetor}
+              onChange={(e) => setNovoSetor(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const n = novoSetor.trim();
+                  if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return;
+                  setForm({ ...form, setores: [...(form.setores || []), n] });
+                  setNovoSetor("");
+                }
+              }}
+              placeholder="Ex.: Produção, Administrativo, Vendas"
+            />
+          </div>
+          <button className="btn ghost sm" onClick={() => {
+            const n = novoSetor.trim();
+            if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return;
+            setForm({ ...form, setores: [...(form.setores || []), n] });
+            setNovoSetor("");
+          }}><Plus size={13} /> Incluir</button>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          {(form.setores || []).map((s: string, i: number) => (
+            <span key={`${s}-${i}`} className="fer-tag">{s}
+              <button className="mini-x" aria-label={`Remover setor ${s}`} onClick={() => setForm({ ...form, setores: form.setores.filter((_: string, j: number) => j !== i) })}><X size={13} /></button></span>
+          ))}
+          {!(form.setores || []).length && <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>Nenhum setor cadastrado — a ficha vai gravar sem setor.</span>}
+        </div>
+        <hr className="hr" />
         <div style={{ display: "flex", gap: 10 }}>
           <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>
           {form.id && <button className="btn ghost" onClick={() => setEditEmp(null)}>Cancelar</button>}
