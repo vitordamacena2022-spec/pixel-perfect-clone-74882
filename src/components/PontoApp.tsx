@@ -654,6 +654,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     setDraft({
       id: "f" + Date.now(), empresaId: emp.id,
       funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
+      setor: "",
       mes, ano,
       jornada: { sem: fu?.jSem ?? emp.jSem, sex: fu?.jSex ?? emp.jSex, sab: fu?.jSab ?? emp.jSab, tol: fu?.tol ?? emp.tol, confirmada: false },
       dias: {}, obs: [], status: "rascunho", fechadaEm: null
