@@ -20,7 +20,7 @@ import type { Ficha, Empresa } from "./types";
 const empresa: Empresa = {
   id: "e1", nome: "Acme LTDA", cidade: "Curitiba", uf: "PR",
   jSem: 8, jSex: 8, jSab: 4, tol: 5, corpus: false, carnaval: false,
-  feriadosExtras: [], funcionarios: [],
+  feriadosExtras: [], setores: ["Produção", "Administrativo"], funcionarios: [],
 };
 
 // Ficha com 2 dias, um deles com turno noturno virando meia-noite:
@@ -28,6 +28,7 @@ const empresa: Empresa = {
 // dia 2: 08:00–17:00 (0 noturnas, 540 min trabalhadas, jornada 8h = 480 prev → +60 extra)
 const fichaBase: Ficha = {
   id: "f1", empresaId: "e1", funcionarioId: "u1", funcionario: "Maria",
+  setor: "Produção",
   mes: 3, ano: 2025,
   jornada: { sem: 8, sex: 8, sab: 4, tol: 5, confirmada: true },
   dias: {
