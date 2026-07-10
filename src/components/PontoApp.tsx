@@ -251,7 +251,7 @@ const brl = (v: any) => (+v || 0).toLocaleString("pt-BR", { style: "currency", c
 /* ============ SEED — Lucky Star ============ */
 const SEED_LUCKY_EMPRESA = {
   id: "e_luckystar", nome: "Lucky Star", cidade: "", uf: "MT",
-  jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [],
+  jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [], setores: ["Loja", "Cozinha", "Administrativo"],
   funcionarios: [
     { id: "u_estela", nome: "Estela Martins", jSem: 8, jSex: 8, jSab: 4, tol: 10 },
     { id: "u_luzineide", nome: "Luzineide", jSem: 8, jSex: 8, jSab: 4, tol: 10 },
