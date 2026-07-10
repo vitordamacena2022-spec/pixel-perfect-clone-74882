@@ -109,17 +109,19 @@ export function buildExtratoAoA(empNome: string, funcNome: string, comAcum: Extr
     [`Empresa: ${empNome}  ·  Funcionário: ${funcNome}`],
     ["Rascunhos aparecem na lista mas não entram no acumulado"],
     [],
-    ["Competência", "Status", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo do mês", "Acumulado"],
+    ["Competência", "Status", "Setor", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo do mês", "Acumulado"],
   ];
   comAcum.forEach(({ fx, t, fech, ac }) => rows.push([
     `${MESES[fx.mes - 1]}/${fx.ano}`, fech ? "Fechada" : "Rascunho",
+    fx.setor || "—",
     fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true),
     fech && ac != null ? fmtHM(ac, true) : "—",
   ]));
   return rows;
 }
 export const EXTRATO_HEADER_ROW = 4; // índice 0-based da linha de cabeçalho
-export const EXTRATO_NT_COL = 5;     // índice 0-based da coluna Noturnas
+export const EXTRATO_SETOR_COL = 2;
+export const EXTRATO_NT_COL = 6;     // índice 0-based da coluna Noturnas
 
 /* AoA do resumo mensal por empresa. Coluna Noturnas na posição 4 (0-based). */
 export function buildResumoMesAoA(
