@@ -113,6 +113,11 @@ describe("Resumo mensal (Excel) — coluna Noturnas", () => {
     expect(totalRow[0]).toBe("TOTAL");
     expect(totalRow[RESUMO_NT_COL]).toBe(fmtHM(totais.nt || 0));
   });
+
+  it("inclui a coluna 'Setor' entre Funcionário e Trabalhado", () => {
+    expect(rows[RESUMO_HEADER_ROW][RESUMO_SETOR_COL]).toBe("Setor");
+    expect(rows[RESUMO_HEADER_ROW + 1][RESUMO_SETOR_COL]).toBe("Produção");
+  });
 });
 
 /* ---------- worksheet do cartão individual ---------- */
