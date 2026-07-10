@@ -79,6 +79,18 @@ describe("Extrato de banco de horas — coluna Noturnas", () => {
     const r = buildExtratoAoA("X", "Y", [{ fx: fichaBase, t, fech: true, ac: 0 }]);
     expect(r[EXTRATO_HEADER_ROW + 1][EXTRATO_NT_COL]).toBe("0:00");
   });
+
+  it("inclui a coluna 'Setor' e grava o setor fixado na ficha", () => {
+    expect(rows[EXTRATO_HEADER_ROW][EXTRATO_SETOR_COL]).toBe("Setor");
+    expect(rows[EXTRATO_HEADER_ROW + 1][EXTRATO_SETOR_COL]).toBe("Produção");
+  });
+
+  it("mostra '—' quando a ficha não tem setor definido", () => {
+    const semSetor = { ...fichaBase, setor: undefined };
+    const t = totaisFicha(semSetor, empresa);
+    const r = buildExtratoAoA("X", "Y", [{ fx: semSetor, t, fech: true, ac: t.liq }]);
+    expect(r[EXTRATO_HEADER_ROW + 1][EXTRATO_SETOR_COL]).toBe("—");
+  });
 });
 
 /* ---------- resumo mensal ---------- */
