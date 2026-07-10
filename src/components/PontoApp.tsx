@@ -342,10 +342,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [cfgAberto, setCfgAberto] = useState(false);
   const [cfgKey, setCfgKey] = useState("");
 
-  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[] });
+  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[], setores: [] as string[] });
   const [empForm, setEmpForm] = useState<any>(empFormVazio());
   const [efDia, setEfDia] = useState(""); const [efMes, setEfMes] = useState(""); const [efNome, setEfNome] = useState("");
-  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); }, [editEmp]);
+  const [novoSetor, setNovoSetor] = useState("");
+  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); }, [editEmp]);
 
   useEffect(() => {
     const versaoLida = stGet("cp_versao", 1);
