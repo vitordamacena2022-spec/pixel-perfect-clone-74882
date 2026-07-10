@@ -117,11 +117,13 @@ const migrarEmpresa = (e: any) => ({
   cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false,
   ...e,
   feriadosExtras: Array.isArray(e?.feriadosExtras) ? e.feriadosExtras : [],
+  setores: Array.isArray(e?.setores) ? e.setores : [],
   funcionarios: Array.isArray(e?.funcionarios) ? e.funcionarios : [],
 });
 const migrarFicha = (fx: any) => ({
   funcionarioId: "", funcionario: "", status: "rascunho", fechadaEm: null,
   ...fx,
+  setor: typeof fx?.setor === "string" ? fx.setor : "",
   dias: fx?.dias && typeof fx.dias === "object" ? fx.dias : {},
   obs: Array.isArray(fx?.obs) ? fx.obs : [],
   jornada: { sem: 8, sex: 8, sab: 4, tol: 10, confirmada: false, ...(fx?.jornada || {}) },
@@ -228,6 +230,7 @@ const novaFicha = (emp: any): any => {
   return {
     id: "f" + Date.now(), empresaId: emp?.id || "",
     funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
+    setor: "",
     mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(),
     ano: new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear(),
     jornada: { sem: fu?.jSem ?? emp?.jSem ?? 8, sex: fu?.jSex ?? emp?.jSex ?? emp?.jSem ?? 8, sab: fu?.jSab ?? emp?.jSab ?? 4, tol: fu?.tol ?? emp?.tol ?? 10, confirmada: false },
@@ -248,7 +251,7 @@ const brl = (v: any) => (+v || 0).toLocaleString("pt-BR", { style: "currency", c
 /* ============ SEED — Lucky Star ============ */
 const SEED_LUCKY_EMPRESA = {
   id: "e_luckystar", nome: "Lucky Star", cidade: "", uf: "MT",
-  jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [],
+  jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [], setores: ["Loja", "Cozinha", "Administrativo"],
   funcionarios: [
     { id: "u_estela", nome: "Estela Martins", jSem: 8, jSex: 8, jSab: 4, tol: 10 },
     { id: "u_luzineide", nome: "Luzineide", jSem: 8, jSex: 8, jSab: 4, tol: 10 },
@@ -339,10 +342,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [cfgAberto, setCfgAberto] = useState(false);
   const [cfgKey, setCfgKey] = useState("");
 
-  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[] });
+  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[], setores: [] as string[] });
   const [empForm, setEmpForm] = useState<any>(empFormVazio());
   const [efDia, setEfDia] = useState(""); const [efMes, setEfMes] = useState(""); const [efNome, setEfNome] = useState("");
-  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); }, [editEmp]);
+  const [novoSetor, setNovoSetor] = useState("");
+  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); }, [editEmp]);
 
   useEffect(() => {
     const versaoLida = stGet("cp_versao", 1);
@@ -628,20 +632,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
       [`Competência: ${MESES[mes - 1]}/${ano}`],
       ["Tolerância diária conforme Súmula 366 TST · extras e faltas sem compensar entre si"],
       [],
-      ["Funcionário", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo", "Situação", "Status da ficha"]
+      ["Funcionário", "Setor", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo", "Situação", "Status da ficha"]
     ];
     let tw = 0, tp = 0, tex = 0, tnt = 0, tfa = 0;
     [...lista].sort((a, b) => (a.funcionario || "").localeCompare(b.funcionario || "")).forEach((f) => {
       const t = totaisDe(f);
       tw += t.tw; tp += t.tp; tex += t.ex; tnt += (t.nt || 0); tfa += t.fa;
-      rows.push([f.funcionario || "—", fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true),
+      rows.push([f.funcionario || "—", f.setor || "—", fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true),
         t.liq > 0 ? "Horas extras" : t.liq < 0 ? "Horas faltantes" : "Em dia",
         f.status === "fechada" ? "Fechada" : "Rascunho"]);
     });
     rows.push([]);
-    rows.push(["TOTAL", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tnt), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
+    rows.push(["TOTAL", "", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tnt), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
     const ws = XLSX.utils.aoa_to_sheet(rows);
-    ws["!cols"] = [{ wch: 28 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
+    ws["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Resumo");
     XLSX.writeFile(wb, `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`);
@@ -650,6 +654,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     setDraft({
       id: "f" + Date.now(), empresaId: emp.id,
       funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
+      setor: "",
       mes, ano,
       jornada: { sem: fu?.jSem ?? emp.jSem, sex: fu?.jSex ?? emp.jSex, sab: fu?.jSab ?? emp.jSab, tol: fu?.tol ?? emp.tol, confirmada: false },
       dias: {}, obs: [], status: "rascunho", fechadaEm: null
@@ -794,6 +799,40 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <button className="mini-x" aria-label="Remover feriado" onClick={() => setForm({ ...form, feriadosExtras: form.feriadosExtras.filter((_: any, j: number) => j !== i) })}><X size={13} /></button></span>
           ))}
           {!form.feriadosExtras.length && <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>Nenhum cadastrado — os nacionais são automáticos.</span>}
+        </div>
+        <hr className="hr" />
+        <span className="lbl">Setores (aparecem para escolher no lançamento da ficha e nos relatórios)</span>
+        <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div className="fld" style={{ flex: 1, minWidth: 220 }}>
+            <span className="lbl">Novo setor</span>
+            <input
+              value={novoSetor}
+              onChange={(e) => setNovoSetor(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  const n = novoSetor.trim();
+                  if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return;
+                  setForm({ ...form, setores: [...(form.setores || []), n] });
+                  setNovoSetor("");
+                }
+              }}
+              placeholder="Ex.: Produção, Administrativo, Vendas"
+            />
+          </div>
+          <button className="btn ghost sm" onClick={() => {
+            const n = novoSetor.trim();
+            if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return;
+            setForm({ ...form, setores: [...(form.setores || []), n] });
+            setNovoSetor("");
+          }}><Plus size={13} /> Incluir</button>
+        </div>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+          {(form.setores || []).map((s: string, i: number) => (
+            <span key={`${s}-${i}`} className="fer-tag">{s}
+              <button className="mini-x" aria-label={`Remover setor ${s}`} onClick={() => setForm({ ...form, setores: form.setores.filter((_: string, j: number) => j !== i) })}><X size={13} /></button></span>
+          ))}
+          {!(form.setores || []).length && <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>Nenhum setor cadastrado — a ficha vai gravar sem setor.</span>}
         </div>
         <hr className="hr" />
         <div style={{ display: "flex", gap: 10 }}>
@@ -1007,6 +1046,22 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
           <div className="fld"><span className="lbl">Mês</span><select disabled={fechada} value={f.mes} onChange={(e) => setDraft({ ...f, mes: +e.target.value })}>{MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></div>
           <div className="fld"><span className="lbl">Ano</span><select disabled={fechada} value={f.ano} onChange={(e) => setDraft({ ...f, ano: +e.target.value })}>{[f.ano - 2, f.ano - 1, f.ano, f.ano + 1].filter((v, i, a) => a.indexOf(v) === i).map((a) => <option key={a}>{a}</option>)}</select></div>
+        </div>
+        <div className="grid g2" style={{ marginTop: 12 }}>
+          <div className="fld"><span className="lbl">Setor (fica gravado na ficha)</span>
+            {(emp?.setores || []).length ? (
+              <select disabled={fechada} value={f.setor || ""} onChange={(e) => setDraft({ ...f, setor: e.target.value })}>
+                <option value="">— sem setor —</option>
+                {!(emp?.setores || []).includes(f.setor) && f.setor ? <option value={f.setor}>{f.setor} (fora do cadastro)</option> : null}
+                {(emp?.setores || []).map((s: string) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            ) : (
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <input disabled={fechada} value={f.setor || ""} onChange={(e) => setDraft({ ...f, setor: e.target.value })} placeholder="Cadastre setores na empresa ou digite aqui" />
+                <button className="btn ghost sm" onClick={() => { setEditEmp(emp); setView("empresas"); }} title="Cadastrar setores desta empresa"><Pencil size={13} /></button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -1308,6 +1363,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                               <div style={{ minWidth: 200 }}>
                                 <strong>{fx.funcionario || "—"}</strong>
                                 <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                                  {fx.setor ? <span className="chip">setor: {fx.setor}</span> : null}
                                   <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
                                   {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
                                   <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
@@ -1358,14 +1414,15 @@ export default function PontoApp(_props: { userEmail?: string }) {
         [`Empresa: ${empE.nome}  ·  Funcionário: ${fuE.nome}`],
         ["Rascunhos aparecem na lista mas não entram no acumulado"],
         [],
-        ["Competência", "Status", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo do mês", "Acumulado"]
+        ["Competência", "Status", "Setor", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo do mês", "Acumulado"]
       ];
       comAcum.forEach(({ fx, t, fech, ac }: any) => rows.push([
         `${MESES[fx.mes - 1]}/${fx.ano}`, fech ? "Fechada" : "Rascunho",
+        fx.setor || "—",
         fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true), fech ? fmtHM(ac, true) : "—"
       ]));
       const ws = XLSX.utils.aoa_to_sheet(rows);
-      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, ...Array(7).fill({ wch: 12 })];
+      ws["!cols"] = [{ wch: 16 }, { wch: 10 }, { wch: 18 }, ...Array(7).fill({ wch: 12 })];
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Extrato");
       XLSX.writeFile(wb, `extrato_${fuE.nome.replace(/\s+/g, "_")}.xlsx`);
@@ -1397,12 +1454,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
           <div className="tblwrap" style={{ maxHeight: "none" }}>
             <table className="ledger">
-              <thead><tr><th>Competência</th><th>Status</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Noturnas</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
+              <thead><tr><th>Competência</th><th>Status</th><th>Setor</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Noturnas</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
               <tbody>
                 {comAcum.map(({ fx, t, fech, ac }: any) => (
                   <tr key={fx.id}>
                     <td style={{ fontWeight: 600 }}>{MESES[fx.mes - 1]}/{fx.ano}</td>
                     <td><span className={`chip ${fech ? "grn" : ""}`}>{fech ? "fechada" : "rascunho"}</span></td>
+                    <td>{fx.setor || "—"}</td>
                     <td className="num">{fmtHM(t.tw)}</td>
                     <td className="num">{fmtHM(t.tp)}</td>
                     <td className={`num ${t.ex > 0 ? "pos" : ""}`}>{fmtHM(t.ex)}</td>
@@ -1584,6 +1642,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div style={{ minWidth: 200 }}>
                 <strong>{fx.funcionario || "—"}</strong> <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>· {emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}</span>
                 <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                  {fx.setor ? <span className="chip">setor: {fx.setor}</span> : null}
                   <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
                   {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
                   <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>

@@ -5,9 +5,11 @@ import {
   buildResumoMesAoA,
   EXTRATO_HEADER_ROW,
   EXTRATO_NT_COL,
+  EXTRATO_SETOR_COL,
   montarAbaPontoWS,
   RESUMO_HEADER_ROW,
   RESUMO_NT_COL,
+  RESUMO_SETOR_COL,
   totaisFicha,
 } from "./apuracao";
 import { fmtHM } from "./calculo";
@@ -18,7 +20,7 @@ import type { Ficha, Empresa } from "./types";
 const empresa: Empresa = {
   id: "e1", nome: "Acme LTDA", cidade: "Curitiba", uf: "PR",
   jSem: 8, jSex: 8, jSab: 4, tol: 5, corpus: false, carnaval: false,
-  feriadosExtras: [], funcionarios: [],
+  feriadosExtras: [], setores: ["Produção", "Administrativo"], funcionarios: [],
 };
 
 // Ficha com 2 dias, um deles com turno noturno virando meia-noite:
@@ -26,6 +28,7 @@ const empresa: Empresa = {
 // dia 2: 08:00–17:00 (0 noturnas, 540 min trabalhadas, jornada 8h = 480 prev → +60 extra)
 const fichaBase: Ficha = {
   id: "f1", empresaId: "e1", funcionarioId: "u1", funcionario: "Maria",
+  setor: "Produção",
   mes: 3, ano: 2025,
   jornada: { sem: 8, sex: 8, sab: 4, tol: 5, confirmada: true },
   dias: {
@@ -76,6 +79,18 @@ describe("Extrato de banco de horas — coluna Noturnas", () => {
     const r = buildExtratoAoA("X", "Y", [{ fx: fichaBase, t, fech: true, ac: 0 }]);
     expect(r[EXTRATO_HEADER_ROW + 1][EXTRATO_NT_COL]).toBe("0:00");
   });
+
+  it("inclui a coluna 'Setor' e grava o setor fixado na ficha", () => {
+    expect(rows[EXTRATO_HEADER_ROW][EXTRATO_SETOR_COL]).toBe("Setor");
+    expect(rows[EXTRATO_HEADER_ROW + 1][EXTRATO_SETOR_COL]).toBe("Produção");
+  });
+
+  it("mostra '—' quando a ficha não tem setor definido", () => {
+    const semSetor = { ...fichaBase, setor: undefined };
+    const t = totaisFicha(semSetor, empresa);
+    const r = buildExtratoAoA("X", "Y", [{ fx: semSetor, t, fech: true, ac: t.liq }]);
+    expect(r[EXTRATO_HEADER_ROW + 1][EXTRATO_SETOR_COL]).toBe("—");
+  });
 });
 
 /* ---------- resumo mensal ---------- */
@@ -97,6 +112,11 @@ describe("Resumo mensal (Excel) — coluna Noturnas", () => {
     const totalRow = rows[rows.length - 1];
     expect(totalRow[0]).toBe("TOTAL");
     expect(totalRow[RESUMO_NT_COL]).toBe(fmtHM(totais.nt || 0));
+  });
+
+  it("inclui a coluna 'Setor' entre Funcionário e Trabalhado", () => {
+    expect(rows[RESUMO_HEADER_ROW][RESUMO_SETOR_COL]).toBe("Setor");
+    expect(rows[RESUMO_HEADER_ROW + 1][RESUMO_SETOR_COL]).toBe("Produção");
   });
 });
 

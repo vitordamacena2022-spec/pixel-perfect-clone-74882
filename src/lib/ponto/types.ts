@@ -21,6 +21,7 @@ export type Empresa = {
   corpus: boolean;
   carnaval: boolean;
   feriadosExtras: FeriadoLocal[];
+  setores?: string[];
   funcionarios: Funcionario[];
 };
 
@@ -50,6 +51,7 @@ export type Ficha = {
   empresaId: string;
   funcionarioId: string;
   funcionario: string;
+  setor?: string;
   mes: number;
   ano: number;
   jornada: Jornada;
