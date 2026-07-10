@@ -1047,6 +1047,22 @@ export default function PontoApp(_props: { userEmail?: string }) {
           <div className="fld"><span className="lbl">Mês</span><select disabled={fechada} value={f.mes} onChange={(e) => setDraft({ ...f, mes: +e.target.value })}>{MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></div>
           <div className="fld"><span className="lbl">Ano</span><select disabled={fechada} value={f.ano} onChange={(e) => setDraft({ ...f, ano: +e.target.value })}>{[f.ano - 2, f.ano - 1, f.ano, f.ano + 1].filter((v, i, a) => a.indexOf(v) === i).map((a) => <option key={a}>{a}</option>)}</select></div>
         </div>
+        <div className="grid g2" style={{ marginTop: 12 }}>
+          <div className="fld"><span className="lbl">Setor (fica gravado na ficha)</span>
+            {(emp?.setores || []).length ? (
+              <select disabled={fechada} value={f.setor || ""} onChange={(e) => setDraft({ ...f, setor: e.target.value })}>
+                <option value="">— sem setor —</option>
+                {!(emp?.setores || []).includes(f.setor) && f.setor ? <option value={f.setor}>{f.setor} (fora do cadastro)</option> : null}
+                {(emp?.setores || []).map((s: string) => <option key={s} value={s}>{s}</option>)}
+              </select>
+            ) : (
+              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                <input disabled={fechada} value={f.setor || ""} onChange={(e) => setDraft({ ...f, setor: e.target.value })} placeholder="Cadastre setores na empresa ou digite aqui" />
+                <button className="btn ghost sm" onClick={() => { setEditEmp(emp); setView("empresas"); }} title="Cadastrar setores desta empresa"><Pencil size={13} /></button>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="card" style={{ borderColor: f.jornada.confirmada ? "var(--green)" : "var(--red)" }}>
