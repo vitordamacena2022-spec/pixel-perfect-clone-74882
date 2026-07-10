@@ -136,21 +136,23 @@ export function buildResumoMesAoA(
     [`Competência: ${MESES[mes - 1]}/${ano}`],
     ["Tolerância diária conforme Súmula 366 TST · extras e faltas sem compensar entre si"],
     [],
-    ["Funcionário", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo", "Situação", "Status da ficha"],
+    ["Funcionário", "Setor", "Trabalhado", "Previsto", "Extras", "Noturnas", "Faltas", "Saldo", "Situação", "Status da ficha"],
   ];
   let tw = 0, tp = 0, tex = 0, tnt = 0, tfa = 0;
   lista.forEach(({ f, t }) => {
     tw += t.tw; tp += t.tp; tex += t.ex; tnt += (t.nt || 0); tfa += t.fa;
     rows.push([
       f.funcionario || "—",
+      f.setor || "—",
       fmtHM(t.tw), fmtHM(t.tp), fmtHM(t.ex), fmtHM(t.nt || 0), fmtHM(t.fa), fmtHM(t.liq, true),
       t.liq > 0 ? "Horas extras" : t.liq < 0 ? "Horas faltantes" : "Em dia",
       f.status === "fechada" ? "Fechada" : "Rascunho",
     ]);
   });
   rows.push([]);
-  rows.push(["TOTAL", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tnt), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
+  rows.push(["TOTAL", "", fmtHM(tw), fmtHM(tp), fmtHM(tex), fmtHM(tnt), fmtHM(tfa), fmtHM(tw - tp, true), "", `${lista.length} ficha(s)`]);
   return rows;
 }
 export const RESUMO_HEADER_ROW = 5;
-export const RESUMO_NT_COL = 4;
+export const RESUMO_SETOR_COL = 1;
+export const RESUMO_NT_COL = 5;
