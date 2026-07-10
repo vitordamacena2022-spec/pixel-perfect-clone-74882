@@ -1454,12 +1454,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
           <div className="tblwrap" style={{ maxHeight: "none" }}>
             <table className="ledger">
-              <thead><tr><th>Competência</th><th>Status</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Noturnas</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
+              <thead><tr><th>Competência</th><th>Status</th><th>Setor</th><th>Trab.</th><th>Prev.</th><th>Extras</th><th>Noturnas</th><th>Faltas</th><th>Saldo do mês</th><th>Acumulado</th><th></th></tr></thead>
               <tbody>
                 {comAcum.map(({ fx, t, fech, ac }: any) => (
                   <tr key={fx.id}>
                     <td style={{ fontWeight: 600 }}>{MESES[fx.mes - 1]}/{fx.ano}</td>
                     <td><span className={`chip ${fech ? "grn" : ""}`}>{fech ? "fechada" : "rascunho"}</span></td>
+                    <td>{fx.setor || "—"}</td>
                     <td className="num">{fmtHM(t.tw)}</td>
                     <td className="num">{fmtHM(t.tp)}</td>
                     <td className={`num ${t.ex > 0 ? "pos" : ""}`}>{fmtHM(t.ex)}</td>
