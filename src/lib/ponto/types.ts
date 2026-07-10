@@ -51,6 +51,7 @@ export type Ficha = {
   empresaId: string;
   funcionarioId: string;
   funcionario: string;
+  setor?: string;
   mes: number;
   ano: number;
   jornada: Jornada;
