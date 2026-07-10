@@ -121,7 +121,7 @@ const migrarEmpresa = (e: any) => ({
   funcionarios: Array.isArray(e?.funcionarios) ? e.funcionarios : [],
 });
 const migrarFicha = (fx: any) => ({
-  funcionarioId: "", funcionario: "", setor: "", status: "rascunho", fechadaEm: null,
+  funcionarioId: "", funcionario: "", status: "rascunho", fechadaEm: null,
   ...fx,
   setor: typeof fx?.setor === "string" ? fx.setor : "",
   dias: fx?.dias && typeof fx.dias === "object" ? fx.dias : {},
