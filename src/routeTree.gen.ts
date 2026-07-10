@@ -9,9 +9,15 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as FiscalRouteImport } from './routes/fiscal'
 import { Route as ArquivosRouteImport } from './routes/arquivos'
 import { Route as IndexRouteImport } from './routes/index'
 
+const FiscalRoute = FiscalRouteImport.update({
+  id: '/fiscal',
+  path: '/fiscal',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ArquivosRoute = ArquivosRouteImport.update({
   id: '/arquivos',
   path: '/arquivos',
@@ -26,31 +32,42 @@ const IndexRoute = IndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/arquivos': typeof ArquivosRoute
+  '/fiscal': typeof FiscalRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/arquivos': typeof ArquivosRoute
+  '/fiscal': typeof FiscalRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/arquivos': typeof ArquivosRoute
+  '/fiscal': typeof FiscalRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/arquivos'
+  fullPaths: '/' | '/arquivos' | '/fiscal'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/arquivos'
-  id: '__root__' | '/' | '/arquivos'
+  to: '/' | '/arquivos' | '/fiscal'
+  id: '__root__' | '/' | '/arquivos' | '/fiscal'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ArquivosRoute: typeof ArquivosRoute
+  FiscalRoute: typeof FiscalRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/fiscal': {
+      id: '/fiscal'
+      path: '/fiscal'
+      fullPath: '/fiscal'
+      preLoaderRoute: typeof FiscalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/arquivos': {
       id: '/arquivos'
       path: '/arquivos'
@@ -71,6 +88,7 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ArquivosRoute: ArquivosRoute,
+  FiscalRoute: FiscalRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
