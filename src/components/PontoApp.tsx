@@ -117,11 +117,13 @@ const migrarEmpresa = (e: any) => ({
   cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false,
   ...e,
   feriadosExtras: Array.isArray(e?.feriadosExtras) ? e.feriadosExtras : [],
+  setores: Array.isArray(e?.setores) ? e.setores : [],
   funcionarios: Array.isArray(e?.funcionarios) ? e.funcionarios : [],
 });
 const migrarFicha = (fx: any) => ({
-  funcionarioId: "", funcionario: "", status: "rascunho", fechadaEm: null,
+  funcionarioId: "", funcionario: "", setor: "", status: "rascunho", fechadaEm: null,
   ...fx,
+  setor: typeof fx?.setor === "string" ? fx.setor : "",
   dias: fx?.dias && typeof fx.dias === "object" ? fx.dias : {},
   obs: Array.isArray(fx?.obs) ? fx.obs : [],
   jornada: { sem: 8, sex: 8, sab: 4, tol: 10, confirmada: false, ...(fx?.jornada || {}) },
