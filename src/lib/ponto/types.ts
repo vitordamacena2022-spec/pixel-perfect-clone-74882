@@ -43,7 +43,7 @@ export type Jornada = {
   confirmada: boolean;
 };
 
-export type Totais = { tw: number; tp: number; liq: number; ex: number; fa: number };
+export type Totais = { tw: number; tp: number; liq: number; ex: number; fa: number; nt?: number };
 
 export type Ficha = {
   id: string;
