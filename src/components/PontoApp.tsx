@@ -1640,6 +1640,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div style={{ minWidth: 200 }}>
                 <strong>{fx.funcionario || "—"}</strong> <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>· {emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}</span>
                 <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                  {fx.setor ? <span className="chip">setor: {fx.setor}</span> : null}
                   <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
                   {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
                   <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
