@@ -5,9 +5,11 @@ import {
   buildResumoMesAoA,
   EXTRATO_HEADER_ROW,
   EXTRATO_NT_COL,
+  EXTRATO_SETOR_COL,
   montarAbaPontoWS,
   RESUMO_HEADER_ROW,
   RESUMO_NT_COL,
+  RESUMO_SETOR_COL,
   totaisFicha,
 } from "./apuracao";
 import { fmtHM } from "./calculo";
