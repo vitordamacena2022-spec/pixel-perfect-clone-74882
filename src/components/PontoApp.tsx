@@ -230,6 +230,7 @@ const novaFicha = (emp: any): any => {
   return {
     id: "f" + Date.now(), empresaId: emp?.id || "",
     funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
+    setor: "",
     mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(),
     ano: new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear(),
     jornada: { sem: fu?.jSem ?? emp?.jSem ?? 8, sex: fu?.jSex ?? emp?.jSex ?? emp?.jSem ?? 8, sab: fu?.jSab ?? emp?.jSab ?? 4, tol: fu?.tol ?? emp?.tol ?? 10, confirmada: false },
