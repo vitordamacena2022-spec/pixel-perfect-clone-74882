@@ -654,7 +654,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   }
   const abrirLancamento = (emp: any, fu: any, mes: number, ano: number) => {
     setDraft({
-      id: "f" + Date.now(), empresaId: emp.id,
+      id: uuid(), empresaId: emp.id,
       funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
       setor: "",
       mes, ano,
