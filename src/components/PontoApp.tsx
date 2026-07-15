@@ -889,7 +889,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                         <button className="btn sm" onClick={() => {
                           if (!funcForm.nome.trim()) return;
-                          salvarFuncionario(e.id, { id: funcForm.id || "u" + Date.now(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: funcForm.salario === "" || funcForm.salario == null ? null : +funcForm.salario || 0 });
+                          salvarFuncionario(e.id, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: funcForm.salario === "" || funcForm.salario == null ? null : +funcForm.salario || 0 });
                           setFuncForm(null);
                         }}><CheckCircle2 size={13} /> Salvar funcionário</button>
                         <button className="btn ghost sm" onClick={() => setFuncForm(null)}>Cancelar</button>
