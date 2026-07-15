@@ -1,0 +1,92 @@
+import type { Empresa, Ficha, Funcionario } from "./types";
+import {
+  deleteEmpresa, deleteFicha, deleteFuncionario,
+  upsertEmpresa, upsertFicha, upsertFuncionario, isUuid,
+} from "./repo";
+
+// Compara dois arrays por id e retorna adicionados/alterados/removidos.
+function diffById<T extends { id: string }>(prev: T[], next: T[], eq: (a: T, b: T) => boolean) {
+  const pm = new Map(prev.map((x) => [x.id, x]));
+  const nm = new Map(next.map((x) => [x.id, x]));
+  const adds: T[] = [];
+  const updates: T[] = [];
+  const dels: string[] = [];
+  for (const [id, n] of nm) {
+    const p = pm.get(id);
+    if (!p) adds.push(n);
+    else if (!eq(p, n)) updates.push(n);
+  }
+  for (const [id] of pm) if (!nm.has(id)) dels.push(id);
+  return { adds, updates, dels };
+}
+
+const empEq = (a: Empresa, b: Empresa) =>
+  a.nome === b.nome && a.cidade === b.cidade && a.uf === b.uf &&
+  a.jSem === b.jSem && a.jSex === b.jSex && a.jSab === b.jSab && a.tol === b.tol &&
+  a.corpus === b.corpus && a.carnaval === b.carnaval &&
+  JSON.stringify(a.feriadosExtras) === JSON.stringify(b.feriadosExtras) &&
+  JSON.stringify(a.setores || []) === JSON.stringify(b.setores || []);
+
+const funcEq = (a: Funcionario, b: Funcionario) =>
+  a.nome === b.nome && a.jSem === b.jSem && a.jSex === b.jSex && a.jSab === b.jSab && a.tol === b.tol &&
+  (a as any).salario === (b as any).salario;
+
+const fichaEq = (a: Ficha, b: Ficha) =>
+  a.empresaId === b.empresaId && a.funcionarioId === b.funcionarioId &&
+  a.funcionario === b.funcionario && a.setor === b.setor &&
+  a.mes === b.mes && a.ano === b.ano && a.status === b.status && a.fechadaEm === b.fechadaEm &&
+  JSON.stringify(a.jornada) === JSON.stringify(b.jornada) &&
+  JSON.stringify(a.dias) === JSON.stringify(b.dias) &&
+  JSON.stringify(a.obs) === JSON.stringify(b.obs) &&
+  JSON.stringify(a.totais || null) === JSON.stringify(b.totais || null);
+
+// Aplica o diff no Supabase. Silencioso em erros individuais (loga no console).
+export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]) {
+  // Empresas
+  const de = diffById(prev, next, empEq);
+  for (const e of [...de.adds, ...de.updates]) {
+    if (!isUuid(e.id)) continue;
+    try { await upsertEmpresa(e); } catch (err) { console.warn("[sync] empresa", e.nome, err); }
+  }
+  for (const id of de.dels) {
+    try { await deleteEmpresa(id); } catch (err) { console.warn("[sync] del empresa", id, err); }
+  }
+
+  // Funcionários por empresa
+  for (const nE of next) {
+    if (!isUuid(nE.id)) continue;
+    const pE = prev.find((x) => x.id === nE.id);
+    const pf = (pE?.funcionarios || []);
+    const nf = (nE.funcionarios || []);
+    const df = diffById(pf, nf, funcEq);
+    for (const f of [...df.adds, ...df.updates]) {
+      try { await upsertFuncionario(nE.id, f); } catch (err) { console.warn("[sync] func", f.nome, err); }
+    }
+    for (const id of df.dels) {
+      try { await deleteFuncionario(id); } catch (err) { console.warn("[sync] del func", id, err); }
+    }
+  }
+}
+
+export async function syncFichasDelta(prev: Ficha[], next: Ficha[]) {
+  const d = diffById(prev, next, fichaEq);
+  for (const f of [...d.adds, ...d.updates]) {
+    if (!isUuid(f.id) || !isUuid(f.empresaId)) continue;
+    try { await upsertFicha(f); } catch (err) { console.warn("[sync] ficha", f.funcionario, err); }
+  }
+  for (const id of d.dels) {
+    try { await deleteFicha(id); } catch (err) { console.warn("[sync] del ficha", id, err); }
+  }
+}
+
+// Gera um UUID v4. Usa crypto.randomUUID quando disponível.
+export function uuid(): string {
+  if (typeof crypto !== "undefined" && typeof (crypto as any).randomUUID === "function") {
+    return (crypto as any).randomUUID();
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === "x" ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}

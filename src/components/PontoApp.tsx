@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import * as XLSX from "xlsx";
 import {
@@ -9,6 +9,8 @@ import {
   LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key, FolderOpen
 } from "lucide-react";
 import { PONTO_CSS } from "@/lib/ponto/styles";
+import { listEmpresas, listFichas } from "@/lib/ponto/repo";
+import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
@@ -228,7 +230,7 @@ function redimensionar(file: File): Promise<{dataUrl: string; b64: string; name:
 const novaFicha = (emp: any): any => {
   const fu = emp?.funcionarios?.[0];
   return {
-    id: "f" + Date.now(), empresaId: emp?.id || "",
+    id: uuid(), empresaId: emp?.id || "",
     funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
     setor: "",
     mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(),
@@ -348,10 +350,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [novoSetor, setNovoSetor] = useState("");
   useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); }, [editEmp]);
 
+  const prevEmpRef = useRef<any[]>([]);
+  const prevFxRef = useRef<any[]>([]);
+  const bootedRef = useRef(false);
+
   useEffect(() => {
     const versaoLida = stGet("cp_versao", 1);
     let emps = stGet<any[]>("cp_empresas", []).map(migrarEmpresa);
-    const fxs = stGet<any[]>("cp_fichas", []).map(migrarFicha);
+    let fxs = stGet<any[]>("cp_fichas", []).map(migrarFicha);
     const jaSemeado = stGet("cp_seed_lucky", false);
     if (!jaSemeado) {
       if (!emps.some((e) => (e.nome || "").trim().toLowerCase() === "lucky star")) {
@@ -362,12 +368,40 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if ((versaoLida as number) !== SCHEMA_VERSAO || !jaSemeado) {
       stSet("cp_empresas", emps); stSet("cp_fichas", fxs); stSet("cp_versao", SCHEMA_VERSAO);
     }
+    // Mostra local imediatamente
     setEmpresas(emps);
     setFichas(fxs);
     setTema(stGet("cp_tema", "claro"));
     setSideAberta(stGet("cp_side", true));
     setCfgKey(stGet("cp_ak", ""));
+
+    // Tenta carregar do banco; se houver dados, substitui o local
+    (async () => {
+      try {
+        const [dbE, dbF] = await Promise.all([listEmpresas(), listFichas()]);
+        if (dbE.length || dbF.length) {
+          const emp2 = dbE.map(migrarEmpresa);
+          const fx2 = dbF.map(migrarFicha);
+          setEmpresas(emp2);
+          setFichas(fx2);
+          stSet("cp_empresas", emp2);
+          stSet("cp_fichas", fx2);
+          prevEmpRef.current = emp2;
+          prevFxRef.current = fx2;
+        } else {
+          prevEmpRef.current = emps;
+          prevFxRef.current = fxs;
+        }
+      } catch (err) {
+        console.warn("[sync] carga inicial falhou, usando cache local", err);
+        prevEmpRef.current = emps;
+        prevFxRef.current = fxs;
+      } finally {
+        bootedRef.current = true;
+      }
+    })();
   }, []);
+
 
   const alternarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; setTema(t); stSet("cp_tema", t); };
   const alternarSide = () => { setSideAberta((v: boolean) => { const nv = !v; stSet("cp_side", nv); return nv; }); };
@@ -381,8 +415,22 @@ export default function PontoApp(_props: { userEmail?: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const salvarEmpresas = (arr: any[]) => { setEmpresas(arr); stSet("cp_empresas", arr); };
-  const salvarFichas = (arr: any[]) => { setFichas(arr); stSet("cp_fichas", arr); };
+  const salvarEmpresas = (arr: any[]) => {
+    setEmpresas(arr); stSet("cp_empresas", arr);
+    if (bootedRef.current) {
+      const prev = prevEmpRef.current;
+      prevEmpRef.current = arr;
+      void syncEmpresasDelta(prev, arr);
+    }
+  };
+  const salvarFichas = (arr: any[]) => {
+    setFichas(arr); stSet("cp_fichas", arr);
+    if (bootedRef.current) {
+      const prev = prevFxRef.current;
+      prevFxRef.current = arr;
+      void syncFichasDelta(prev, arr);
+    }
+  };
   const empresaDo = (f: any) => empresas?.find((e) => e.id === f?.empresaId);
 
   const salvarFuncionario = (empresaId: string, func: any, removerId?: string) => {
@@ -652,7 +700,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   }
   const abrirLancamento = (emp: any, fu: any, mes: number, ano: number) => {
     setDraft({
-      id: "f" + Date.now(), empresaId: emp.id,
+      id: uuid(), empresaId: emp.id,
       funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
       setor: "",
       mes, ano,
@@ -760,7 +808,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const fd = efDia, setFd = setEfDia, fm = efMes, setFm = setEfMes, fn = efNome, setFn = setEfNome;
     const salvar = () => {
       if (!form.nome.trim()) return;
-      const e = { ...form, id: form.id || "e" + Date.now(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
+      const e = { ...form, id: form.id || uuid(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
       const arr = empresas.filter((x: any) => x.id !== e.id); arr.push(e);
       arr.sort((a: any, b: any) => a.nome.localeCompare(b.nome));
       salvarEmpresas(arr); setEditEmp(null); setEmpForm(empFormVazio());
@@ -887,7 +935,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                         <button className="btn sm" onClick={() => {
                           if (!funcForm.nome.trim()) return;
-                          salvarFuncionario(e.id, { id: funcForm.id || "u" + Date.now(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: funcForm.salario === "" || funcForm.salario == null ? null : +funcForm.salario || 0 });
+                          salvarFuncionario(e.id, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: funcForm.salario === "" || funcForm.salario == null ? null : +funcForm.salario || 0 });
                           setFuncForm(null);
                         }}><CheckCircle2 size={13} /> Salvar funcionário</button>
                         <button className="btn ghost sm" onClick={() => setFuncForm(null)}>Cancelar</button>

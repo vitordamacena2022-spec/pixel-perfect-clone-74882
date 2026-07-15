@@ -26,6 +26,7 @@ export type Database = {
           j_sem: number
           j_sex: number
           nome: string
+          setores: Json
           tol: number
           uf: string
           updated_at: string
@@ -41,6 +42,7 @@ export type Database = {
           j_sem?: number
           j_sex?: number
           nome: string
+          setores?: Json
           tol?: number
           uf?: string
           updated_at?: string
@@ -56,6 +58,7 @@ export type Database = {
           j_sem?: number
           j_sex?: number
           nome?: string
+          setores?: Json
           tol?: number
           uf?: string
           updated_at?: string
@@ -75,6 +78,7 @@ export type Database = {
           jornada: Json
           mes: number
           obs: Json
+          setor: string | null
           status: string
           totais: Json | null
           updated_at: string
@@ -91,6 +95,7 @@ export type Database = {
           jornada?: Json
           mes: number
           obs?: Json
+          setor?: string | null
           status?: string
           totais?: Json | null
           updated_at?: string
@@ -107,6 +112,7 @@ export type Database = {
           jornada?: Json
           mes?: number
           obs?: Json
+          setor?: string | null
           status?: string
           totais?: Json | null
           updated_at?: string
@@ -137,6 +143,7 @@ export type Database = {
           j_sem: number
           j_sex: number
           nome: string
+          salario: number | null
           tol: number
           updated_at: string
         }
@@ -148,6 +155,7 @@ export type Database = {
           j_sem?: number
           j_sex?: number
           nome: string
+          salario?: number | null
           tol?: number
           updated_at?: string
         }
@@ -159,6 +167,7 @@ export type Database = {
           j_sem?: number
           j_sex?: number
           nome?: string
+          salario?: number | null
           tol?: number
           updated_at?: string
         }
