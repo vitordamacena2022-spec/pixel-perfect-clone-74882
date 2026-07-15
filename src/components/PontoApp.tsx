@@ -415,8 +415,22 @@ export default function PontoApp(_props: { userEmail?: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const salvarEmpresas = (arr: any[]) => { setEmpresas(arr); stSet("cp_empresas", arr); };
-  const salvarFichas = (arr: any[]) => { setFichas(arr); stSet("cp_fichas", arr); };
+  const salvarEmpresas = (arr: any[]) => {
+    setEmpresas(arr); stSet("cp_empresas", arr);
+    if (bootedRef.current) {
+      const prev = prevEmpRef.current;
+      prevEmpRef.current = arr;
+      void syncEmpresasDelta(prev, arr);
+    }
+  };
+  const salvarFichas = (arr: any[]) => {
+    setFichas(arr); stSet("cp_fichas", arr);
+    if (bootedRef.current) {
+      const prev = prevFxRef.current;
+      prevFxRef.current = arr;
+      void syncFichasDelta(prev, arr);
+    }
+  };
   const empresaDo = (f: any) => empresas?.find((e) => e.id === f?.empresaId);
 
   const salvarFuncionario = (empresaId: string, func: any, removerId?: string) => {
