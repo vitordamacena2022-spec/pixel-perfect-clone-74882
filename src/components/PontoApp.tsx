@@ -762,7 +762,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const fd = efDia, setFd = setEfDia, fm = efMes, setFm = setEfMes, fn = efNome, setFn = setEfNome;
     const salvar = () => {
       if (!form.nome.trim()) return;
-      const e = { ...form, id: form.id || "e" + Date.now(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
+      const e = { ...form, id: form.id || uuid(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
       const arr = empresas.filter((x: any) => x.id !== e.id); arr.push(e);
       arr.sort((a: any, b: any) => a.nome.localeCompare(b.nome));
       salvarEmpresas(arr); setEditEmp(null); setEmpForm(empFormVazio());
