@@ -230,7 +230,7 @@ function redimensionar(file: File): Promise<{dataUrl: string; b64: string; name:
 const novaFicha = (emp: any): any => {
   const fu = emp?.funcionarios?.[0];
   return {
-    id: "f" + Date.now(), empresaId: emp?.id || "",
+    id: uuid(), empresaId: emp?.id || "",
     funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
     setor: "",
     mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(),
