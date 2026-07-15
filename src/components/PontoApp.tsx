@@ -350,10 +350,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [novoSetor, setNovoSetor] = useState("");
   useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); }, [editEmp]);
 
+  const prevEmpRef = useRef<any[]>([]);
+  const prevFxRef = useRef<any[]>([]);
+  const bootedRef = useRef(false);
+
   useEffect(() => {
     const versaoLida = stGet("cp_versao", 1);
     let emps = stGet<any[]>("cp_empresas", []).map(migrarEmpresa);
-    const fxs = stGet<any[]>("cp_fichas", []).map(migrarFicha);
+    let fxs = stGet<any[]>("cp_fichas", []).map(migrarFicha);
     const jaSemeado = stGet("cp_seed_lucky", false);
     if (!jaSemeado) {
       if (!emps.some((e) => (e.nome || "").trim().toLowerCase() === "lucky star")) {
@@ -364,12 +368,40 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if ((versaoLida as number) !== SCHEMA_VERSAO || !jaSemeado) {
       stSet("cp_empresas", emps); stSet("cp_fichas", fxs); stSet("cp_versao", SCHEMA_VERSAO);
     }
+    // Mostra local imediatamente
     setEmpresas(emps);
     setFichas(fxs);
     setTema(stGet("cp_tema", "claro"));
     setSideAberta(stGet("cp_side", true));
     setCfgKey(stGet("cp_ak", ""));
+
+    // Tenta carregar do banco; se houver dados, substitui o local
+    (async () => {
+      try {
+        const [dbE, dbF] = await Promise.all([listEmpresas(), listFichas()]);
+        if (dbE.length || dbF.length) {
+          const emp2 = dbE.map(migrarEmpresa);
+          const fx2 = dbF.map(migrarFicha);
+          setEmpresas(emp2);
+          setFichas(fx2);
+          stSet("cp_empresas", emp2);
+          stSet("cp_fichas", fx2);
+          prevEmpRef.current = emp2;
+          prevFxRef.current = fx2;
+        } else {
+          prevEmpRef.current = emps;
+          prevFxRef.current = fxs;
+        }
+      } catch (err) {
+        console.warn("[sync] carga inicial falhou, usando cache local", err);
+        prevEmpRef.current = emps;
+        prevFxRef.current = fxs;
+      } finally {
+        bootedRef.current = true;
+      }
+    })();
   }, []);
+
 
   const alternarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; setTema(t); stSet("cp_tema", t); };
   const alternarSide = () => { setSideAberta((v: boolean) => { const nv = !v; stSet("cp_side", nv); return nv; }); };
