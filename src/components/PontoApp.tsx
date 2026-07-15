@@ -133,7 +133,6 @@ const migrarFicha = (fx: any) => ({
 });
 
 /* ================= IA — LEITURA DO CARTÃO ================= */
-import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 async function lerCartaoIA(fotos: any[], mes: number, ano: number) {
   try {
     return await lerCartaoIAServer({ data: { fotos: fotos.map((f) => f.b64), mes, ano } });
