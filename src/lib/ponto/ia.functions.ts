@@ -67,7 +67,7 @@ Horários sempre "HH:MM". Omita chaves m/t/e sem nenhum valor. Motivos em "inc":
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
       body: JSON.stringify({
-        model: "google/gemini-2.5-pro",
+        model: "google/gemini-3.1-pro-preview",
         messages: [{ role: "user", content }],
         max_tokens: 4000,
       }),
