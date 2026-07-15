@@ -11,6 +11,7 @@ import {
 import { PONTO_CSS } from "@/lib/ponto/styles";
 import { listEmpresas, listFichas } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
+import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
