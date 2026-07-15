@@ -1,6 +1,9 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Empresa, Ficha, Funcionario } from "./types";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const isUuid = (s?: string) => !!s && UUID_RE.test(s);
+
 // ---------- EMPRESAS ----------
 function empresaFromRow(e: any, funcs: any[] = []): Empresa {
   return {
@@ -15,6 +18,7 @@ function empresaFromRow(e: any, funcs: any[] = []): Empresa {
     corpus: !!e.corpus,
     carnaval: !!e.carnaval,
     feriadosExtras: Array.isArray(e.feriados_extras) ? e.feriados_extras : [],
+    setores: Array.isArray(e.setores) ? e.setores : [],
     funcionarios: funcs
       .filter((f) => f.empresa_id === e.id)
       .map(funcFromRow)
@@ -25,7 +29,8 @@ function funcFromRow(f: any): Funcionario {
   return {
     id: f.id, nome: f.nome,
     jSem: Number(f.j_sem), jSex: Number(f.j_sex), jSab: Number(f.j_sab), tol: Number(f.tol),
-  };
+    ...(f.salario != null ? { salario: Number(f.salario) } : {}),
+  } as Funcionario;
 }
 
 export async function listEmpresas(): Promise<Empresa[]> {
@@ -39,34 +44,40 @@ export async function listEmpresas(): Promise<Empresa[]> {
 }
 
 export async function upsertEmpresa(e: Empresa): Promise<Empresa> {
-  const payload = {
-    id: e.id || undefined,
+  const payload: any = {
     nome: e.nome, cidade: e.cidade, uf: e.uf,
     j_sem: e.jSem, j_sex: e.jSex, j_sab: e.jSab, tol: e.tol,
     corpus: e.corpus, carnaval: e.carnaval,
     feriados_extras: e.feriadosExtras,
+    setores: e.setores || [],
   };
+  if (isUuid(e.id)) payload.id = e.id;
   const { data, error } = await supabase.from("empresas").upsert(payload).select().single();
   if (error) throw error;
   return empresaFromRow(data, []);
 }
 
 export async function deleteEmpresa(id: string) {
+  if (!isUuid(id)) return;
   const { error } = await supabase.from("empresas").delete().eq("id", id);
   if (error) throw error;
 }
 
 // ---------- FUNCIONARIOS ----------
 export async function upsertFuncionario(empresaId: string, f: Funcionario): Promise<Funcionario> {
-  const payload = {
-    id: f.id || undefined, empresa_id: empresaId, nome: f.nome,
+  if (!isUuid(empresaId)) throw new Error("Empresa ainda não sincronizada.");
+  const payload: any = {
+    empresa_id: empresaId, nome: f.nome,
     j_sem: f.jSem, j_sex: f.jSex, j_sab: f.jSab, tol: f.tol,
+    salario: (f as any).salario ?? null,
   };
+  if (isUuid(f.id)) payload.id = f.id;
   const { data, error } = await supabase.from("funcionarios").upsert(payload).select().single();
   if (error) throw error;
   return funcFromRow(data);
 }
 export async function deleteFuncionario(id: string) {
+  if (!isUuid(id)) return;
   const { error } = await supabase.from("funcionarios").delete().eq("id", id);
   if (error) throw error;
 }
@@ -78,6 +89,7 @@ function fichaFromRow(r: any): Ficha {
     empresaId: r.empresa_id,
     funcionarioId: r.funcionario_id || "",
     funcionario: r.funcionario_nome,
+    setor: r.setor || "",
     mes: r.mes, ano: r.ano,
     jornada: r.jornada || { sem: 8, sex: 8, sab: 4, tol: 10, confirmada: false },
     dias: r.dias || {},
@@ -95,21 +107,24 @@ export async function listFichas(): Promise<Ficha[]> {
 }
 
 export async function upsertFicha(f: Ficha): Promise<Ficha> {
+  if (!isUuid(f.empresaId)) throw new Error("Empresa ainda não sincronizada.");
   const payload: any = {
-    id: f.id || undefined,
     empresa_id: f.empresaId,
-    funcionario_id: f.funcionarioId || null,
+    funcionario_id: isUuid(f.funcionarioId) ? f.funcionarioId : null,
     funcionario_nome: f.funcionario,
+    setor: f.setor || null,
     mes: f.mes, ano: f.ano,
     jornada: f.jornada, dias: f.dias, obs: f.obs,
     status: f.status, fechada_em: f.fechadaEm, totais: f.totais ?? null,
   };
+  if (isUuid(f.id)) payload.id = f.id;
   const { data, error } = await supabase.from("fichas").upsert(payload).select().single();
   if (error) throw error;
   return fichaFromRow(data);
 }
 
 export async function deleteFicha(id: string) {
+  if (!isUuid(id)) return;
   const { error } = await supabase.from("fichas").delete().eq("id", id);
   if (error) throw error;
 }
