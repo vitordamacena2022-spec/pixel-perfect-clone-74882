@@ -9,6 +9,8 @@ import {
   LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key, FolderOpen
 } from "lucide-react";
 import { PONTO_CSS } from "@/lib/ponto/styles";
+import { listEmpresas, listFichas } from "@/lib/ponto/repo";
+import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
