@@ -11,6 +11,7 @@ import {
 import { PONTO_CSS } from "@/lib/ponto/styles";
 import { listEmpresas, listFichas } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
+import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
@@ -133,52 +134,17 @@ const migrarFicha = (fx: any) => ({
 
 /* ================= IA — LEITURA DO CARTÃO ================= */
 async function lerCartaoIA(fotos: any[], mes: number, ano: number) {
-  const apiKey = stGet<string>("cp_ak", "");
-  if (!apiKey) throw new Error("Configure a chave da API Anthropic em Configurações antes de usar a leitura por IA.");
-  const prompt = `Você é o motor de leitura de um sistema de digitalização de cartões de ponto físicos brasileiros (escritório de contabilidade). Analise a(s) foto(s) do cartão e extraia as marcações.
-REGRAS OBRIGATÓRIAS:
-1. Leia LINHA POR LINHA, conferindo cada dia individualmente contra a imagem. NUNCA copie o padrão de um dia para outro — dias curtos aparecem em qualquer dia da semana.
-2. Carimbo impresso pelo relógio = alta confiança. Anotação MANUSCRITA a caneta, rasura ou correção por cima = transcreva e adicione um motivo curto em "inc".
-3. Cada dia tem até 3 pares [entrada,saída]: m (manhã), t (tarde), e (extra). Se existe entrada da tarde sem saída da tarde e a única marcação seguinte é uma saída solta, ela FECHA a tarde (turno contínuo) — só crie "e" quando houver ENTRADA de extra explícita no cartão.
-4. Par incompleto (só uma ponta legível): mantenha com null na ponta faltante e explique em "inc".
-5. NUNCA invente horário. Célula ilegível mesmo ampliando = null + motivo em "inc". Célula vazia = simplesmente omita.
-6. Contexto do usuário: mês ${mes}, ano ${ano}. Valide o padrão semanal (sábados curtos, domingos vazios); se o cartão contradisser o mês/ano, registre em "obs".
-7. Dias sem NENHUMA marcação: omita do objeto "dias".
-8. Turnos que viram a meia-noite: se a saída acontecer depois das 00:00 (ex.: 00:30), transcreva exatamente como está no cartão ("00:30") — não converta, não descarte e não trate como erro.
-Responda SOMENTE com JSON compacto em uma única linha, sem markdown, sem texto antes ou depois, neste formato:
-{"funcionario":string|null,"mes":number|null,"ano":number|null,"dias":{"5":{"m":["08:01","12:02"],"t":["13:30",null],"inc":["saída da tarde manuscrita"]}},"obs":[string]}
-Horários sempre "HH:MM". Omita chaves m/t/e sem nenhum valor. Motivos em "inc": máximo 5 palavras, sem aspas internas. Seja o mais compacto possível.`;
-  const content: any[] = fotos.map((f) => ({ type: "image", source: { type: "base64", media_type: "image/jpeg", data: f.b64 } }));
-  content.push({ type: "text", text: prompt });
-  const resp = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-api-key": apiKey,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-    },
-    body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 4000, messages: [{ role: "user", content }] })
-  });
-  const data: any = await resp.json().catch(() => ({}));
-  const corpoErro = JSON.stringify(data || {});
-  if (!resp.ok || data.error || data.type === "exceeded_limit") {
-    if (resp.status === 429 || corpoErro.includes("exceeded_limit") || corpoErro.includes("rate_limit")) {
-      throw new Error("Limite de uso do plano Claude atingido — a leitura por IA consome a mesma cota do chat. Enquanto isso, dá pra preencher a ficha manualmente e fechar depois.");
+  try {
+    return await lerCartaoIAServer({ data: { fotos: fotos.map((f) => f.b64), mes, ano } });
+  } catch (e: any) {
+    const msg = String(e?.message || e || "");
+    if (/rate_limit|429|Limite/i.test(msg)) {
+      throw new Error("Limite de leituras por minuto atingido. Aguarde um instante e tente de novo.");
     }
-    throw new Error(data?.error?.message || `Erro na API (HTTP ${resp.status})`);
+    throw new Error(msg || "Falha ao ler o cartão pela IA.");
   }
-  const text = (data.content || []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("\n");
-  const clean = text.replace(/```json|```/g, "").trim();
-  const i = clean.indexOf("{");
-  if (i < 0) throw new Error("A leitura não retornou dados estruturados. Tente novamente ou preencha manualmente.");
-  const j = clean.lastIndexOf("}");
-  const bruto = clean.slice(i, j > i ? j + 1 : undefined);
-  let dados: any, reparada = false;
-  try { dados = JSON.parse(bruto); }
-  catch { dados = repararJSON(bruto); reparada = true; }
-  return { dados, cortada: data.stop_reason === "max_tokens", reparada };
 }
+
 function fecharAberto(s: string) {
   const pilha: string[] = []; let emStr = false, esc = false;
   for (const ch of s) {
