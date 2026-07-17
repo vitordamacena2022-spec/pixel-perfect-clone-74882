@@ -932,8 +932,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <div className="lbl" style={{ marginTop: 3 }}>{e.cidade || "—"}/{e.uf} · padrão {e.jSem}h/{e.jSex}h/{e.jSab}h · tol {e.tol}min · {fs.length} funcionário(s){e.feriadosExtras?.length ? ` · ${e.feriadosExtras.length} feriado(s) local(is)` : ""}</div>
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }} onClick={(ev) => ev.stopPropagation()}>
-                  <button className="btn ghost sm" onClick={() => { setEditEmp(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={13} /> Empresa</button>
-                  <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Excluir ${e.nome} e todos os funcionários desta gaveta?`, () => salvarEmpresas(empresas.filter((x: any) => x.id !== e.id)))}><Trash2 size={13} /></button>
+                  {canEditRh && <button className="btn ghost sm" onClick={() => { setEditEmp(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={13} /> Empresa</button>}
+                  {canDelRh && <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Excluir ${e.nome} e todos os funcionários desta gaveta?`, () => salvarEmpresas(empresas.filter((x: any) => x.id !== e.id)))}><Trash2 size={13} /></button>}
                   <ChevronDown size={16} style={{ transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} onClick={() => { setGaveta(aberto ? null : e.id); setFuncForm(null); }} />
                 </div>
               </div>
