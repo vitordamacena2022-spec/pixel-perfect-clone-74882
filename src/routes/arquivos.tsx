@@ -1,13 +1,20 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowLeft, Moon, Sun } from "lucide-react";
 import { Toolbar } from "@/components/explorer/Toolbar";
 import { FolderTree } from "@/components/explorer/FolderTree";
 import { FileList } from "@/components/explorer/FileList";
 import { PreviewPane } from "@/components/explorer/PreviewPane";
+import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/arquivos")({
   ssr: false,
+  beforeLoad: async ({ location }) => {
+    const { data } = await supabase.auth.getSession();
+    if (!data.session) {
+      throw redirect({ to: "/login", search: { next: location.href } });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Explorador de Arquivos — Barth Ribeiro RH" },
