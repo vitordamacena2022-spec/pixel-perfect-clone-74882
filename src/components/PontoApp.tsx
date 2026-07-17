@@ -508,7 +508,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
       salario: fu?.salario != null && fu?.salario !== "" ? String(fu.salario) : "",
       modoDiaria: !!fx.diarias,
       qtdDiarias: String(t.diasTrab || 0),
-      valorDiaria: recibo.valorDiaria || "",
+      valorDiaria: fx.diarias && fu?.salario != null && fu?.salario !== "" && +fu.salario > 0
+        ? (+fu.salario / 30).toFixed(2)
+        : (recibo.valorDiaria || ""),
       referente: `${fx.diarias ? "serviços prestados" : "salário"} de ${MESES[fx.mes - 1]}/${fx.ano}`,
       modoFolha: !fx.diarias,
       ex50Min: t.ex50 || 0,
