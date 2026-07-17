@@ -1823,7 +1823,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const descDiasV = valorDia * nDiasDesc;
     const descHorasV = valorHora * nHorasDesc;
     const valorDesc = (!emDiaria && recibo.descManual) ? (descDiasV + descHorasV) : 0;
-    const total = emDiaria ? totalDiarias : (rSal + rCom + (dsr ? dsr.valor : 0) - valorDesc);
+
+    // Modo folha (a partir da ficha): extras 50/100 + DSR sobre extras
+    const emFolha = !emDiaria && !!recibo.modoFolha;
+    const ex50h = (+recibo.ex50Min || 0) / 60;
+    const ex100h = (+recibo.ex100Min || 0) / 60;
+    const duMes = +recibo.diasUteisMes || 0;
+    const ddMes = +recibo.diasDescMes || 0;
+    const vEx50 = emFolha ? ex50h * valorHora * 1.5 : 0;
+    const vEx100 = emFolha ? ex100h * valorHora * 2 : 0;
+    const vDsrFolha = emFolha && duMes > 0 ? ((vEx50 + vEx100) / duMes) * ddMes : 0;
+
+    const total = emDiaria
+      ? totalDiarias
+      : (rSal + rCom + (dsr ? dsr.valor : 0) - valorDesc + vEx50 + vEx100 + vDsrFolha);
     const gerarPDF = () => {
       const nome = recibo.funcNome || "____________________";
       const empN = emp?.nome || "____________________";
@@ -1833,6 +1846,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
       let composicao = "";
       if (emDiaria && qDiarias > 0) {
         composicao = ` (referente a ${qDiarias} diária(s) de ${brl(vDiaria)})`;
+      } else if (emFolha) {
+        const partes: string[] = [];
+        if (rSal > 0) partes.push(`${brl(rSal)} de salário`);
+        if (vEx50 > 0) partes.push(`${fmtHM(+recibo.ex50Min || 0)} de extra 50% = ${brl(vEx50)}`);
+        if (vEx100 > 0) partes.push(`${fmtHM(+recibo.ex100Min || 0)} de extra 100% = ${brl(vEx100)}`);
+        if (vDsrFolha > 0) partes.push(`DSR sobre extras = ${brl(vDsrFolha)}`);
+        if (partes.length) composicao = ` (sendo ${partes.join("; ")})`;
       } else if (valorDesc > 0) {
         const dd = [];
         if (nDiasDesc) dd.push(`${nDiasDesc} dia(s)`);
