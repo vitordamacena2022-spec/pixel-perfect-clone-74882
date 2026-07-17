@@ -1110,6 +1110,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 </label>
               </>
             : !fechada && <button className="btn ghost sm" onClick={() => setDraft({ ...f, jornada: { ...f.jornada, confirmada: false } })}><Pencil size={13} /> Editar (exige reconfirmar)</button>}
+        </div>
         <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--line)", display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
           <label style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: fechada ? "default" : "pointer", fontSize: 13, maxWidth: 640 }}>
             <input type="checkbox" disabled={fechada} checked={!!f.diarias} onChange={(e) => setDraft({ ...f, diarias: e.target.checked })} style={{ marginTop: 3 }} />
