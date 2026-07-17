@@ -1245,7 +1245,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 {Array.from({ length: nDias }, (_, i) => i + 1).map((d) => {
                   const wd = new Date(f.ano, f.mes - 1, d).getDay();
                   const dia = f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
-                  const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
+                  const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias);
                   const isPend = ((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito);
                   const cls = fer[d] ? "hol" : wd === 0 ? "dom" : isPend && !dia.ok ? "inc" : isPend && dia.ok ? "okc" : "";
                   return (
