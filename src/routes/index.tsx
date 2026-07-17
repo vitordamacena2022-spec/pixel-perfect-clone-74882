@@ -9,10 +9,12 @@ export const Route = createFileRoute("/")({
     if (!data.session) {
       throw redirect({ to: "/login", search: { next: location.href } });
     }
+    return { userEmail: data.session.user.email ?? "" };
   },
   component: Home,
 });
 
 function Home() {
-  return <PontoApp userEmail="dev@local" />;
+  const { userEmail } = Route.useRouteContext();
+  return <PontoApp userEmail={userEmail} />;
 }
