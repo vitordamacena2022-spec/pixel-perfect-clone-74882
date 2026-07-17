@@ -419,7 +419,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
     for (let d = 1; d <= diasNoMes(fx.mes, fx.ano); d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
-      const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol);
+      const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol, !!fx.diarias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
       if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
     }
