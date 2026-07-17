@@ -426,6 +426,58 @@ export default function PontoApp(_props: { userEmail?: string }) {
     return { tw, tp, liq: tw - tp, ex, fa, nt };
   };
 
+  // Recibo direto da folha (modo diárias): salário/30 por dia trabalhado,
+  // extras 50% em dia útil/sábado e 100% em domingo/feriado, com DSR sobre extras.
+  const calcularReciboFolha = (fx: any) => {
+    const emp = empresaDo(fx); const fer = holidaysFor(fx.mes, fx.ano, emp);
+    const fu = (emp?.funcionarios || []).find((x: any) => x.id === fx.funcionarioId);
+    const salario = +(fu?.salario ?? 0) || 0;
+    const jor = fx.jornada;
+    const nDias = diasNoMes(fx.mes, fx.ano);
+    let diasTrab = 0, ex50 = 0, ex100 = 0, diasUteis = 0, diasDescanso = 0;
+    for (let d = 1; d <= nDias; d++) {
+      const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
+      const feriado = !!fer[d];
+      const c = calcDia(fx.dias?.[d] || {}, wd, feriado, jor, jor.tol, !!fx.diarias);
+      const isDescanso = wd === 0 || feriado;
+      if (isDescanso) diasDescanso++; else diasUteis++;
+      if (c.worked > 0) {
+        diasTrab++;
+        if (isDescanso) ex100 += c.worked;
+        else if (c.worked > c.prev) ex50 += (c.worked - c.prev);
+      }
+    }
+    const vDiaria = salario / 30;
+    const totalDiarias = diasTrab * vDiaria;
+    const valorHora = salario / 220;
+    const vEx50 = (ex50 / 60) * valorHora * 1.5;
+    const vEx100 = (ex100 / 60) * valorHora * 2;
+    const vExtras = vEx50 + vEx100;
+    const vDsr = diasUteis > 0 ? (vExtras / diasUteis) * diasDescanso : 0;
+    const total = totalDiarias + vExtras + vDsr;
+    return { salario, fu, diasTrab, ex50, ex100, vDiaria, totalDiarias, valorHora, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
+  };
+
+  const gerarReciboDaFolha = (fx: any) => {
+    const emp = empresaDo(fx);
+    const r = calcularReciboFolha(fx);
+    if (!r.fu) { setAvisoRecibo("Selecione o funcionário na ficha antes de gerar o recibo."); return; }
+    if (r.salario <= 0) { setAvisoRecibo("Cadastre o salário do funcionário no gaveteiro da empresa antes de gerar o recibo."); return; }
+    const linhas: string[] = [];
+    linhas.push(`${r.diasTrab} diária(s) de ${brl(r.vDiaria)} = ${brl(r.totalDiarias)}`);
+    if (r.ex50 > 0) linhas.push(`${fmtHM(r.ex50)} de hora extra 50% = ${brl(r.vEx50)}`);
+    if (r.ex100 > 0) linhas.push(`${fmtHM(r.ex100)} de hora extra 100% (domingo/feriado) = ${brl(r.vEx100)}`);
+    if (r.vDsr > 0) linhas.push(`DSR sobre extras (${r.diasDescanso} descansos / ${r.diasUteis} dias úteis) = ${brl(r.vDsr)}`);
+    const composicao = ` (sendo ${linhas.join("; ")})`;
+    const ref = `serviços prestados em ${MESES[fx.mes - 1]}/${fx.ano}`;
+    const hoje = new Date().toLocaleDateString("pt-BR");
+    if (abrirJanelaRecibos(`Recibo ${r.fu.nome}`, reciboSecaoHTML({
+      empN: emp?.nome || "", cidade: emp?.cidade || "", nome: r.fu.nome,
+      total: r.total, composicao, ref, hoje,
+    }))) setAvisoRecibo("");
+  };
+
+
   const reciboSecaoHTML = ({ empN, cidade, nome, total, composicao, ref, hoje, cnpj }: any) => {
     const via = (etiqueta: string) => `
   <div class="via">
