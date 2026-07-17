@@ -1847,7 +1847,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
       const hoje = new Date().toLocaleDateString("pt-BR");
       let composicao = "";
       if (emDiaria && qDiarias > 0) {
-        composicao = ` (referente a ${qDiarias} diária(s) de ${brl(vDiaria)})`;
+        const sal = +recibo.salario || 0;
+        const salDia = sal > 0 ? sal / 30 : 0;
+        const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
+        composicao = ` (${qDiarias} dia(s) × ${brl(vDiaria)}${usaSalDia ? " — salário-dia" : ""} = ${brl(totalDiarias)})`;
       } else if (emFolha) {
         const partes: string[] = [];
         if (rSal > 0) partes.push(`${brl(rSal)} de salário`);
