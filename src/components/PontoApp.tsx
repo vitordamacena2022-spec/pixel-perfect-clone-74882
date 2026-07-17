@@ -508,7 +508,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
       salario: fu?.salario != null && fu?.salario !== "" ? String(fu.salario) : "",
       modoDiaria: !!fx.diarias,
       qtdDiarias: String(t.diasTrab || 0),
-      valorDiaria: recibo.valorDiaria || "",
+      valorDiaria: fx.diarias && fu?.salario != null && fu?.salario !== "" && +fu.salario > 0
+        ? (+fu.salario / 30).toFixed(2)
+        : (recibo.valorDiaria || ""),
       referente: `${fx.diarias ? "serviços prestados" : "salário"} de ${MESES[fx.mes - 1]}/${fx.ano}`,
       modoFolha: !fx.diarias,
       ex50Min: t.ex50 || 0,
@@ -1845,7 +1847,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
       const hoje = new Date().toLocaleDateString("pt-BR");
       let composicao = "";
       if (emDiaria && qDiarias > 0) {
-        composicao = ` (referente a ${qDiarias} diária(s) de ${brl(vDiaria)})`;
+        const sal = +recibo.salario || 0;
+        const salDia = sal > 0 ? sal / 30 : 0;
+        const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
+        composicao = ` (${qDiarias} dia(s) × ${brl(vDiaria)}${usaSalDia ? " — salário-dia" : ""} = ${brl(totalDiarias)})`;
       } else if (emFolha) {
         const partes: string[] = [];
         if (rSal > 0) partes.push(`${brl(rSal)} de salário`);
@@ -1902,9 +1907,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <option value="">— selecione —</option>
               {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
             </select></div>
-          <div className="fld"><span className="lbl">{recibo.modoDiaria ? "Nome do avulso" : "Funcionário"}</span>
-            {(!recibo.modoDiaria && funcs.length)
-              ? <select value={recibo.funcNome} onChange={(e) => { const ff = funcs.find((x: any) => x.nome === e.target.value); setRecibo({ ...recibo, funcNome: e.target.value, funcId: ff?.id || "", salario: ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : recibo.salario }); }}>
+          <div className="fld"><span className="lbl">{recibo.modoDiaria ? "Nome do avulso / funcionário" : "Funcionário"}</span>
+            {(funcs.length > 0)
+              ? <select value={recibo.funcNome} onChange={(e) => {
+                  const ff = funcs.find((x: any) => x.nome === e.target.value);
+                  const salStr = ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : "";
+                  const salNum = +salStr || 0;
+                  setRecibo({
+                    ...recibo,
+                    funcNome: e.target.value,
+                    funcId: ff?.id || "",
+                    salario: salStr || recibo.salario,
+                    valorDiaria: recibo.modoDiaria && salNum > 0 ? (salNum / 30).toFixed(2) : recibo.valorDiaria,
+                  });
+                }}>
                   <option value="">— selecione ou digite abaixo —</option>
                   {funcs.map((fu: any) => <option key={fu.id} value={fu.nome}>{fu.nome}</option>)}
                 </select>
@@ -1991,7 +2007,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
         <div style={{ marginTop: 16, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "16px 18px" }}>
           <span className="lbl">Composição do recibo</span>
           <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-            {emDiaria && qDiarias > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{qDiarias} diária(s) × {brl(vDiaria)}</span><span className="num">{brl(totalDiarias)}</span></div>}
+            {emDiaria && qDiarias > 0 && (() => {
+              const sal = +recibo.salario || 0;
+              const salDia = sal > 0 ? sal / 30 : 0;
+              const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
+              return <div style={{ display: "flex", justifyContent: "space-between" }}><span>{qDiarias} dia(s) × {brl(vDiaria)}{usaSalDia ? " (salário-dia)" : ""} = </span><span className="num">{brl(totalDiarias)}</span></div>;
+            })()}
             {!emDiaria && rSal > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Salário</span><span className="num">{brl(rSal)}</span></div>}
             {rCom > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Comissão</span><span className="num">{brl(rCom)}</span></div>}
             {dsr && dsr.valor > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre comissão</span><span className="num pos">+ {brl(dsr.valor)}</span></div>}
