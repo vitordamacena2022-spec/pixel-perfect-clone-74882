@@ -12,6 +12,9 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 import { listEmpresas, listFichas } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
+import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee } from "@/lib/permissions/usePermissoes";
+import UsuariosAdmin from "@/components/UsuariosAdmin";
+import { UserCog } from "lucide-react";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
@@ -278,6 +281,11 @@ function MiniCalc({ calc, setCalc }: any) {
 
 /* ================= APP ================= */
 export default function PontoApp(_props: { userEmail?: string }) {
+  const perms = usePermissoes();
+  const canEditRh = canEdit(perms, "rh");
+  const canDelRh = canDel(perms, "rh");
+  const canSeeRh = canSee(perms, "rh");
+  const isAdminGeral = perms.adminGeral;
   const [view, setView] = useState<any>("painel");
   const [empresas, setEmpresas] = useState<any[] | null>(null);
   const [fichas, setFichas] = useState<any[] | null>(null);
@@ -735,7 +743,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     { setor: "", itens: [
       ["painel", "Painel", LayoutDashboard],
     ]},
-    { setor: "Departamento Pessoal", itens: [
+    ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
       ["empresas", "Empresas", Building2],
       ["fichas", "Fichas", CalendarDays],
@@ -743,13 +751,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["extrato", "Extrato do funcionário", History],
       ["recibos", "Recibos", Receipt],
       ["dsr", "Calculadora DSR", Calculator],
-    ]},
+    ]}] : []),
     { setor: "Próximos módulos", itens: [
       ["contabil", "Contábil", Landmark, { travado: true }],
       ["fiscal", "Fiscal", Percent, { travado: true }],
       ["rural", "Rural", Tractor, { travado: true }],
     ]},
     { setor: "Sistema", itens: [
+      ...(isAdminGeral ? [["usuarios", "Usuários", UserCog]] : []),
       ["backup", "Backup e dados", Database],
       ["config", "Configurações", Key],
     ]},
@@ -765,6 +774,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     extrato: ["Extrato do funcionário", "Banco de horas acumulado, mês a mês"],
     backup: ["Backup e dados", "Exportar e restaurar tudo em um arquivo"],
     config: ["Configurações", "Chave da IA e preferências locais"],
+    usuarios: ["Usuários", "Gerenciamento de acessos e papéis"],
   };
 
   const Sidebar = (
@@ -904,7 +914,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
         <hr className="hr" />
         <div style={{ display: "flex", gap: 10 }}>
-          <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>
+          {canEditRh && <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>}
           {form.id && <button className="btn ghost" onClick={() => setEditEmp(null)}>Cancelar</button>}
         </div>
       </div>
@@ -922,8 +932,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <div className="lbl" style={{ marginTop: 3 }}>{e.cidade || "—"}/{e.uf} · padrão {e.jSem}h/{e.jSex}h/{e.jSab}h · tol {e.tol}min · {fs.length} funcionário(s){e.feriadosExtras?.length ? ` · ${e.feriadosExtras.length} feriado(s) local(is)` : ""}</div>
                 </div>
                 <div style={{ display: "flex", gap: 8, alignItems: "center" }} onClick={(ev) => ev.stopPropagation()}>
-                  <button className="btn ghost sm" onClick={() => { setEditEmp(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={13} /> Empresa</button>
-                  <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Excluir ${e.nome} e todos os funcionários desta gaveta?`, () => salvarEmpresas(empresas.filter((x: any) => x.id !== e.id)))}><Trash2 size={13} /></button>
+                  {canEditRh && <button className="btn ghost sm" onClick={() => { setEditEmp(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={13} /> Empresa</button>}
+                  {canDelRh && <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Excluir ${e.nome} e todos os funcionários desta gaveta?`, () => salvarEmpresas(empresas.filter((x: any) => x.id !== e.id)))}><Trash2 size={13} /></button>}
                   <ChevronDown size={16} style={{ transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} onClick={() => { setGaveta(aberto ? null : e.id); setFuncForm(null); }} />
                 </div>
               </div>
@@ -936,8 +946,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         <div className="lbl" style={{ marginTop: 2 }}>carga individual: seg–qui {fu.jSem}h · sex {fu.jSex}h · sáb {fu.jSab}h · tol {fu.tol}min{fu.salario ? ` · ${brl(fu.salario)}` : ""}</div>
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
-                        <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>
-                        <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Remover ${fu.nome} do gaveteiro?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>
+                        {canEditRh && <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
+                        {canDelRh && <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Remover ${fu.nome} do gaveteiro?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
                       </div>
                     </div>
                   ))}
@@ -962,7 +972,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       </div>
                     </div>
                   ) : (
-                    <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Users size={13} /> Adicionar funcionário</button>
+                    canEditRh && <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Users size={13} /> Adicionar funcionário</button>
                   )}
                 </div>
               )}
@@ -1455,7 +1465,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                                 <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
                                 <button className="btn ghost sm" title="Exportar Excel" onClick={() => exportXLSX(fx)}><FileDown size={13} /></button>
                                 <button className="btn ghost sm" title="Abrir ficha" onClick={() => { setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /></button>
-                                <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => salvarFichas(fichas.filter((x: any) => x.id !== fx.id)))}><Trash2 size={13} /></button>
+                                {canDelRh && <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => salvarFichas(fichas.filter((x: any) => x.id !== fx.id)))}><Trash2 size={13} /></button>}
                               </div>
                             </div>
                           );
@@ -2044,6 +2054,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {view === "recibos" && renderRecibos()}
           {view === "dsr" && renderDSR()}
           {view === "config" && renderConfig()}
+          {view === "usuarios" && isAdminGeral && <UsuariosAdmin />}
           <footer className="foot">
             <span>Barth Ribeiro RH</span>
             <span>Toda leitura por IA passa por conferência humana</span>
