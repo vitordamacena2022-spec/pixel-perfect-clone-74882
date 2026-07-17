@@ -972,7 +972,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       </div>
                     </div>
                   ) : (
-                    <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Users size={13} /> Adicionar funcionário</button>
+                    canEditRh && <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Users size={13} /> Adicionar funcionário</button>
                   )}
                 </div>
               )}
