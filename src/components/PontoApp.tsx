@@ -1369,7 +1369,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
           <hr className="hr" />
           <div className="grid g4">
-            {[["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Extras (bruto)", fmtHM(ex)], ["Noturnas (22h–5h)", fmtHM(nt)], ["Faltas (bruto)", fmtHM(fa)]].map(([n, v]: any) => (
+            {[["Trabalhado", fmtHM(tw)], ["Previsto", fmtHM(tp)], ["Dias trabalhados", `${diasTrab} dia(s)`], ["Extras (bruto)", fmtHM(ex)], ["Extra 50%", fmtHM(ex50)], ["Extra 100%", fmtHM(ex100)], ["Noturnas (22h–5h)", fmtHM(nt)], ["Faltas (bruto)", fmtHM(fa)]].map(([n, v]: any) => (
               <div key={n}><span className="lbl">{n}</span><div className="hero-num" style={{ fontSize: 24, marginTop: 4 }}>{v}</div></div>
             ))}
           </div>
@@ -1387,14 +1387,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       const lista = vazios.length > 12 ? `${vazios.slice(0, 12).join(", ")} e mais ${vazios.length - 12}` : vazios.join(", ");
                       pedirConfirmacao(vazios.length === 1
                         ? `O dia ${lista} está sem nenhuma marcação e vai contar como FALTA na apuração. Fechar mesmo assim?`
-                        : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa, nt }));
-                    } else fecharPonto({ tw, tp, liq, ex, fa, nt });
+                        : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa, nt, ex50, ex100, diasTrab }));
+                    } else fecharPonto({ tw, tp, liq, ex, fa, nt, ex50, ex100, diasTrab });
                   }}><CheckCircle2 size={15} /> Fechar ponto</button>
               : <>
                   <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>
                   <button className="btn ghost" onClick={() => { setDraft({ ...f, status: "rascunho", fechadaEm: null }); setFechadaAgora(false); }}>Reabrir</button>
                 </>}
-            {f.diarias && <button className="btn" onClick={() => gerarReciboDaFolha(f)} title="Gera recibo com diárias, extras 50/100% e DSR"><Receipt size={14} /> Gerar recibo da folha</button>}
+            <button className="btn" onClick={() => abrirReciboDaFicha(f, { ex50, ex100, diasTrab })} title="Abre a tela de Recibos preenchida (modo diária ou salário)"><Receipt size={14} /> Gerar recibo desta ficha</button>
           </div>
         </div>
       )}
