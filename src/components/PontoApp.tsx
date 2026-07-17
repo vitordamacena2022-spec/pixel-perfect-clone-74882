@@ -422,16 +422,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
   };
 
   const totaisDe = (fx: any) => {
-    if (fx.totais && typeof fx.totais.nt === "number") return fx.totais;
+    if (fx.totais && typeof fx.totais.ex50 === "number") return fx.totais;
     const emp = empresaDo(fx); const fer = holidaysFor(fx.mes, fx.ano, emp);
-    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
+    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0, ex50 = 0, ex100 = 0, diasTrab = 0;
     for (let d = 1; d <= diasNoMes(fx.mes, fx.ano); d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
-      const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol, !!fx.diarias);
+      const feriado = !!fer[d];
+      const c = calcDia(fx.dias?.[d] || {}, wd, feriado, fx.jornada, fx.jornada.tol, !!fx.diarias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
-      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      if (c.worked > 0) diasTrab++;
+      if (c.saldo > 0) { ex += c.saldo; if (wd === 0 || feriado) ex100 += c.saldo; else ex50 += c.saldo; }
+      if (c.saldo < 0) fa += -c.saldo;
     }
-    return { tw, tp, liq: tw - tp, ex, fa, nt };
+    return { tw, tp, liq: tw - tp, ex, fa, nt, ex50, ex100, diasTrab };
   };
 
   // Recibo direto da folha (modo diárias): salário/30 por dia trabalhado,
