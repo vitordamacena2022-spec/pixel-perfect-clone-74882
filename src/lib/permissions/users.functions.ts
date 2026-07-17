@@ -36,7 +36,7 @@ export const listarUsuarios = createServerFn({ method: "GET" })
     return (perfis ?? []).map((p: any) => {
       const info = emailMap.get(p.user_id) || { email: "", created_at: p.created_at };
       const permMap: Record<string, Papel> = {};
-      for (const pr of perms ?? []) if (pr.user_id === p.user_id) permMap[pr.modulo] = pr.papel;
+      for (const pr of perms ?? []) if (pr.user_id === p.user_id) permMap[pr.modulo] = pr.papel as Papel;
       return {
         user_id: p.user_id,
         email: info.email,
