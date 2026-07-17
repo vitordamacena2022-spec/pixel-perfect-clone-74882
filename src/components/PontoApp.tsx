@@ -743,7 +743,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     { setor: "", itens: [
       ["painel", "Painel", LayoutDashboard],
     ]},
-    { setor: "Departamento Pessoal", itens: [
+    ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
       ["empresas", "Empresas", Building2],
       ["fichas", "Fichas", CalendarDays],
@@ -751,13 +751,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["extrato", "Extrato do funcionário", History],
       ["recibos", "Recibos", Receipt],
       ["dsr", "Calculadora DSR", Calculator],
-    ]},
+    ]}] : []),
     { setor: "Próximos módulos", itens: [
       ["contabil", "Contábil", Landmark, { travado: true }],
       ["fiscal", "Fiscal", Percent, { travado: true }],
       ["rural", "Rural", Tractor, { travado: true }],
     ]},
     { setor: "Sistema", itens: [
+      ...(isAdminGeral ? [["usuarios", "Usuários", UserCog]] : []),
       ["backup", "Backup e dados", Database],
       ["config", "Configurações", Key],
     ]},
@@ -773,6 +774,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     extrato: ["Extrato do funcionário", "Banco de horas acumulado, mês a mês"],
     backup: ["Backup e dados", "Exportar e restaurar tudo em um arquivo"],
     config: ["Configurações", "Chave da IA e preferências locais"],
+    usuarios: ["Usuários", "Gerenciamento de acessos e papéis"],
   };
 
   const Sidebar = (
