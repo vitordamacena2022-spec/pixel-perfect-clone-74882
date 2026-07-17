@@ -2004,7 +2004,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
         <div style={{ marginTop: 16, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "16px 18px" }}>
           <span className="lbl">Composição do recibo</span>
           <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-            {emDiaria && qDiarias > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{qDiarias} diária(s) × {brl(vDiaria)}</span><span className="num">{brl(totalDiarias)}</span></div>}
+            {emDiaria && qDiarias > 0 && (() => {
+              const sal = +recibo.salario || 0;
+              const salDia = sal > 0 ? sal / 30 : 0;
+              const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
+              return <div style={{ display: "flex", justifyContent: "space-between" }}><span>{qDiarias} dia(s) × {brl(vDiaria)}{usaSalDia ? " (salário-dia)" : ""} = </span><span className="num">{brl(totalDiarias)}</span></div>;
+            })()}
             {!emDiaria && rSal > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Salário</span><span className="num">{brl(rSal)}</span></div>}
             {rCom > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Comissão</span><span className="num">{brl(rCom)}</span></div>}
             {dsr && dsr.valor > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre comissão</span><span className="num pos">+ {brl(dsr.valor)}</span></div>}
