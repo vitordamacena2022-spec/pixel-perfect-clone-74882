@@ -914,7 +914,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
         <hr className="hr" />
         <div style={{ display: "flex", gap: 10 }}>
-          <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>
+          {canEditRh && <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>}
           {form.id && <button className="btn ghost" onClick={() => setEditEmp(null)}>Cancelar</button>}
         </div>
       </div>
