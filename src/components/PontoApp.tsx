@@ -281,6 +281,11 @@ function MiniCalc({ calc, setCalc }: any) {
 
 /* ================= APP ================= */
 export default function PontoApp(_props: { userEmail?: string }) {
+  const perms = usePermissoes();
+  const canEditRh = canEdit(perms, "rh");
+  const canDelRh = canDel(perms, "rh");
+  const canSeeRh = canSee(perms, "rh");
+  const isAdminGeral = perms.adminGeral;
   const [view, setView] = useState<any>("painel");
   const [empresas, setEmpresas] = useState<any[] | null>(null);
   const [fichas, setFichas] = useState<any[] | null>(null);
