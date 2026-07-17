@@ -488,6 +488,39 @@ export default function PontoApp(_props: { userEmail?: string }) {
     }))) setAvisoRecibo("");
   };
 
+  // Prefill a tela de Recibos com dados da ficha (diária + salário/folha)
+  const abrirReciboDaFicha = (fx: any, tot?: { ex50: number; ex100: number; diasTrab: number }) => {
+    const emp = empresaDo(fx);
+    const fu = (emp?.funcionarios || []).find((x: any) => x.id === fx.funcionarioId);
+    const t = tot || (() => { const T = totaisDe(fx); return { ex50: T.ex50 || 0, ex100: T.ex100 || 0, diasTrab: T.diasTrab || 0 }; })();
+    const fer = holidaysFor(fx.mes, fx.ano, emp);
+    const nDias = diasNoMes(fx.mes, fx.ano);
+    let diasUteisMes = 0, diasDescMes = 0;
+    for (let d = 1; d <= nDias; d++) {
+      const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
+      if (wd === 0 || !!fer[d]) diasDescMes++; else diasUteisMes++;
+    }
+    setRecibo({
+      ...recibo,
+      empresaId: emp?.id || "",
+      funcNome: fu?.nome || fx.funcionario || "",
+      funcId: fu?.id || fx.funcionarioId || "",
+      salario: fu?.salario != null && fu?.salario !== "" ? String(fu.salario) : "",
+      modoDiaria: !!fx.diarias,
+      qtdDiarias: String(t.diasTrab || 0),
+      valorDiaria: recibo.valorDiaria || "",
+      referente: `${fx.diarias ? "serviços prestados" : "salário"} de ${MESES[fx.mes - 1]}/${fx.ano}`,
+      modoFolha: !fx.diarias,
+      ex50Min: t.ex50 || 0,
+      ex100Min: t.ex100 || 0,
+      diasUteisMes,
+      diasDescMes,
+      jornadaMes: recibo.jornadaMes || 220,
+    });
+    setView("recibos");
+  };
+
+
 
   const reciboSecaoHTML = ({ empN, cidade, nome, total, composicao, ref, hoje, cnpj }: any) => {
     const via = (etiqueta: string) => `
