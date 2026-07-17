@@ -77,7 +77,7 @@ function noturnoMin(e: number, s: number) {
   return acc;
 }
 
-function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number) {
+function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number, diariasMode?: boolean) {
   let worked = 0, noturno = 0, incompleto = false, virada = false, suspeito = false;
   ["m", "t", "e"].forEach((k) => {
     const p = dia?.[k] || ["", ""];
@@ -96,6 +96,8 @@ function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: numbe
   else if (wd === 6) prev = Math.round((jor.sab || 0) * 60);
   else if (wd === 5) prev = Math.round((jor.sex ?? jor.sem) * 60);
   else prev = Math.round((jor.sem || 0) * 60);
+  // Modo diárias: dias sem nenhuma marcação e sem ocorrência não geram falta.
+  if (diariasMode && worked === 0 && !oc && !feriado) prev = 0;
   let saldo = worked - prev;
   if (Math.abs(saldo) <= (tolMin || 0)) saldo = 0;
   return { worked, prev, saldo, incompleto, virada, suspeito, noturno };
@@ -417,12 +419,64 @@ export default function PontoApp(_props: { userEmail?: string }) {
     let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
     for (let d = 1; d <= diasNoMes(fx.mes, fx.ano); d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
-      const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol);
+      const c = calcDia(fx.dias?.[d] || {}, wd, !!fer[d], fx.jornada, fx.jornada.tol, !!fx.diarias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
       if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
     }
     return { tw, tp, liq: tw - tp, ex, fa, nt };
   };
+
+  // Recibo direto da folha (modo diárias): salário/30 por dia trabalhado,
+  // extras 50% em dia útil/sábado e 100% em domingo/feriado, com DSR sobre extras.
+  const calcularReciboFolha = (fx: any) => {
+    const emp = empresaDo(fx); const fer = holidaysFor(fx.mes, fx.ano, emp);
+    const fu = (emp?.funcionarios || []).find((x: any) => x.id === fx.funcionarioId);
+    const salario = +(fu?.salario ?? 0) || 0;
+    const jor = fx.jornada;
+    const nDias = diasNoMes(fx.mes, fx.ano);
+    let diasTrab = 0, ex50 = 0, ex100 = 0, diasUteis = 0, diasDescanso = 0;
+    for (let d = 1; d <= nDias; d++) {
+      const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
+      const feriado = !!fer[d];
+      const c = calcDia(fx.dias?.[d] || {}, wd, feriado, jor, jor.tol, !!fx.diarias);
+      const isDescanso = wd === 0 || feriado;
+      if (isDescanso) diasDescanso++; else diasUteis++;
+      if (c.worked > 0) {
+        diasTrab++;
+        if (isDescanso) ex100 += c.worked;
+        else if (c.worked > c.prev) ex50 += (c.worked - c.prev);
+      }
+    }
+    const vDiaria = salario / 30;
+    const totalDiarias = diasTrab * vDiaria;
+    const valorHora = salario / 220;
+    const vEx50 = (ex50 / 60) * valorHora * 1.5;
+    const vEx100 = (ex100 / 60) * valorHora * 2;
+    const vExtras = vEx50 + vEx100;
+    const vDsr = diasUteis > 0 ? (vExtras / diasUteis) * diasDescanso : 0;
+    const total = totalDiarias + vExtras + vDsr;
+    return { salario, fu, diasTrab, ex50, ex100, vDiaria, totalDiarias, valorHora, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
+  };
+
+  const gerarReciboDaFolha = (fx: any) => {
+    const emp = empresaDo(fx);
+    const r = calcularReciboFolha(fx);
+    if (!r.fu) { setAvisoRecibo("Selecione o funcionário na ficha antes de gerar o recibo."); return; }
+    if (r.salario <= 0) { setAvisoRecibo("Cadastre o salário do funcionário no gaveteiro da empresa antes de gerar o recibo."); return; }
+    const linhas: string[] = [];
+    linhas.push(`${r.diasTrab} diária(s) de ${brl(r.vDiaria)} = ${brl(r.totalDiarias)}`);
+    if (r.ex50 > 0) linhas.push(`${fmtHM(r.ex50)} de hora extra 50% = ${brl(r.vEx50)}`);
+    if (r.ex100 > 0) linhas.push(`${fmtHM(r.ex100)} de hora extra 100% (domingo/feriado) = ${brl(r.vEx100)}`);
+    if (r.vDsr > 0) linhas.push(`DSR sobre extras (${r.diasDescanso} descansos / ${r.diasUteis} dias úteis) = ${brl(r.vDsr)}`);
+    const composicao = ` (sendo ${linhas.join("; ")})`;
+    const ref = `serviços prestados em ${MESES[fx.mes - 1]}/${fx.ano}`;
+    const hoje = new Date().toLocaleDateString("pt-BR");
+    if (abrirJanelaRecibos(`Recibo ${r.fu.nome}`, reciboSecaoHTML({
+      empN: emp?.nome || "", cidade: emp?.cidade || "", nome: r.fu.nome,
+      total: r.total, composicao, ref, hoje,
+    }))) setAvisoRecibo("");
+  };
+
 
   const reciboSecaoHTML = ({ empN, cidade, nome, total, composicao, ref, hoje, cnpj }: any) => {
     const via = (etiqueta: string) => `
@@ -1023,7 +1077,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(f.ano, f.mes - 1, d).getDay();
       const dia = f.dias[d] || {};
-      const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
+      const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
       if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
       if (((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito) && !dia.ok) pend.push(d);
@@ -1109,7 +1163,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
               </>
             : !fechada && <button className="btn ghost sm" onClick={() => setDraft({ ...f, jornada: { ...f.jornada, confirmada: false } })}><Pencil size={13} /> Editar (exige reconfirmar)</button>}
         </div>
+        <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--line)", display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: fechada ? "default" : "pointer", fontSize: 13, maxWidth: 640 }}>
+            <input type="checkbox" disabled={fechada} checked={!!f.diarias} onChange={(e) => setDraft({ ...f, diarias: e.target.checked })} style={{ marginTop: 3 }} />
+            <span>
+              <strong>Contar como diárias</strong> — dias sem nenhuma marcação não contam como falta.
+              <div className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginTop: 2 }}>
+                Use para cartões incompletos / trabalhadores por diária. Dias trabalhados contam normalmente (inclusive extras). O recibo pode ser gerado direto da ficha, com extras 50%/100% e DSR.
+              </div>
+            </span>
+          </label>
+        </div>
       </div>
+
 
       {f.jornada.confirmada && !fechada && (
         <div className="card">
@@ -1243,7 +1309,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 {Array.from({ length: nDias }, (_, i) => i + 1).map((d) => {
                   const wd = new Date(f.ano, f.mes - 1, d).getDay();
                   const dia = f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
-                  const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
+                  const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias);
                   const isPend = ((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito);
                   const cls = fer[d] ? "hol" : wd === 0 ? "dom" : isPend && !dia.ok ? "inc" : isPend && dia.ok ? "okc" : "";
                   return (
@@ -1312,6 +1378,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>
                   <button className="btn ghost" onClick={() => { setDraft({ ...f, status: "rascunho", fechadaEm: null }); setFechadaAgora(false); }}>Reabrir</button>
                 </>}
+            {f.diarias && <button className="btn" onClick={() => gerarReciboDaFolha(f)} title="Gera recibo com diárias, extras 50/100% e DSR"><Receipt size={14} /> Gerar recibo da folha</button>}
           </div>
         </div>
       )}
