@@ -77,7 +77,7 @@ function noturnoMin(e: number, s: number) {
   return acc;
 }
 
-function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number) {
+function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number, diariasMode?: boolean) {
   let worked = 0, noturno = 0, incompleto = false, virada = false, suspeito = false;
   ["m", "t", "e"].forEach((k) => {
     const p = dia?.[k] || ["", ""];
@@ -96,6 +96,8 @@ function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: numbe
   else if (wd === 6) prev = Math.round((jor.sab || 0) * 60);
   else if (wd === 5) prev = Math.round((jor.sex ?? jor.sem) * 60);
   else prev = Math.round((jor.sem || 0) * 60);
+  // Modo diárias: dias sem nenhuma marcação e sem ocorrência não geram falta.
+  if (diariasMode && worked === 0 && !oc && !feriado) prev = 0;
   let saldo = worked - prev;
   if (Math.abs(saldo) <= (tolMin || 0)) saldo = 0;
   return { worked, prev, saldo, incompleto, virada, suspeito, noturno };
