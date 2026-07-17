@@ -1085,14 +1085,17 @@ export default function PontoApp(_props: { userEmail?: string }) {
       else executar();
     };
 
-    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0;
+    let tw = 0, tp = 0, ex = 0, fa = 0, nt = 0, ex50 = 0, ex100 = 0, diasTrab = 0;
     const pend: number[] = []; const vazios: number[] = [];
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(f.ano, f.mes - 1, d).getDay();
       const dia = f.dias[d] || {};
-      const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias);
+      const feriado = !!fer[d];
+      const c = calcDia(dia, wd, feriado, f.jornada, f.jornada.tol, !!f.diarias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
-      if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
+      if (c.worked > 0) diasTrab++;
+      if (c.saldo > 0) { ex += c.saldo; if (wd === 0 || feriado) ex100 += c.saldo; else ex50 += c.saldo; }
+      if (c.saldo < 0) fa += -c.saldo;
       if (((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito) && !dia.ok) pend.push(d);
       if (c.prev > 0 && c.worked === 0 && !dia.oc) vazios.push(d);
     }
