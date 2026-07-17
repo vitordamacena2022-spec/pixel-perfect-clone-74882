@@ -1378,6 +1378,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>
                   <button className="btn ghost" onClick={() => { setDraft({ ...f, status: "rascunho", fechadaEm: null }); setFechadaAgora(false); }}>Reabrir</button>
                 </>}
+            {f.diarias && <button className="btn" onClick={() => gerarReciboDaFolha(f)} title="Gera recibo com diárias, extras 50/100% e DSR"><Receipt size={14} /> Gerar recibo da folha</button>}
           </div>
         </div>
       )}
