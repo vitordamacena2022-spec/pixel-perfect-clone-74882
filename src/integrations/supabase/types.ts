@@ -181,12 +181,79 @@ export type Database = {
           },
         ]
       }
+      perfis: {
+        Row: {
+          admin_geral: boolean
+          created_at: string
+          nome: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          admin_geral?: boolean
+          created_at?: string
+          nome?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          admin_geral?: boolean
+          created_at?: string
+          nome?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      permissoes: {
+        Row: {
+          created_at: string
+          id: string
+          modulo: string
+          papel: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          modulo: string
+          papel: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          modulo?: string
+          papel?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      is_admin_geral: { Args: { _uid: string }; Returns: boolean }
+      papel_no_modulo: {
+        Args: { _modulo: string; _uid: string }
+        Returns: string
+      }
+      pode_editar_modulo: {
+        Args: { _modulo: string; _uid: string }
+        Returns: boolean
+      }
+      pode_excluir_modulo: {
+        Args: { _modulo: string; _uid: string }
+        Returns: boolean
+      }
+      tem_acesso_modulo: {
+        Args: { _modulo: string; _uid: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never
