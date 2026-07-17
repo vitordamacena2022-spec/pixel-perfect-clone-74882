@@ -1465,7 +1465,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                                 <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
                                 <button className="btn ghost sm" title="Exportar Excel" onClick={() => exportXLSX(fx)}><FileDown size={13} /></button>
                                 <button className="btn ghost sm" title="Abrir ficha" onClick={() => { setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /></button>
-                                <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => salvarFichas(fichas.filter((x: any) => x.id !== fx.id)))}><Trash2 size={13} /></button>
+                                {canDelRh && <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => salvarFichas(fichas.filter((x: any) => x.id !== fx.id)))}><Trash2 size={13} /></button>}
                               </div>
                             </div>
                           );
