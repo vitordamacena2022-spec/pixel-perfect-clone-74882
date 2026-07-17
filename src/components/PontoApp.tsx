@@ -1025,7 +1025,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(f.ano, f.mes - 1, d).getDay();
       const dia = f.dias[d] || {};
-      const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol);
+      const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
       if (c.saldo > 0) ex += c.saldo; if (c.saldo < 0) fa += -c.saldo;
       if (((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito) && !dia.ok) pend.push(d);
