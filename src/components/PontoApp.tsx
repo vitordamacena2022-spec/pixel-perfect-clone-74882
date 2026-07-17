@@ -1962,6 +1962,32 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </>}
         </div>}
 
+        {!recibo.modoDiaria && <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+            <input type="checkbox" checked={!!recibo.modoFolha} onChange={(e) => setRecibo({ ...recibo, modoFolha: e.target.checked })} /> Modo salário (folha) — calcular extras 50%, 100% e DSR
+          </label>
+          {recibo.modoFolha && <>
+            <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>
+              Valor hora = salário ÷ jornada mensal · Extra 50% = h × valor-hora × 1,5 · Extra 100% = h × valor-hora × 2 · DSR = (extras) ÷ dias úteis × (domingos+feriados)
+            </p>
+            <div className="grid g3" style={{ marginTop: 12 }}>
+              <div className="fld"><span className="lbl">Horas extras 50% (min)</span><input className="mono" type="number" step="1" value={recibo.ex50Min} onChange={(e) => setRecibo({ ...recibo, ex50Min: e.target.value })} placeholder="0" /></div>
+              <div className="fld"><span className="lbl">Horas extras 100% (min)</span><input className="mono" type="number" step="1" value={recibo.ex100Min} onChange={(e) => setRecibo({ ...recibo, ex100Min: e.target.value })} placeholder="0" /></div>
+              <div className="fld"><span className="lbl">Jornada mensal (h)</span><input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
+              <div className="fld"><span className="lbl">Dias úteis do mês</span><input className="mono" type="number" value={recibo.diasUteisMes} onChange={(e) => setRecibo({ ...recibo, diasUteisMes: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={recibo.diasDescMes} onChange={(e) => setRecibo({ ...recibo, diasDescMes: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">Valor hora</span><input className="mono" value={brl(valorHora)} disabled /></div>
+            </div>
+            {rSal > 0 && (
+              <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
+                {ex50h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex50Min || 0)} × {brl(valorHora)} × 1,5</span><span className="num pos">+ {brl(vEx50)}</span></div>}
+                {ex100h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex100Min || 0)} × {brl(valorHora)} × 2,0</span><span className="num pos">+ {brl(vEx100)}</span></div>}
+                {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>DSR ({ddMes} descansos ÷ {duMes} úteis)</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
+              </div>
+            )}
+          </>}
+        </div>}
+
         <div style={{ marginTop: 16, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "16px 18px" }}>
           <span className="lbl">Composição do recibo</span>
           <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1969,6 +1995,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
             {!emDiaria && rSal > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Salário</span><span className="num">{brl(rSal)}</span></div>}
             {rCom > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Comissão</span><span className="num">{brl(rCom)}</span></div>}
             {dsr && dsr.valor > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre comissão</span><span className="num pos">+ {brl(dsr.valor)}</span></div>}
+            {vEx50 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Extra 50% ({fmtHM(+recibo.ex50Min || 0)})</span><span className="num pos">+ {brl(vEx50)}</span></div>}
+            {vEx100 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Extra 100% ({fmtHM(+recibo.ex100Min || 0)})</span><span className="num pos">+ {brl(vEx100)}</span></div>}
+            {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre extras</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
             {valorDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Descontos</span><span className="num neg">− {brl(valorDesc)}</span></div>}
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
