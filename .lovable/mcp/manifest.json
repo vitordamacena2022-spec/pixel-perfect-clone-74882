@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "sdk_version": "0.23.0",
+  "path": "/mcp",
+  "auth": {
+    "type": "oauth",
+    "issuer": "https://pmyefcmvhhvatoklecei.supabase.co/auth/v1",
+    "accepted_audiences": [
+      "authenticated"
+    ]
+  },
+  "mcp": {
+    "server": {
+      "name": "barth-ribeiro-rh-mcp",
+      "version": "0.1.0",
+      "title": "Barth Ribeiro RH"
+    },
+    "tools": [
+      {
+        "name": "list_empresas",
+        "title": "Listar empresas",
+        "description": "Lista as empresas cadastradas no sistema de ponto do usuário autenticado.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "$schema": "http://json-schema.org/draft-07/schema#",
+          "type": "object",
+          "properties": {}
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_funcionarios",
+        "title": "Listar funcionários",
+        "description": "Lista funcionários de uma empresa pelo ID da empresa.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "empresa_id": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID da empresa."
+            }
+          },
+          "required": [
+            "empresa_id"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "list_fichas",
+        "title": "Listar fichas de ponto",
+        "description": "Lista fichas de ponto opcionalmente filtradas por empresa, mês e ano.",
+        "annotations": {
+          "readOnlyHint": true,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "empresa_id": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "mes": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            },
+            "ano": {
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 2100
+            }
+          },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      }
+    ]
+  }
+}
