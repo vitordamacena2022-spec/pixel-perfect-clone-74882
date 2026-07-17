@@ -1110,8 +1110,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 </label>
               </>
             : !fechada && <button className="btn ghost sm" onClick={() => setDraft({ ...f, jornada: { ...f.jornada, confirmada: false } })}><Pencil size={13} /> Editar (exige reconfirmar)</button>}
+        <div style={{ marginTop: 12, paddingTop: 12, borderTop: "1px dashed var(--line)", display: "flex", gap: 10, alignItems: "flex-start", flexWrap: "wrap" }}>
+          <label style={{ display: "flex", gap: 8, alignItems: "flex-start", cursor: fechada ? "default" : "pointer", fontSize: 13, maxWidth: 640 }}>
+            <input type="checkbox" disabled={fechada} checked={!!f.diarias} onChange={(e) => setDraft({ ...f, diarias: e.target.checked })} style={{ marginTop: 3 }} />
+            <span>
+              <strong>Contar como diárias</strong> — dias sem nenhuma marcação não contam como falta.
+              <div className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginTop: 2 }}>
+                Use para cartões incompletos / trabalhadores por diária. Dias trabalhados contam normalmente (inclusive extras). O recibo pode ser gerado direto da ficha, com extras 50%/100% e DSR.
+              </div>
+            </span>
+          </label>
         </div>
       </div>
+
 
       {f.jornada.confirmada && !fechada && (
         <div className="card">
