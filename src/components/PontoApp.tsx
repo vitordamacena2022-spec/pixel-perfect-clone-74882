@@ -1904,9 +1904,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <option value="">— selecione —</option>
               {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
             </select></div>
-          <div className="fld"><span className="lbl">{recibo.modoDiaria ? "Nome do avulso" : "Funcionário"}</span>
-            {(!recibo.modoDiaria && funcs.length)
-              ? <select value={recibo.funcNome} onChange={(e) => { const ff = funcs.find((x: any) => x.nome === e.target.value); setRecibo({ ...recibo, funcNome: e.target.value, funcId: ff?.id || "", salario: ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : recibo.salario }); }}>
+          <div className="fld"><span className="lbl">{recibo.modoDiaria ? "Nome do avulso / funcionário" : "Funcionário"}</span>
+            {(funcs.length > 0)
+              ? <select value={recibo.funcNome} onChange={(e) => {
+                  const ff = funcs.find((x: any) => x.nome === e.target.value);
+                  const salStr = ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : "";
+                  const salNum = +salStr || 0;
+                  setRecibo({
+                    ...recibo,
+                    funcNome: e.target.value,
+                    funcId: ff?.id || "",
+                    salario: salStr || recibo.salario,
+                    valorDiaria: recibo.modoDiaria && salNum > 0 ? (salNum / 30).toFixed(2) : recibo.valorDiaria,
+                  });
+                }}>
                   <option value="">— selecione ou digite abaixo —</option>
                   {funcs.map((fu: any) => <option key={fu.id} value={fu.nome}>{fu.nome}</option>)}
                 </select>
