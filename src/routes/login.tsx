@@ -35,25 +35,16 @@ function LoginPage() {
     e.preventDefault();
     setErr(null);
     setBusy(true);
-    const fn =
-      mode === "in"
-        ? supabase.auth.signInWithPassword({ email, password })
-        : supabase.auth.signUp({
-            email,
-            password,
-            options: { emailRedirectTo: `${window.location.origin}/login?next=${encodeURIComponent(next)}` },
-          });
-    const { error } = await fn;
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) setErr(error.message);
-    else if (mode === "in") router.navigate({ href: next });
-    else setErr("Verifique seu e-mail para confirmar o cadastro.");
+    else router.navigate({ href: next });
   }
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm items-center px-4">
       <form onSubmit={submit} className="w-full space-y-4">
-        <h1 className="text-2xl font-semibold">{mode === "in" ? "Entrar" : "Criar conta"}</h1>
+        <h1 className="text-2xl font-semibold">Entrar</h1>
         <input
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           type="email"
@@ -76,14 +67,7 @@ function LoginPage() {
           disabled={busy}
           className="w-full rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:opacity-60"
         >
-          {busy ? "..." : mode === "in" ? "Entrar" : "Cadastrar"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setMode(mode === "in" ? "up" : "in")}
-          className="w-full text-sm text-muted-foreground hover:underline"
-        >
-          {mode === "in" ? "Criar conta" : "Já tenho conta"}
+          {busy ? "..." : "Entrar"}
         </button>
       </form>
     </main>
