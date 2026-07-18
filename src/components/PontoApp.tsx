@@ -995,15 +995,23 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       <span className="lbl">{funcForm.id ? "Editar funcionário" : "Novo funcionário"} · carga horária individual</span>
                       <div className="fld" style={{ marginTop: 8 }}><span className="lbl">Nome</span><input value={funcForm.nome} onChange={(ev) => setFuncForm({ ...funcForm, nome: ev.target.value })} placeholder="Nome completo" /></div>
                       <div className="grid g4" style={{ marginTop: 10 }}>
-                        {[["jSem", "Seg–qui (h)"], ["jSex", "Sexta (h)"], ["jSab", "Sábado (h)"], ["tol", "Tolerância (min)"], ["salario", "Salário (R$)"]].map(([k, n]: any) => (
+                        {[["jSem", "Seg–qui (h)"], ["jSex", "Sexta (h)"], ["jSab", "Sábado (h)"], ["tol", "Tolerância (min)"]].map(([k, n]: any) => (
                           <div className="fld" key={k}><span className="lbl">{n}</span>
-                            <input className="mono" type="number" step={k === "tol" ? 1 : k === "salario" ? 0.01 : 0.5} value={funcForm[k]} onChange={(ev) => setFuncForm({ ...funcForm, [k]: ev.target.value })} /></div>
+                            <input className="mono" type="number" step={k === "tol" ? 1 : 0.5} value={funcForm[k]} onChange={(ev) => setFuncForm({ ...funcForm, [k]: ev.target.value })} /></div>
                         ))}
+                        <div className="fld"><span className="lbl">Salário (R$)</span>
+                          <input className="mono" type="text" inputMode="decimal" value={funcForm.salario ?? ""} onChange={(ev) => setFuncForm({ ...funcForm, salario: ev.target.value })} placeholder="0,00" /></div>
                       </div>
                       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                         <button className="btn sm" onClick={() => {
                           if (!funcForm.nome.trim()) return;
-                          salvarFuncionario(e.id, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: funcForm.salario === "" || funcForm.salario == null ? null : +funcForm.salario || 0 });
+                          const rawSal = typeof funcForm.salario === "string" ? funcForm.salario.trim() : funcForm.salario;
+                          let salVal: number | null = null;
+                          if (rawSal !== "" && rawSal != null) {
+                            const n = Number(String(rawSal).replace(/\./g, "").replace(",", "."));
+                            salVal = Number.isFinite(n) ? n : null;
+                          }
+                          salvarFuncionario(e.id, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
                           setFuncForm(null);
                         }}><CheckCircle2 size={13} /> Salvar funcionário</button>
                         <button className="btn ghost sm" onClick={() => setFuncForm(null)}>Cancelar</button>
