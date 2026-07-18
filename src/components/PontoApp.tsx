@@ -2030,6 +2030,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
               return <div style={{ display: "flex", justifyContent: "space-between" }}><span>{qDiarias} dia(s) × {brl(vDiaria)}{usaSalDia ? " (salário-dia)" : ""} = </span><span className="num">{brl(totalDiarias)}</span></div>;
             })()}
+            {emDiaria && dsrDiariaV > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR (repouso semanal)</span><span className="num pos">+ {brl(dsrDiariaV)}</span></div>}
             {!emDiaria && rSal > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Salário</span><span className="num">{brl(rSal)}</span></div>}
             {rCom > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Comissão</span><span className="num">{brl(rCom)}</span></div>}
             {dsr && dsr.valor > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre comissão</span><span className="num pos">+ {brl(dsr.valor)}</span></div>}
