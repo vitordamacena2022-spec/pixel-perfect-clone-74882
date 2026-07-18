@@ -1935,14 +1935,23 @@ export default function PontoApp(_props: { userEmail?: string }) {
               : <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" />}
           </div>
         </div>
-        {!recibo.modoDiaria && funcs.length > 0 && <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Ou digite outro nome (fora do cadastro)</span>
-          <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" /></div>}
-        {recibo.modoDiaria ? (
+        {funcs.length > 0 && <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Ou digite outro nome (fora do cadastro)</span>
+          <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value, funcId: "" })} placeholder="Nome do funcionário" /></div>}
+        {recibo.modoDiaria ? (<>
           <div className="grid g2" style={{ marginTop: 12 }}>
             <div className="fld"><span className="lbl">Quantidade de diárias</span><input className="mono" type="number" step="1" value={recibo.qtdDiarias} onChange={(e) => setRecibo({ ...recibo, qtdDiarias: e.target.value })} placeholder="0" /></div>
             <div className="fld"><span className="lbl">Valor da diária (R$)</span><input className="mono" type="number" step="0.01" value={recibo.valorDiaria} onChange={(e) => setRecibo({ ...recibo, valorDiaria: e.target.value })} placeholder="0,00" /></div>
           </div>
-        ) : (
+          <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
+            <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+              <input type="checkbox" checked={!!recibo.usarDsrDiaria} onChange={(e) => setRecibo({ ...recibo, usarDsrDiaria: e.target.checked, dsrDiariaValor: e.target.checked ? recibo.dsrDiariaValor : "" })} /> Incluir DSR (repouso semanal)
+            </label>
+            {recibo.usarDsrDiaria && <div className="grid g2" style={{ marginTop: 12 }}>
+              <div className="fld"><span className="lbl">DSR sugerido (total ÷ 6)</span><input className="mono" value={brl(dsrDiariaSugerido)} disabled /></div>
+              <div className="fld"><span className="lbl">DSR (R$) — editável</span><input className="mono" type="number" step="0.01" value={recibo.dsrDiariaValor} onChange={(e) => setRecibo({ ...recibo, dsrDiariaValor: e.target.value })} placeholder={dsrDiariaSugerido.toFixed(2)} /></div>
+            </div>}
+          </div>
+        </>) : (
           <div className="grid g2" style={{ marginTop: 12 }}>
             <div className="fld"><span className="lbl">Salário / valor fixo (R$)</span><input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" /></div>
             <div className="fld"><span className="lbl">Comissão (R$)</span><input className="mono" type="number" step="0.01" value={recibo.comissao} onChange={(e) => setRecibo({ ...recibo, comissao: e.target.value })} placeholder="0,00" /></div>
