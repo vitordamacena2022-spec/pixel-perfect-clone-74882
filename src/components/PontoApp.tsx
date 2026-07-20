@@ -304,6 +304,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const pedirConfirmacao = (msg: string, acao: () => void) => setConfirmar({ msg, acao });
   const [gavFicha, setGavFicha] = useState<string | null>(null);
   const [sideAberta, setSideAberta] = useState(true);
+  const [emBreveAberto, setEmBreveAberto] = useState(false);
   const [buscaFicha, setBuscaFicha] = useState("");
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
@@ -789,14 +790,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ]},
     ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
-      ["empresas", "Empresas", Building2],
       ["fichas", "Fichas", CalendarDays],
       ["fechamento", "Fechamento do mês", CalendarCheck],
-      ["extrato", "Extrato do funcionário", History],
       ["recibos", "Recibos", Receipt],
-      ["dsr", "Calculadora DSR", Calculator],
+      ["empresas", "Empresas", Building2],
+      ["arquivos", "Arquivos", FolderOpen, { link: "/arquivos" }],
     ]}] : []),
-    { setor: "Próximos módulos", itens: [
+    { setor: "Em breve", collapsible: true, itens: [
       ["contabil", "Contábil", Landmark, { travado: true }],
       ["fiscal", "Fiscal", Percent, { travado: true }],
       ["rural", "Rural", Tractor, { travado: true }],
@@ -837,36 +837,53 @@ export default function PontoApp(_props: { userEmail?: string }) {
         <ChevronDown size={15} className="brand-txt acct-caret" aria-hidden="true" />
       </button>
       <nav className="nav-list" aria-label="Módulos">
-        {NAV.map(({ setor, itens }: any, si: number) => (
-          <div key={setor || `s${si}`} className="nav-sector" role="group" aria-label={setor || undefined}>
-            {setor ? <div className="nav-sector-lbl brand-txt">{setor}</div> : null}
-            {itens.map(([k, n, Icon, opts]: any) => opts?.travado ? (
-              <button key={k} className="nav-item locked" aria-disabled="true" tabIndex={-1}
-                title="Módulo em desenvolvimento — chega nas próximas fases do sistema">
-                <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
-                <Lock size={13} className="lockic" aria-hidden="true" />
-              </button>
-            ) : (
-              <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
-                aria-current={view === k ? "page" : undefined}
-                onClick={() => { setView(k); setEditEmp(null); }}>
-                <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
-              </button>
-            ))}
-          </div>
-        ))}
+        {NAV.map(({ setor, itens, collapsible }: any, si: number) => {
+          const aberto = collapsible ? emBreveAberto : true;
+          return (
+            <div key={setor || `s${si}`} className="nav-sector" role="group" aria-label={setor || undefined}>
+              {setor ? (
+                collapsible ? (
+                  <button
+                    type="button"
+                    className="nav-sector-lbl brand-txt"
+                    aria-expanded={aberto}
+                    onClick={() => setEmBreveAberto((v) => !v)}
+                    style={{ display: "flex", alignItems: "center", gap: 6, background: "transparent", border: 0, cursor: "pointer", width: "100%", textAlign: "left" }}
+                  >
+                    <ChevronDown size={12} style={{ transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform .15s" }} aria-hidden="true" />
+                    <span>{setor}</span>
+                  </button>
+                ) : (
+                  <div className="nav-sector-lbl brand-txt">{setor}</div>
+                )
+              ) : null}
+              {aberto && itens.map(([k, n, Icon, opts]: any) => opts?.travado ? (
+                <button key={k} className="nav-item locked" aria-disabled="true" tabIndex={-1}
+                  title="Módulo em desenvolvimento — chega nas próximas fases do sistema">
+                  <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
+                  <Lock size={13} className="lockic" aria-hidden="true" />
+                </button>
+              ) : opts?.link ? (
+                <Link
+                  key={k}
+                  to={opts.link}
+                  className="nav-item"
+                  title={n}
+                  style={{ textDecoration: "none" }}
+                >
+                  <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
+                </Link>
+              ) : (
+                <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
+                  aria-current={view === k ? "page" : undefined}
+                  onClick={() => { setView(k); setEditEmp(null); }}>
+                  <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
       </nav>
-      <div style={{ padding: "0 10px 8px" }}>
-        <Link
-          to="/arquivos"
-          className="nav-item"
-          style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textDecoration: "none" }}
-          title="Explorador de Arquivos"
-        >
-          <FolderOpen size={18} aria-hidden="true" />
-          <span className="txt brand-txt">Arquivos</span>
-        </Link>
-      </div>
       <div className="side-foot">
         <button className="acct foot-acct" title={tema === "escuro" ? "Tema claro" : "Tema escuro"} aria-label={tema === "escuro" ? "Ativar tema claro" : "Ativar tema escuro"} onClick={alternarTema}>
           {tema === "escuro" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
@@ -990,6 +1007,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         <div className="lbl" style={{ marginTop: 2 }}>carga individual: seg–qui {fu.jSem}h · sex {fu.jSex}h · sáb {fu.jSab}h · tol {fu.tol}min{fu.salario ? ` · ${brl(fu.salario)}` : ""}</div>
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
+                        <button className="btn ghost sm" title="Ver extrato do funcionário" onClick={() => { setExtr({ empresaId: e.id, funcionarioId: fu.id }); setView("extrato"); }}><History size={13} /> Ver extrato</button>
                         {canEditRh && <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
                         {canDelRh && <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Remover ${fu.nome} do gaveteiro?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
                       </div>
