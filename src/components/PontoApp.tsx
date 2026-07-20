@@ -15,7 +15,7 @@ import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee } from "@/lib/permissions/usePermissoes";
 import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
-import { CardRecolhivel, PassoResumo, BarraSticky } from "@/components/ui-ponto";
+import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
@@ -371,6 +371,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [empForm, setEmpForm] = useState<any>(empFormVazio());
   const [efDia, setEfDia] = useState(""); const [efMes, setEfMes] = useState(""); const [efNome, setEfNome] = useState("");
   const [novoSetor, setNovoSetor] = useState("");
+  const [buscaEmp, setBuscaEmp] = useState("");
+  const [novaEmpAberta, setNovaEmpAberta] = useState(false);
+  const [excluirEmp, setExcluirEmp] = useState<any>(null);
+  const [excluirEmpTxt, setExcluirEmpTxt] = useState("");
   useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); }, [editEmp]);
 
   const prevEmpRef = useRef<any[]>([]);
@@ -963,156 +967,297 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const renderEmpresas = () => {
     const form = empForm, setForm = setEmpForm;
     const fd = efDia, setFd = setEfDia, fm = efMes, setFm = setEfMes, fn = efNome, setFn = setEfNome;
+    const drawerAberto = novaEmpAberta || !!editEmp;
+    const fecharDrawer = () => { setNovaEmpAberta(false); setEditEmp(null); setEmpForm(empFormVazio()); };
+    const abrirNova = () => { setEditEmp(null); setEmpForm(empFormVazio()); setNovaEmpAberta(true); };
     const salvar = () => {
       if (!form.nome.trim()) return;
       const e = { ...form, id: form.id || uuid(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
       const arr = empresas.filter((x: any) => x.id !== e.id); arr.push(e);
       arr.sort((a: any, b: any) => a.nome.localeCompare(b.nome));
-      salvarEmpresas(arr); setEditEmp(null); setEmpForm(empFormVazio());
+      salvarEmpresas(arr); fecharDrawer();
     };
+
+    const q = (buscaEmp || "").trim().toLowerCase();
+    const norm = (s: string) => (s || "").toLowerCase();
+    const empresasFiltradas = !q ? empresas : empresas.filter((e: any) => {
+      if (norm(e.nome).includes(q) || norm(e.cidade).includes(q)) return true;
+      return (e.funcionarios || []).some((fu: any) => norm(fu.nome).includes(q));
+    });
+    const totalFunc = empresas.reduce((acc: number, e: any) => acc + (e.funcionarios?.length || 0), 0);
+
+    const iniciais = (nome: string) => (nome || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("") || "?";
+    const destacar = (texto: string) => {
+      if (!q) return texto;
+      const idx = norm(texto).indexOf(q);
+      if (idx < 0) return texto;
+      return (<>{texto.slice(0, idx)}<mark style={{ background: "#F3E4B5", color: "inherit", padding: 0 }}>{texto.slice(idx, idx + q.length)}</mark>{texto.slice(idx + q.length)}</>);
+    };
+
+    const drawerRodape = (
+      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", width: "100%" }}>
+        <button className="btn ghost" onClick={fecharDrawer}>Cancelar</button>
+        {canEditRh && <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>}
+      </div>
+    );
+
     return (<>
       <div className="card">
-        <h2>{form.id ? "Editar empresa" : "Cadastrar empresa cliente"}</h2>
-        <p className="lbl">Jornada padrão da empresa (pré-setada: 8h seg–sex · 4h sáb) — pré-preenche cada funcionário novo</p>
-        <hr className="hr" />
-        <div className="grid g3">
-          <div className="fld"><span className="lbl">Nome da empresa</span><input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Ex.: Mercado Bom Preço LTDA" /></div>
-          <div className="fld"><span className="lbl">Cidade</span><input value={form.cidade} onChange={(e) => setForm({ ...form, cidade: e.target.value })} placeholder="Para feriados municipais" /></div>
-          <div className="fld"><span className="lbl">UF</span><select value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })}>{UFS.map((u) => <option key={u}>{u}</option>)}</select></div>
-        </div>
-        <div className="grid g4" style={{ marginTop: 14 }}>
-          <div className="fld"><span className="lbl">Seg–qui (horas)</span><input className="mono" type="number" step="0.5" value={form.jSem} onChange={(e) => setForm({ ...form, jSem: e.target.value })} /></div>
-          <div className="fld"><span className="lbl">Sexta (horas)</span><input className="mono" type="number" step="0.5" value={form.jSex} onChange={(e) => setForm({ ...form, jSex: e.target.value })} /></div>
-          <div className="fld"><span className="lbl">Sábado (horas)</span><input className="mono" type="number" step="0.5" value={form.jSab} onChange={(e) => setForm({ ...form, jSab: e.target.value })} /></div>
-          <div className="fld"><span className="lbl">Tolerância (min/dia)</span><input className="mono" type="number" value={form.tol} onChange={(e) => setForm({ ...form, tol: e.target.value })} /></div>
-        </div>
-        <div style={{ display: "flex", gap: 18, marginTop: 14, flexWrap: "wrap" }}>
-          <label style={{ display: "flex", gap: 7, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={form.corpus} onChange={(e) => setForm({ ...form, corpus: e.target.checked })} /> Observa Corpus Christi</label>
-          <label style={{ display: "flex", gap: 7, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={form.carnaval} onChange={(e) => setForm({ ...form, carnaval: e.target.checked })} /> Observa Carnaval (seg/ter)</label>
-        </div>
-        <hr className="hr" />
-        <span className="lbl">Feriados municipais / estaduais (recorrentes)</span>
-        <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div className="fld" style={{ width: 70 }}><span className="lbl">Dia</span><input className="mono" type="number" min="1" max="31" value={fd} onChange={(e) => setFd(e.target.value)} /></div>
-          <div className="fld" style={{ width: 70 }}><span className="lbl">Mês</span><input className="mono" type="number" min="1" max="12" value={fm} onChange={(e) => setFm(e.target.value)} /></div>
-          <div className="fld" style={{ flex: 1, minWidth: 180 }}><span className="lbl">Nome</span><input value={fn} onChange={(e) => setFn(e.target.value)} placeholder="Ex.: Aniversário da cidade" /></div>
-          <button className="btn ghost sm" onClick={() => { if (+fd && +fm) { setForm({ ...form, feriadosExtras: [...form.feriadosExtras, { dia: +fd, mes: +fm, nome: fn || "Feriado local" }] }); setFd(""); setFm(""); setFn(""); } }}><Plus size={13} /> Incluir</button>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-          {form.feriadosExtras.map((f: any, i: number) => (
-            <span key={i} className="fer-tag"><span className="num">{pad2(f.dia)}/{pad2(f.mes)}</span> {f.nome}
-              <button className="mini-x" aria-label="Remover feriado" onClick={() => setForm({ ...form, feriadosExtras: form.feriadosExtras.filter((_: any, j: number) => j !== i) })}><X size={13} /></button></span>
-          ))}
-          {!form.feriadosExtras.length && <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>Nenhum cadastrado — os nacionais são automáticos.</span>}
-        </div>
-        <hr className="hr" />
-        <span className="lbl">Setores (aparecem para escolher no lançamento da ficha e nos relatórios)</span>
-        <div style={{ display: "flex", gap: 8, marginTop: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
-          <div className="fld" style={{ flex: 1, minWidth: 220 }}>
-            <span className="lbl">Novo setor</span>
-            <input
-              value={novoSetor}
-              onChange={(e) => setNovoSetor(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  const n = novoSetor.trim();
-                  if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return;
-                  setForm({ ...form, setores: [...(form.setores || []), n] });
-                  setNovoSetor("");
-                }
-              }}
-              placeholder="Ex.: Produção, Administrativo, Vendas"
-            />
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 16, flexWrap: "wrap", justifyContent: "space-between" }}>
+          <div style={{ minWidth: 220 }}>
+            <h2 style={{ margin: 0 }}>Empresas</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>{empresas.length} empresa(s) · {totalFunc} funcionário(s)</p>
           </div>
-          <button className="btn ghost sm" onClick={() => {
-            const n = novoSetor.trim();
-            if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return;
-            setForm({ ...form, setores: [...(form.setores || []), n] });
-            setNovoSetor("");
-          }}><Plus size={13} /> Incluir</button>
-        </div>
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-          {(form.setores || []).map((s: string, i: number) => (
-            <span key={`${s}-${i}`} className="fer-tag">{s}
-              <button className="mini-x" aria-label={`Remover setor ${s}`} onClick={() => setForm({ ...form, setores: form.setores.filter((_: string, j: number) => j !== i) })}><X size={13} /></button></span>
-          ))}
-          {!(form.setores || []).length && <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>Nenhum setor cadastrado — a ficha vai gravar sem setor.</span>}
-        </div>
-        <hr className="hr" />
-        <div style={{ display: "flex", gap: 10 }}>
-          {canEditRh && <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>}
-          {form.id && <button className="btn ghost" onClick={() => setEditEmp(null)}>Cancelar</button>}
+          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <div className="searchbar" style={{ minWidth: 260 }}>
+              <Search size={16} style={{ opacity: .5, flexShrink: 0 }} />
+              <input value={buscaEmp} onChange={(e) => setBuscaEmp(e.target.value)} placeholder="Buscar empresa ou funcionário…" />
+              {buscaEmp && <button className="mini-x" aria-label="Limpar busca" onClick={() => setBuscaEmp("")}><X size={14} /></button>}
+            </div>
+            {canEditRh && <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button>}
+          </div>
         </div>
       </div>
-      <div className="card">
-        <h2>Gaveteiro — empresas e funcionários ({empresas.length})</h2>
-        {!empresas.length && <div className="empty"><Building2 size={22} /><p>Nenhuma empresa ainda. O cadastro acima leva menos de um minuto — e vale para todos os meses.</p></div>}
-        {empresas.map((e: any) => {
-          const aberto = gaveta === e.id;
-          const fs = e.funcionarios || [];
-          return (
-            <div key={e.id} className="gav">
-              <div className="gav-head" onClick={() => { setGaveta(aberto ? null : e.id); setFuncForm(null); }}>
-                <div>
-                  <strong>{e.nome}</strong>
-                  <div className="lbl" style={{ marginTop: 3 }}>{e.cidade || "—"}/{e.uf} · padrão {e.jSem}h/{e.jSex}h/{e.jSab}h · tol {e.tol}min · {fs.length} funcionário(s){e.feriadosExtras?.length ? ` · ${e.feriadosExtras.length} feriado(s) local(is)` : ""}</div>
-                </div>
-                <div style={{ display: "flex", gap: 8, alignItems: "center" }} onClick={(ev) => ev.stopPropagation()}>
-                  {canEditRh && <button className="btn ghost sm" onClick={() => { setEditEmp(e); window.scrollTo({ top: 0, behavior: "smooth" }); }}><Pencil size={13} /> Empresa</button>}
-                  {canDelRh && <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Excluir ${e.nome} e todos os funcionários desta gaveta?`, () => salvarEmpresas(empresas.filter((x: any) => x.id !== e.id)))}><Trash2 size={13} /></button>}
-                  <ChevronDown size={16} style={{ transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} onClick={() => { setGaveta(aberto ? null : e.id); setFuncForm(null); }} />
-                </div>
-              </div>
-              {aberto && (
-                <div className="gav-body">
-                  {fs.map((fu: any) => (
-                    <div key={fu.id} className="func-row">
-                      <div>
-                        <strong>{fu.nome}</strong>
-                        <div className="lbl" style={{ marginTop: 2 }}>carga individual: seg–qui {fu.jSem}h · sex {fu.jSex}h · sáb {fu.jSab}h · tol {fu.tol}min{fu.salario ? ` · ${brl(fu.salario)}` : ""}</div>
+
+      {!empresas.length ? (
+        <div className="card">
+          <EstadoVazio
+            icone={Building2}
+            titulo="Nenhuma empresa ainda"
+            descricao="Cadastre a primeira empresa cliente para começar a lançar pontos e emitir recibos."
+            acao={canEditRh ? <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button> : undefined}
+          />
+        </div>
+      ) : !empresasFiltradas.length ? (
+        <div className="card">
+          <EstadoVazio icone={Search} titulo={`Nada encontrado para "${buscaEmp}".`} descricao="Tente outro termo — a busca cobre empresa, cidade e nome de funcionário." />
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {empresasFiltradas.map((e: any) => {
+            const fs = e.funcionarios || [];
+            const fsFiltrados = q ? fs.filter((fu: any) => norm(fu.nome).includes(q) || norm(e.nome).includes(q) || norm(e.cidade).includes(q)) : fs;
+            const aberto = gaveta === e.id;
+            const resumo = `${e.cidade || "—"}/${e.uf} · padrão ${e.jSem}/${e.jSex}/${e.jSab}h · ${fs.length} func.`;
+            return (
+              <CardRecolhivel
+                key={e.id}
+                open={aberto}
+                onOpenChange={(v) => setGaveta(v ? e.id : null)}
+                titulo={destacar(e.nome)}
+                resumo={resumo}
+                acoesCabecalho={
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 10px", borderRadius: 999, background: "rgba(197,160,76,0.12)", color: "#7A5E22", fontSize: 12, fontWeight: 600 }}>
+                    <Users size={12} /> {fs.length}
+                  </span>
+                }
+              >
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  {fsFiltrados.length ? fsFiltrados.map((fu: any) => (
+                    <div
+                      key={fu.id}
+                      className="group"
+                      onClick={() => canEditRh && setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}
+                      style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 8px", borderRadius: 8, cursor: canEditRh ? "pointer" : "default" }}
+                      onMouseEnter={(ev) => (ev.currentTarget.style.background = "rgba(0,0,0,0.03)")}
+                      onMouseLeave={(ev) => (ev.currentTarget.style.background = "transparent")}
+                    >
+                      <div style={{ width: 36, height: 36, borderRadius: "50%", background: "linear-gradient(135deg, #F3E4B5, #C5A04C)", color: "#3a2c0e", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 13, flexShrink: 0 }}>
+                        {iniciais(fu.nome)}
                       </div>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        <button className="btn ghost sm" title="Ver extrato do funcionário" onClick={() => { setExtr({ empresaId: e.id, funcionarioId: fu.id }); setView("extrato"); }}><History size={13} /> Ver extrato</button>
-                        {canEditRh && <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
-                        {canDelRh && <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Remover ${fu.nome} do gaveteiro?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontWeight: 600, color: "var(--ink)", fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}>{destacar(fu.nome)}</div>
+                        <div className="lbl" style={{ marginTop: 2, textTransform: "none", letterSpacing: 0 }}>{fu.jSem}h seg–qui · {fu.jSex}h sex · {fu.jSab}h sáb · tol {fu.tol}min</div>
+                      </div>
+                      <div className="mono" style={{ fontWeight: 600, color: fu.salario ? "var(--ink)" : "var(--ink-soft)", fontSize: 14, marginRight: 8 }}>
+                        {fu.salario ? brl(fu.salario) : <span style={{ fontFamily: "Inter, system-ui, sans-serif", fontSize: 12, color: "var(--ink-soft)", fontWeight: 400 }}>— sem salário</span>}
+                      </div>
+                      <div style={{ display: "flex", gap: 4, opacity: 0.6 }} onClick={(ev) => ev.stopPropagation()}>
+                        <button className="btn ghost sm" title="Ver extrato" onClick={() => { setExtr({ empresaId: e.id, funcionarioId: fu.id }); setView("extrato"); }}><History size={13} /></button>
+                        {canEditRh && <button className="btn ghost sm" title="Editar" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
+                        {canDelRh && <button className="btn ghost sm" title="Remover" onClick={() => pedirConfirmacao(`Remover ${fu.nome}?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
                       </div>
                     </div>
-                  ))}
-                  {!fs.length && <p className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>Nenhum funcionário nesta gaveta ainda.</p>}
-                  {funcForm && funcForm.empresaId === e.id ? (
-                    <div style={{ marginTop: 12, borderTop: "1px dashed var(--line)", paddingTop: 12 }}>
-                      <span className="lbl">{funcForm.id ? "Editar funcionário" : "Novo funcionário"} · carga horária individual</span>
-                      <div className="fld" style={{ marginTop: 8 }}><span className="lbl">Nome</span><input value={funcForm.nome} onChange={(ev) => setFuncForm({ ...funcForm, nome: ev.target.value })} placeholder="Nome completo" /></div>
-                      <div className="grid g4" style={{ marginTop: 10 }}>
-                        {[["jSem", "Seg–qui (h)"], ["jSex", "Sexta (h)"], ["jSab", "Sábado (h)"], ["tol", "Tolerância (min)"]].map(([k, n]: any) => (
-                          <div className="fld" key={k}><span className="lbl">{n}</span>
-                            <input className="mono" type="number" step={k === "tol" ? 1 : 0.5} value={funcForm[k]} onChange={(ev) => setFuncForm({ ...funcForm, [k]: ev.target.value })} /></div>
-                        ))}
-                        <div className="fld"><span className="lbl">Salário (R$)</span>
-                          <input className="mono" type="text" inputMode="decimal" value={funcForm.salario ?? ""} onChange={(ev) => setFuncForm({ ...funcForm, salario: ev.target.value })} placeholder="0,00" /></div>
-                      </div>
-                      <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
-                        <button className="btn sm" onClick={() => {
-                          if (!funcForm.nome.trim()) return;
-                          const salVal = parseSalario(funcForm.salario);
-                          salvarFuncionario(e.id, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
-                          setFuncForm(null);
-                        }}><CheckCircle2 size={13} /> Salvar funcionário</button>
-                        <button className="btn ghost sm" onClick={() => setFuncForm(null)}>Cancelar</button>
-                      </div>
+                  )) : (
+                    <div style={{ padding: "12px 4px" }}>
+                      <EstadoVazio
+                        icone={Users}
+                        titulo="Nenhum funcionário ainda"
+                        descricao="Cadastre o primeiro funcionário para começar a lançar pontos."
+                        acao={canEditRh ? <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Plus size={13} /> Adicionar funcionário</button> : undefined}
+                      />
                     </div>
-                  ) : (
-                    canEditRh && <button className="btn ghost sm" style={{ marginTop: 10 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Users size={13} /> Adicionar funcionário</button>
+                  )}
+                  {fsFiltrados.length > 0 && canEditRh && (
+                    <button className="btn ghost sm" style={{ alignSelf: "flex-start", marginTop: 6 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}>
+                      <Plus size={13} /> Adicionar funcionário
+                    </button>
                   )}
                 </div>
-              )}
+                <hr className="hr" />
+                <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
+                  {canEditRh && <button className="btn ghost sm" onClick={() => setEditEmp(e)}><Pencil size={13} /> Editar empresa</button>}
+                  {canDelRh && <button className="btn ghost sm" title="Excluir empresa" onClick={() => { setExcluirEmp(e); setExcluirEmpTxt(""); }}><Trash2 size={13} /></button>}
+                </div>
+              </CardRecolhivel>
+            );
+          })}
+        </div>
+      )}
+
+      <DrawerLateral
+        open={drawerAberto}
+        onOpenChange={(v) => { if (!v) fecharDrawer(); }}
+        titulo={editEmp ? "Editar empresa" : "Nova empresa"}
+        descricao={editEmp ? form.nome : "Preencha os dados da empresa cliente."}
+        largura="lg"
+        rodape={drawerRodape}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <CardRecolhivel titulo="Dados" defaultOpen resumo={`${form.nome || "—"} · ${form.cidade || "—"}/${form.uf}`}>
+            <div className="grid g3">
+              <div className="fld"><span className="lbl">Nome da empresa</span><input value={form.nome} onChange={(e) => setForm({ ...form, nome: e.target.value })} placeholder="Ex.: Mercado Bom Preço LTDA" /></div>
+              <div className="fld"><span className="lbl">Cidade</span><input value={form.cidade} onChange={(e) => setForm({ ...form, cidade: e.target.value })} placeholder="Para feriados municipais" /></div>
+              <div className="fld"><span className="lbl">UF</span><select value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })}>{UFS.map((u) => <option key={u}>{u}</option>)}</select></div>
+            </div>
+          </CardRecolhivel>
+
+          <CardRecolhivel titulo="Jornada padrão" defaultOpen={!editEmp} resumo={`${form.jSem}h seg–qui · ${form.jSex}h sex · ${form.jSab}h sáb · tol ${form.tol}min`}>
+            <p className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginBottom: 10 }}>Pré-preenche cada funcionário novo desta empresa.</p>
+            <div className="grid g4">
+              <div className="fld"><span className="lbl">Seg–qui (h)</span><input className="mono" type="number" step="0.5" value={form.jSem} onChange={(e) => setForm({ ...form, jSem: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">Sexta (h)</span><input className="mono" type="number" step="0.5" value={form.jSex} onChange={(e) => setForm({ ...form, jSex: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">Sábado (h)</span><input className="mono" type="number" step="0.5" value={form.jSab} onChange={(e) => setForm({ ...form, jSab: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">Tolerância (min)</span><input className="mono" type="number" value={form.tol} onChange={(e) => setForm({ ...form, tol: e.target.value })} /></div>
+            </div>
+            <div style={{ display: "flex", gap: 18, marginTop: 14, flexWrap: "wrap" }}>
+              <label style={{ display: "flex", gap: 7, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={form.corpus} onChange={(e) => setForm({ ...form, corpus: e.target.checked })} /> Observa Corpus Christi</label>
+              <label style={{ display: "flex", gap: 7, alignItems: "center", cursor: "pointer" }}><input type="checkbox" checked={form.carnaval} onChange={(e) => setForm({ ...form, carnaval: e.target.checked })} /> Observa Carnaval (seg/ter)</label>
+            </div>
+          </CardRecolhivel>
+
+          <CardRecolhivel titulo={`Feriados municipais (${form.feriadosExtras.length})`} resumo={form.feriadosExtras.length ? form.feriadosExtras.map((f: any) => `${pad2(f.dia)}/${pad2(f.mes)}`).join(", ") : "Nenhum — os nacionais são automáticos."}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <div className="fld" style={{ width: 70 }}><span className="lbl">Dia</span><input className="mono" type="number" min="1" max="31" value={fd} onChange={(e) => setFd(e.target.value)} /></div>
+              <div className="fld" style={{ width: 70 }}><span className="lbl">Mês</span><input className="mono" type="number" min="1" max="12" value={fm} onChange={(e) => setFm(e.target.value)} /></div>
+              <div className="fld" style={{ flex: 1, minWidth: 160 }}><span className="lbl">Nome</span><input value={fn} onChange={(e) => setFn(e.target.value)} placeholder="Ex.: Aniversário da cidade" /></div>
+              <button className="btn ghost sm" onClick={() => { if (+fd && +fm) { setForm({ ...form, feriadosExtras: [...form.feriadosExtras, { dia: +fd, mes: +fm, nome: fn || "Feriado local" }] }); setFd(""); setFm(""); setFn(""); } }}><Plus size={13} /> Incluir</button>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              {form.feriadosExtras.map((f: any, i: number) => (
+                <span key={i} className="fer-tag"><span className="num">{pad2(f.dia)}/{pad2(f.mes)}</span> {f.nome}
+                  <button className="mini-x" aria-label="Remover feriado" onClick={() => setForm({ ...form, feriadosExtras: form.feriadosExtras.filter((_: any, j: number) => j !== i) })}><X size={13} /></button></span>
+              ))}
+            </div>
+          </CardRecolhivel>
+
+          <CardRecolhivel titulo={`Setores (${(form.setores || []).length})`} resumo={(form.setores || []).length ? (form.setores || []).join(" · ") : "Nenhum cadastrado."}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <div className="fld" style={{ flex: 1, minWidth: 220 }}>
+                <span className="lbl">Novo setor</span>
+                <input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const n = novoSetor.trim(); if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); } }}
+                  placeholder="Ex.: Produção, Administrativo, Vendas" />
+              </div>
+              <button className="btn ghost sm" onClick={() => { const n = novoSetor.trim(); if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); }}><Plus size={13} /> Incluir</button>
+            </div>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              {(form.setores || []).map((s: string, i: number) => (
+                <span key={`${s}-${i}`} className="fer-tag">{s}
+                  <button className="mini-x" aria-label={`Remover setor ${s}`} onClick={() => setForm({ ...form, setores: form.setores.filter((_: string, j: number) => j !== i) })}><X size={13} /></button></span>
+              ))}
+            </div>
+          </CardRecolhivel>
+        </div>
+      </DrawerLateral>
+
+      <DrawerLateral
+        open={!!funcForm}
+        onOpenChange={(v) => { if (!v) setFuncForm(null); }}
+        titulo={funcForm?.id ? "Editar funcionário" : "Novo funcionário"}
+        descricao={funcForm ? (empresas.find((x: any) => x.id === funcForm.empresaId)?.nome || "") : ""}
+        largura="md"
+        rodape={funcForm ? (
+          <div style={{ display: "flex", gap: 8, justifyContent: "space-between", width: "100%", flexWrap: "wrap" }}>
+            <div>
+              {funcForm.id && <button className="btn ghost sm" onClick={() => { setExtr({ empresaId: funcForm.empresaId, funcionarioId: funcForm.id }); setFuncForm(null); setView("extrato"); }}><History size={13} /> Ver extrato</button>}
+            </div>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button className="btn ghost" onClick={() => setFuncForm(null)}>Cancelar</button>
+              {canEditRh && <button className="btn" onClick={() => {
+                if (!funcForm.nome.trim()) return;
+                const salVal = parseSalario(funcForm.salario);
+                salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
+                setFuncForm(null);
+              }}><CheckCircle2 size={14} /> Salvar funcionário</button>}
+            </div>
+          </div>
+        ) : null}
+      >
+        {funcForm && (() => {
+          const emp = empresas.find((x: any) => x.id === funcForm.empresaId);
+          const dif = emp && (+funcForm.jSem !== emp.jSem || +funcForm.jSex !== emp.jSex || +funcForm.jSab !== emp.jSab || +funcForm.tol !== emp.tol);
+          return (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              <div style={{ display: "flex", gap: 12, alignItems: "center", padding: "4px 0 8px" }}>
+                <div style={{ width: 44, height: 44, borderRadius: "50%", background: "linear-gradient(135deg, #F3E4B5, #C5A04C)", color: "#3a2c0e", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 15 }}>{iniciais(funcForm.nome || "?")}</div>
+                <div>
+                  <div style={{ fontWeight: 600, fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}>{funcForm.nome || "Novo funcionário"}</div>
+                  <div className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{emp?.nome}</div>
+                </div>
+              </div>
+
+              <CardRecolhivel titulo="Dados" defaultOpen resumo={funcForm.nome || "—"}>
+                <div className="fld"><span className="lbl">Nome</span><input value={funcForm.nome} onChange={(ev) => setFuncForm({ ...funcForm, nome: ev.target.value })} placeholder="Nome completo" /></div>
+              </CardRecolhivel>
+
+              <CardRecolhivel titulo="Jornada individual" defaultOpen={dif} resumo={`${funcForm.jSem}h seg–qui · ${funcForm.jSex}h sex · ${funcForm.jSab}h sáb · tol ${funcForm.tol}min${dif ? " · difere do padrão" : ""}`}>
+                {dif && (
+                  <p style={{ background: "rgba(197,160,76,0.12)", border: "1px solid rgba(197,160,76,0.3)", color: "#7A5E22", padding: "8px 10px", borderRadius: 6, fontSize: 12, marginBottom: 10 }}>
+                    <AlertTriangle size={12} style={{ display: "inline", marginRight: 4 }} /> Difere do padrão da empresa ({emp?.jSem}/{emp?.jSex}/{emp?.jSab}h · tol {emp?.tol}min).
+                  </p>
+                )}
+                <div className="grid g4">
+                  {[["jSem", "Seg–qui (h)"], ["jSex", "Sexta (h)"], ["jSab", "Sábado (h)"], ["tol", "Tolerância (min)"]].map(([k, n]: any) => (
+                    <div className="fld" key={k}><span className="lbl">{n}</span>
+                      <input className="mono" type="number" step={k === "tol" ? 1 : 0.5} value={funcForm[k]} onChange={(ev) => setFuncForm({ ...funcForm, [k]: ev.target.value })} /></div>
+                  ))}
+                </div>
+              </CardRecolhivel>
+
+              <CardRecolhivel titulo="Remuneração" defaultOpen resumo={funcForm.salario ? `Salário ${brl(parseSalario(funcForm.salario))}` : "Sem salário cadastrado"}>
+                <div className="fld"><span className="lbl">Salário (R$)</span>
+                  <input className="mono" type="text" inputMode="decimal" value={funcForm.salario ?? ""} onChange={(ev) => setFuncForm({ ...funcForm, salario: ev.target.value })} placeholder="0,00" />
+                </div>
+                <p className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginTop: 8 }}>Usado no salário-dia (÷30) e no valor-minuto das horas extras (÷220÷60).</p>
+              </CardRecolhivel>
             </div>
           );
-        })}
-      </div>
+        })()}
+      </DrawerLateral>
+
+      {excluirEmp && (
+        <div style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 100, padding: 20 }} onClick={() => setExcluirEmp(null)}>
+          <div className="card" style={{ maxWidth: 460, width: "100%", margin: 0 }} onClick={(ev) => ev.stopPropagation()}>
+            <h2 style={{ margin: 0, display: "flex", gap: 8, alignItems: "center" }}><AlertTriangle size={18} color="#b23a3a" /> Excluir empresa</h2>
+            <p style={{ marginTop: 10 }}>Esta ação remove <strong>{excluirEmp.nome}</strong> e todos os {(excluirEmp.funcionarios || []).length} funcionário(s) desta gaveta. Não é possível desfazer.</p>
+            <p className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginTop: 12 }}>Para confirmar, digite o nome exato da empresa:</p>
+            <input value={excluirEmpTxt} onChange={(e) => setExcluirEmpTxt(e.target.value)} placeholder={excluirEmp.nome} style={{ marginTop: 6 }} autoFocus />
+            <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", marginTop: 16 }}>
+              <button className="btn ghost" onClick={() => setExcluirEmp(null)}>Cancelar</button>
+              <button
+                className="btn"
+                disabled={excluirEmpTxt.trim() !== excluirEmp.nome}
+                style={{ background: excluirEmpTxt.trim() === excluirEmp.nome ? "#b23a3a" : undefined, opacity: excluirEmpTxt.trim() === excluirEmp.nome ? 1 : 0.5 }}
+                onClick={() => { salvarEmpresas(empresas.filter((x: any) => x.id !== excluirEmp.id)); setExcluirEmp(null); setExcluirEmpTxt(""); }}
+              ><Trash2 size={13} /> Excluir definitivamente</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>);
   };
+
 
   /* ---------- LANÇAR ---------- */
   const renderLancar = () => {
