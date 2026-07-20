@@ -496,13 +496,16 @@ export default function PontoApp(_props: { userEmail?: string }) {
     }
     const vDiaria = salario / 30;
     const totalDiarias = diasTrab * vDiaria;
-    const valorHora = salario / 220;
-    const vEx50 = (ex50 / 60) * valorHora * 1.5;
-    const vEx100 = (ex100 / 60) * valorHora * 2;
+    // Cálculo em minutos (sem converter horas extras para decimal):
+    // valor do minuto = salário / (220 h * 60 min) → aplica direto sobre os minutos apurados.
+    const valorMinuto = salario / (220 * 60);
+    const valorHora = valorMinuto * 60;
+    const vEx50 = ex50 * valorMinuto * 1.5;
+    const vEx100 = ex100 * valorMinuto * 2;
     const vExtras = vEx50 + vEx100;
     const vDsr = diasUteis > 0 ? (vExtras / diasUteis) * diasDescanso : 0;
     const total = totalDiarias + vExtras + vDsr;
-    return { salario, fu, diasTrab, ex50, ex100, vDiaria, totalDiarias, valorHora, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
+    return { salario, fu, diasTrab, ex50, ex100, vDiaria, totalDiarias, valorHora, valorMinuto, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
   };
 
   const gerarReciboDaFolha = (fx: any) => {
