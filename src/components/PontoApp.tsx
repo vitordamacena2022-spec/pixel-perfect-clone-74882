@@ -1338,9 +1338,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </label>
         </div>
       </div>
+      )}
 
 
       {f.jornada.confirmada && !fechada && (
+        etapa !== "foto" && passo > 3 ? (
+          <PassoResumo label="Foto do cartão" valor={resumoFoto} onEditar={() => abrirEtapa("foto")} />
+        ) : (
         <div className="card">
           <h2>Foto do cartão</h2>
           <p className="lbl" style={{ marginTop: 4 }}>Frente e verso (1ª/2ª quinzena) · até 6 fotos · a IA lê 5 vezes e concilia por maioria — divergências, rasuras e dias riscados caem na conferência</p>
