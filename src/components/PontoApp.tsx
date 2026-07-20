@@ -404,7 +404,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     // Mostra local imediatamente
     setEmpresas(emps);
     setFichas(fxs);
-    setTema(stGet("cp_tema", "claro"));
+    // tema é gerenciado pelo hook useTheme (raiz do app)
     setSideAberta(stGet("cp_side", true));
     setCfgKey(stGet("cp_ak", ""));
 
