@@ -340,7 +340,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [editEmp, setEditEmp] = useState<any>(null);
   const [verFotos, setVerFotos] = useState(false);
   const [fechadaAgora, setFechadaAgora] = useState(false);
-  const [tema, setTema] = useState<"claro" | "escuro">("claro");
+  const [themeMode, , toggleTheme] = useTheme();
+  const tema: "claro" | "escuro" = themeMode === "dark" ? "escuro" : "claro";
   const [gaveta, setGaveta] = useState<string | null>(null);
   const [funcForm, setFuncForm] = useState<any>(null);
   const [salvarNoCadastro, setSalvarNoCadastro] = useState(true);
