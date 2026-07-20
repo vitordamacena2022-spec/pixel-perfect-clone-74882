@@ -349,6 +349,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [sideAberta, setSideAberta] = useState(true);
   const [emBreveAberto, setEmBreveAberto] = useState(false);
   const [buscaFicha, setBuscaFicha] = useState("");
+  const [painelVerTodas, setPainelVerTodas] = useState(false);
+  const [menuFicha, setMenuFicha] = useState<string | null>(null);
+  const [fichasEmpAberto, setFichasEmpAberto] = useState<string | null>(null);
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
   const [avisoBackup, setAvisoBackup] = useState("");
