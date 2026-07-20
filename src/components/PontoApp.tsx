@@ -1229,6 +1229,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
     }
     const liq = tw - tp;
     const passo = fechada ? 5 : !f.funcionarioId ? 1 : !f.jornada.confirmada ? 2 : !temLeitura ? 3 : 4;
+    const etapaAuto: "id" | "jor" | "foto" | null = passo === 1 ? "id" : passo === 2 ? "jor" : passo === 3 ? "foto" : null;
+    const etapa = etapaAberta ?? etapaAuto;
+    const abrirEtapa = (v: "id" | "jor" | "foto" | null) => setEtapaAberta(v);
+    const resumoIdent = [emp?.nome, f.funcionario || "sem funcionário", `${MESES[f.mes - 1]}/${f.ano}`, f.setor ? `setor ${f.setor}` : null].filter(Boolean).join(" · ");
+    const resumoJornada = `Seg–qui ${f.jornada.sem}h · Sex ${f.jornada.sex}h · Sáb ${f.jornada.sab}h · tol ${f.jornada.tol}min${f.diarias ? " · cartão incompleto" : ""}`;
+    const resumoFoto = temLeitura ? `${fotos.length || 0} foto(s) · leitura concluída${f.obs?.length ? ` · ${f.obs.length} observação(ões)` : ""}` : `${fotos.length || 0} foto(s) selecionada(s)`;
 
     return (<>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, flexWrap: "wrap", gap: 10 }}>
