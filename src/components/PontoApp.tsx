@@ -2187,224 +2187,303 @@ export default function PontoApp(_props: { userEmail?: string }) {
       }).join("\n");
       if (abrirJanelaRecibos(`Recibos ${empL.nome}`, secoes)) setAvisoRecibo("");
     };
-    return (<>
-      <div className="card">
-        <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
-          <div>
-            <h2>Emissão de recibo</h2>
-            <p className="lbl" style={{ marginTop: 4 }}>Genérico · valor total · PDF pronto pra assinar</p>
-          </div>
-          <button className="btn ghost sm" title="Calculadora rápida" onClick={() => setCalc({ ...calc, aberta: !calc.aberta })}><Calculator size={14} /> Calculadora</button>
-        </div>
-        {calc.aberta && <MiniCalc calc={calc} setCalc={setCalc} />}
-        {avisoRecibo && <div className="banner info"><AlertTriangle size={16} color="var(--accent-ink)" /><div>{avisoRecibo}</div></div>}
-        <hr className="hr" />
-        <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600, marginBottom: 14 }}>
-          <input type="checkbox" checked={recibo.modoDiaria} onChange={(e) => setRecibo({ ...recibo, modoDiaria: e.target.checked })} /> Diária de funcionário avulso (sem vínculo)
-        </label>
-        <div className="grid g2">
-          <div className="fld"><span className="lbl">Empresa</span>
-            <select value={recibo.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); setRecibo({ ...recibo, empresaId: ne?.id || "", funcNome: "" }); }}>
-              <option value="">— selecione —</option>
-              {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-            </select></div>
-          <div className="fld"><span className="lbl">{recibo.modoDiaria ? "Nome do avulso / funcionário" : "Funcionário"}</span>
-            {(funcs.length > 0)
-              ? <select value={recibo.funcNome} onChange={(e) => {
-                  const ff = funcs.find((x: any) => x.nome === e.target.value);
-                  const salStr = ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : "";
-                  const salNum = +salStr || 0;
-                  setRecibo({
-                    ...recibo,
-                    funcNome: e.target.value,
-                    funcId: ff?.id || "",
-                    salario: salStr || recibo.salario,
-                    valorDiaria: recibo.modoDiaria ? (valorDiariaPorSalario(salNum) || recibo.valorDiaria) : recibo.valorDiaria,
-                  });
-                }}>
-                  <option value="">— selecione ou digite abaixo —</option>
-                  {funcs.map((fu: any) => <option key={fu.id} value={fu.nome}>{fu.nome}</option>)}
-                </select>
-              : <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" />}
-          </div>
-        </div>
-        {funcs.length > 0 && <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Ou digite outro nome (fora do cadastro)</span>
-          <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value, funcId: "" })} placeholder="Nome do funcionário" /></div>}
-        {recibo.modoDiaria ? (<>
-          <div className="grid g2" style={{ marginTop: 12 }}>
-            <div className="fld"><span className="lbl">Quantidade de diárias</span><input className="mono" type="number" step="1" value={recibo.qtdDiarias} onChange={(e) => setRecibo({ ...recibo, qtdDiarias: e.target.value })} placeholder="0" /></div>
-            <div className="fld"><span className="lbl">Valor da diária (R$)</span><input className="mono" type="number" step="0.01" value={recibo.valorDiaria} onChange={(e) => setRecibo({ ...recibo, valorDiaria: e.target.value })} placeholder="0,00" /></div>
-          </div>
-          <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
-            <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
-              <input type="checkbox" checked={!!recibo.usarDsrDiaria} onChange={(e) => setRecibo({ ...recibo, usarDsrDiaria: e.target.checked, dsrDiariaValor: e.target.checked ? recibo.dsrDiariaValor : "" })} /> Incluir DSR (repouso semanal)
-            </label>
-            {recibo.usarDsrDiaria && <div className="grid g2" style={{ marginTop: 12 }}>
-              <div className="fld"><span className="lbl">DSR sugerido (total ÷ 6)</span><input className="mono" value={brl(dsrDiariaSugerido)} disabled /></div>
-              <div className="fld"><span className="lbl">DSR (R$) — editável</span><input className="mono" type="number" step="0.01" value={recibo.dsrDiariaValor} onChange={(e) => setRecibo({ ...recibo, dsrDiariaValor: e.target.value })} placeholder={dsrDiariaSugerido.toFixed(2)} /></div>
-            </div>}
-          </div>
-        </>) : (
-          <div className="grid g2" style={{ marginTop: 12 }}>
-            <div className="fld"><span className="lbl">Salário / valor fixo (R$)</span><input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" /></div>
-            <div className="fld"><span className="lbl">Comissão (R$)</span><input className="mono" type="number" step="0.01" value={recibo.comissao} onChange={(e) => setRecibo({ ...recibo, comissao: e.target.value })} placeholder="0,00" /></div>
-          </div>
-        )}
-        <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Referente a</span><input value={recibo.referente} onChange={(e) => setRecibo({ ...recibo, referente: e.target.value })} placeholder={recibo.modoDiaria ? "Ex.: diárias de serviço avulso" : "Ex.: pagamento de salário de junho/2026"} /></div>
+    const tipo: "diaria" | "salario" | "livre" =
+      recibo.modoDiaria ? "diaria" : recibo.modoLivre ? "livre" : "salario";
+    const setTipo = (t: "diaria" | "salario" | "livre") => {
+      setRecibo({ ...recibo, modoDiaria: t === "diaria", modoLivre: t === "livre" });
+    };
 
-        {!recibo.modoDiaria && <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
-            <input type="checkbox" checked={recibo.usarDSR} onChange={(e) => setRecibo({ ...recibo, usarDSR: e.target.checked })} /> Incluir DSR (calculado sobre a comissão)
-          </label>
-          {recibo.usarDSR && <>
-            <div className="banner" style={{ marginTop: 10 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Fórmula de DSR provisória.</strong> A base usada aqui é <strong>só a comissão</strong> ({brl(rCom)}).</div></div>
-            {!(rCom > 0) && <p className="lbl" style={{ marginTop: 10, textTransform: "none", letterSpacing: 0 }}>Informe a comissão para o DSR ter base de cálculo.</p>}
-            <div className="grid g3" style={{ marginTop: 12 }}>
-              <div className="fld"><span className="lbl">Dias úteis</span><input className="mono" type="number" value={recibo.diasUteis} onChange={(e) => setRecibo({ ...recibo, diasUteis: e.target.value })} /></div>
-              <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={recibo.diasDescanso} onChange={(e) => setRecibo({ ...recibo, diasDescanso: e.target.value })} /></div>
-              <div className="fld"><span className="lbl">DSR sobre comissão</span><input className="mono" value={dsr ? brl(dsr.valor) : "—"} disabled /></div>
-            </div>
-          </>}
-        </div>}
+    // Motivo de desabilitar o botão
+    let motivoDisabled = "";
+    if (!emp) motivoDisabled = "selecione a empresa";
+    else if (!recibo.funcNome) motivoDisabled = tipo === "diaria" ? "informe o nome do avulso ou funcionário" : "selecione o funcionário";
+    else if (!(total > 0)) motivoDisabled = tipo === "diaria" ? "informe a quantidade e o valor da diária" : "informe o salário / valor";
 
-        {!recibo.modoDiaria && <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
-            <input type="checkbox" checked={recibo.descManual} onChange={(e) => setRecibo({ ...recibo, descManual: e.target.checked })} /> Descontar dias e/ou horas
-          </label>
-          {recibo.descManual && <>
-            <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>Desconto sobre salário fixo · dia = salário ÷ 30 · hora = salário ÷ jornada mensal</p>
-            <div className="grid g3" style={{ marginTop: 12 }}>
-              <div className="fld"><span className="lbl">Dias a descontar</span><input className="mono" type="number" step="1" value={recibo.descDias} onChange={(e) => setRecibo({ ...recibo, descDias: e.target.value })} placeholder="0" /></div>
-              <div className="fld"><span className="lbl">Horas a descontar</span><input className="mono" type="number" step="0.5" value={recibo.descHoras} onChange={(e) => setRecibo({ ...recibo, descHoras: e.target.value })} placeholder="0" /></div>
-              <div className="fld"><span className="lbl">Jornada mensal (h)</span><input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
-            </div>
-            {(nDiasDesc > 0 || nHorasDesc > 0) && rSal > 0 && (
-              <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
-                {nDiasDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{nDiasDesc} dia(s) × {brl(valorDia)}</span><span className="num neg">− {brl(descDiasV)}</span></div>}
-                {nHorasDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{nHorasDesc}h × {brl(valorHoraDesconto)}</span><span className="num neg">− {brl(descHorasV)}</span></div>}
-                <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6, paddingTop: 6, borderTop: "1px solid var(--line)", fontWeight: 700 }}><span>Desconto total</span><span className="num neg">− {brl(valorDesc)}</span></div>
-              </div>
-            )}
-          </>}
-        </div>}
+    // Prévia do cupom (mesmas linhas do PDF)
+    const previewLinhas: { l: string; v: string; neg?: boolean }[] = [];
+    if (emDiaria && qDiarias > 0) {
+      const sal = +recibo.salario || 0;
+      const salDia = sal > 0 ? sal / 30 : 0;
+      const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
+      previewLinhas.push({ l: `${qDiarias} diária(s) × ${brl(vDiaria)}${usaSalDia ? " (salário ÷ 30)" : ""}`, v: brl(totalDiarias) });
+    }
+    if (!emDiaria && rSal > 0) previewLinhas.push({ l: "Salário", v: brl(rSal) });
+    if (!emDiaria && rCom > 0) previewLinhas.push({ l: "Comissão", v: brl(rCom) });
+    if (dsr && dsr.valor > 0) previewLinhas.push({ l: "DSR sobre comissão", v: brl(dsr.valor) });
+    if (vEx50 > 0) previewLinhas.push({ l: `Extras 50%: ${ex50m} min × ${brlPrec(valorMinutoExtra50, 5)}`, v: brl(vEx50) });
+    if (vEx100 > 0) previewLinhas.push({ l: `Extras 100%: ${ex100m} min × ${brlPrec(valorMinutoExtra100, 5)}`, v: brl(vEx100) });
+    if (vDsrFolha > 0) previewLinhas.push({ l: "DSR sobre extras", v: brl(vDsrFolha) });
+    if (emDiaria && dsrDiariaV > 0) previewLinhas.push({ l: "DSR (repouso semanal)", v: brl(dsrDiariaV) });
+    if (valorDesc > 0) previewLinhas.push({ l: "Descontos", v: `− ${brl(valorDesc)}`, neg: true });
 
-        <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
-            <input type="checkbox" checked={!!recibo.modoFolha} onChange={(e) => setRecibo({ ...recibo, modoFolha: e.target.checked })} /> {recibo.modoDiaria ? "Incluir extras 50%/100% + DSR sobre extras (a partir da ficha)" : "Modo salário (folha) — calcular extras 50%, 100% e DSR"}
-          </label>
-          {recibo.modoFolha && <>
-            <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>
-              Valor minuto normal = salário ÷ 220 ÷ 60 · Extra 50% = min × valor-minuto × 1,5 · Extra 100% = min × valor-minuto × 2 · DSR = (extras) ÷ dias úteis × (domingos+feriados)
-            </p>
-            {recibo.modoDiaria && (
-              <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Salário (base p/ valor-minuto das extras)</span>
-                <input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" />
-              </div>
-            )}
-            <div className="grid g3" style={{ marginTop: 12 }}>
-              <div className="fld"><span className="lbl">Horas extras 50% (min)</span><input className="mono" type="number" step="1" value={recibo.ex50Min} onChange={(e) => setRecibo({ ...recibo, ex50Min: e.target.value })} placeholder="0" /></div>
-              <div className="fld"><span className="lbl">Horas extras 100% (min)</span><input className="mono" type="number" step="1" value={recibo.ex100Min} onChange={(e) => setRecibo({ ...recibo, ex100Min: e.target.value })} placeholder="0" /></div>
-              <div className="fld"><span className="lbl">Base mensal das extras</span><input className="mono" value={`${JORNADA_MENSAL_PADRAO}h`} disabled /></div>
-              <div className="fld"><span className="lbl">Dias úteis do mês</span><input className="mono" type="number" value={recibo.diasUteisMes} onChange={(e) => setRecibo({ ...recibo, diasUteisMes: e.target.value })} /></div>
-              <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={recibo.diasDescMes} onChange={(e) => setRecibo({ ...recibo, diasDescMes: e.target.value })} /></div>
-              <div className="fld"><span className="lbl">Valor minuto normal</span><input className="mono" value={brlPrec(valorMinutoNormal, 5)} disabled /></div>
-            </div>
-            {(rSal > 0 || salarioBaseExtras > 0) && (
-              <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
-                {ex50m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{ex50m} min × {brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%) =</span><span className="num pos">{brl(vEx50)}</span></div>}
-                {ex100m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{ex100m} min × {brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) =</span><span className="num pos">{brl(vEx100)}</span></div>}
-                {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>DSR ({ddMes} descansos ÷ {duMes} úteis)</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
-              </div>
-            )}
-          </>}
-        </div>
+    const salarioCadastrado = (() => {
+      if (!emp || !recibo.funcNome) return null;
+      const ff = funcs.find((x: any) => x.nome === recibo.funcNome);
+      return ff?.salario != null && ff?.salario !== "" ? +ff.salario : null;
+    })();
 
-        <div style={{ marginTop: 16, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "16px 18px" }}>
-          <span className="lbl">Composição do recibo</span>
-          <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-            {emDiaria && qDiarias > 0 && (() => {
-              const sal = +recibo.salario || 0;
-              const salDia = sal > 0 ? sal / 30 : 0;
-              const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
-              return <div style={{ display: "flex", justifyContent: "space-between" }}><span>{qDiarias} dia(s) × {brl(vDiaria)}{usaSalDia ? " (salário-dia)" : ""} = </span><span className="num">{brl(totalDiarias)}</span></div>;
-            })()}
-            {emDiaria && dsrDiariaV > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR (repouso semanal)</span><span className="num pos">+ {brl(dsrDiariaV)}</span></div>}
-            {!emDiaria && rSal > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Salário</span><span className="num">{brl(rSal)}</span></div>}
-            {rCom > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Comissão</span><span className="num">{brl(rCom)}</span></div>}
-            {dsr && dsr.valor > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre comissão</span><span className="num pos">+ {brl(dsr.valor)}</span></div>}
-            {vEx50 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{ex50m} min × {brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%) =</span><span className="num pos">{brl(vEx50)}</span></div>}
-            {vEx100 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{ex100m} min × {brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) =</span><span className="num pos">{brl(vEx100)}</span></div>}
-            {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre extras</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
-            {valorDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Descontos</span><span className="num neg">− {brl(valorDesc)}</span></div>}
-          </div>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginTop: 12, paddingTop: 12, borderTop: "1px solid var(--line)" }}>
-            <span className="lbl">Valor total do recibo</span>
-            <span className="hero-num" style={{ fontSize: 30 }}>{brl(total)}</span>
+    const cupomPreview = (
+      <div className="cupom">
+        <div className="cupom-hd">
+          {emp?.nome || "— empresa —"}
+          <div style={{ fontSize: 11, color: "var(--ink-faint)", fontFamily: "var(--body)", fontWeight: 500, marginTop: 3, letterSpacing: 0 }}>
+            {recibo.funcNome || "— funcionário —"} · {recibo.referente || "referência"}
           </div>
         </div>
-        <hr className="hr" />
-        <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap", justifyContent: "flex-end" }}>
-          <button className="btn" disabled={!(total > 0)} onClick={gerarPDF}><FileText size={14} /> Gerar recibo em PDF (2 vias)</button>
+        {previewLinhas.length ? previewLinhas.map((li, i) => (
+          <div key={i} className="cupom-lin">
+            <span className="lbl-lin">{li.l}</span>
+            <span className={`val${li.neg ? " neg" : ""}`}>{li.v}</span>
+          </div>
+        )) : <div className="cupom-empty">A composição aparecerá aqui à medida que você preencher.</div>}
+        <div className="cupom-tot">
+          <span className="lbl-tot">Total</span>
+          <span className="tot">{brl(total)}</span>
         </div>
       </div>
+    );
 
-      <div className="card">
-        <h2>Recibos em lote</h2>
-        <p className="lbl" style={{ marginTop: 4 }}>Todos os funcionários de uma empresa · um PDF com um recibo por página</p>
-        <hr className="hr" />
-        <div className="grid g2">
-          <div className="fld"><span className="lbl">Empresa</span>
-            <select value={lote.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const sal: any = {}; (ne?.funcionarios || []).forEach((fu: any) => { sal[fu.id] = fu.salario ?? ""; }); setLote({ ...lote, empresaId: ne?.id || "", salarios: sal }); }}>
-              <option value="">— selecione —</option>
-              {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
-            </select></div>
-          <div className="fld"><span className="lbl">Referente a</span><input value={lote.referente} onChange={(e) => setLote({ ...lote, referente: e.target.value })} placeholder="Ex.: pagamento de salário de junho/2026" /></div>
+    return (<>
+      <div className="rec-tabs" role="tablist">
+        <button role="tab" aria-selected={reciboAba === "ind"} className={reciboAba === "ind" ? "on" : ""} onClick={() => setReciboAba("ind")}>Recibo individual</button>
+        <button role="tab" aria-selected={reciboAba === "lote"} className={reciboAba === "lote" ? "on" : ""} onClick={() => setReciboAba("lote")}>Recibos em lote</button>
+      </div>
+
+      {reciboAba === "ind" && (
+        <div className="card">
+          {avisoRecibo && <div className="banner info" style={{ marginTop: 0, marginBottom: 12 }}><AlertTriangle size={16} color="var(--accent-ink)" /><div>{avisoRecibo}</div></div>}
+
+          <div className="rec-grid">
+            {/* -------- Coluna esquerda: formulário -------- */}
+            <div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
+                <div className="rec-seg" role="tablist" aria-label="Tipo de recibo">
+                  <button role="tab" aria-selected={tipo === "diaria"} className={tipo === "diaria" ? "on" : ""} onClick={() => setTipo("diaria")}>Diária</button>
+                  <button role="tab" aria-selected={tipo === "salario"} className={tipo === "salario" ? "on" : ""} onClick={() => setTipo("salario")}>Salário</button>
+                  <button role="tab" aria-selected={tipo === "livre"} className={tipo === "livre" ? "on" : ""} onClick={() => setTipo("livre")}>Valor livre</button>
+                </div>
+                <button className="btn ghost sm" title="Calculadora rápida" onClick={() => setCalc({ ...calc, aberta: !calc.aberta })}><Calculator size={14} /> Calculadora</button>
+              </div>
+              {calc.aberta && <MiniCalc calc={calc} setCalc={setCalc} />}
+
+              <div className="grid g2" style={{ marginTop: 14 }}>
+                <div className="fld"><span className="lbl">Empresa</span>
+                  <select value={recibo.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); setRecibo({ ...recibo, empresaId: ne?.id || "", funcNome: "", funcId: "" }); }}>
+                    <option value="">— selecione —</option>
+                    {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+                  </select>
+                </div>
+                <div className="fld"><span className="lbl">{tipo === "diaria" ? "Nome do avulso / funcionário" : "Funcionário"}</span>
+                  {funcs.length > 0
+                    ? <select value={recibo.funcNome} onChange={(e) => {
+                        const ff = funcs.find((x: any) => x.nome === e.target.value);
+                        const salStr = ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : "";
+                        const salNum = +salStr || 0;
+                        setRecibo({
+                          ...recibo,
+                          funcNome: e.target.value,
+                          funcId: ff?.id || "",
+                          salario: salStr || recibo.salario,
+                          valorDiaria: tipo === "diaria" ? (valorDiariaPorSalario(salNum) || recibo.valorDiaria) : recibo.valorDiaria,
+                        });
+                      }}>
+                        <option value="">— selecione —</option>
+                        {funcs.map((fu: any) => <option key={fu.id} value={fu.nome}>{fu.nome}</option>)}
+                      </select>
+                    : <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" />}
+                  {recibo.funcNome && (salarioCadastrado != null
+                    ? <span className="rec-hint">salário cadastrado: <strong style={{ color: "var(--ink)", fontFamily: "var(--mono)" }}>{brl(salarioCadastrado)}</strong></span>
+                    : funcs.find((x: any) => x.nome === recibo.funcNome)
+                      ? <span className="rec-hint warn">sem salário no cadastro · <a className="link" onClick={() => { const ff = funcs.find((x: any) => x.nome === recibo.funcNome); if (ff) { setGaveta(emp.id); setFuncForm({ ...ff, empresaId: emp.id }); } }}>cadastrar</a></span>
+                      : null)}
+                </div>
+              </div>
+
+              {tipo === "diaria" && (<>
+                <div className="grid g2" style={{ marginTop: 12 }}>
+                  <div className="fld"><span className="lbl">Quantidade de diárias</span>
+                    <input className="mono" type="number" step="1" value={recibo.qtdDiarias} onChange={(e) => setRecibo({ ...recibo, qtdDiarias: e.target.value })} placeholder="0" /></div>
+                  <div className="fld"><span className="lbl">Valor da diária (R$)
+                    {(() => { const sal = +recibo.salario || 0; const salDia = sal > 0 ? sal / 30 : 0; return salDia > 0 && Math.abs((+recibo.valorDiaria || 0) - salDia) < 0.01 ? <span className="rec-auto-tag">auto · salário ÷ 30</span> : null; })()}
+                    </span>
+                    <input className="mono" type="number" step="0.01" value={recibo.valorDiaria} onChange={(e) => setRecibo({ ...recibo, valorDiaria: e.target.value })} placeholder="0,00" /></div>
+                </div>
+                <label className="rec-toggle" style={{ marginTop: 12 }}>
+                  <input type="checkbox" checked={!!recibo.usarDsrDiaria} onChange={(e) => setRecibo({ ...recibo, usarDsrDiaria: e.target.checked, dsrDiariaValor: e.target.checked ? recibo.dsrDiariaValor : "" })} />
+                  Incluir DSR (repouso semanal) — total ÷ 6
+                </label>
+                {recibo.usarDsrDiaria && <div className="fld" style={{ marginTop: 10 }}><span className="lbl">DSR (R$) · sugerido {brl(dsrDiariaSugerido)}</span>
+                  <input className="mono" type="number" step="0.01" value={recibo.dsrDiariaValor} onChange={(e) => setRecibo({ ...recibo, dsrDiariaValor: e.target.value })} placeholder={dsrDiariaSugerido.toFixed(2)} /></div>}
+              </>)}
+
+              {tipo === "salario" && (
+                <div className="grid g2" style={{ marginTop: 12 }}>
+                  <div className="fld"><span className="lbl">Salário fixo (R$)</span>
+                    <input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" /></div>
+                  <div className="fld"><span className="lbl">Comissão (R$)</span>
+                    <input className="mono" type="number" step="0.01" value={recibo.comissao} onChange={(e) => setRecibo({ ...recibo, comissao: e.target.value })} placeholder="0,00" /></div>
+                </div>
+              )}
+
+              {tipo === "livre" && (
+                <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Valor do recibo (R$)</span>
+                  <input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" /></div>
+              )}
+
+              {/* Toggle extras da ficha */}
+              <label className="rec-toggle" style={{ marginTop: 14 }}>
+                <input type="checkbox" checked={!!recibo.modoFolha} onChange={(e) => setRecibo({ ...recibo, modoFolha: e.target.checked })} />
+                {tipo === "diaria" ? "Incluir extras da ficha (50% / 100%)" : "Incluir extras da folha (50% / 100%)"}
+              </label>
+              {recibo.modoFolha && (
+                <div className="rec-mini">
+                  <span><strong>{ex50m}</strong> min a 50%</span>
+                  <span>·</span>
+                  <span><strong>{ex100m}</strong> min a 100%</span>
+                </div>
+              )}
+              {recibo.modoFolha && tipo !== "diaria" && (
+                <label className="rec-toggle" style={{ marginTop: 10 }}>
+                  <input type="checkbox" checked={!!recibo.usarDSR} onChange={(e) => setRecibo({ ...recibo, usarDSR: e.target.checked })} />
+                  DSR sobre extras
+                </label>
+              )}
+
+              {/* Desconto manual (só salário) */}
+              {tipo === "salario" && (
+                <label className="rec-toggle" style={{ marginTop: 10 }}>
+                  <input type="checkbox" checked={recibo.descManual} onChange={(e) => setRecibo({ ...recibo, descManual: e.target.checked })} />
+                  Descontar dias / horas
+                </label>
+              )}
+              {tipo === "salario" && recibo.descManual && (
+                <div className="grid g3" style={{ marginTop: 10 }}>
+                  <div className="fld"><span className="lbl">Dias a descontar</span>
+                    <input className="mono" type="number" step="1" value={recibo.descDias} onChange={(e) => setRecibo({ ...recibo, descDias: e.target.value })} placeholder="0" /></div>
+                  <div className="fld"><span className="lbl">Horas a descontar</span>
+                    <input className="mono" type="number" step="0.5" value={recibo.descHoras} onChange={(e) => setRecibo({ ...recibo, descHoras: e.target.value })} placeholder="0" /></div>
+                  <div className="fld"><span className="lbl">Jornada mensal (h)</span>
+                    <input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
+                </div>
+              )}
+
+              {/* Ajustes avançados */}
+              {(recibo.modoFolha || (tipo === "salario" && recibo.usarDSR)) && (
+                <details className="rec-adv">
+                  <summary>Ajustes avançados</summary>
+                  <div className="rec-adv-body">
+                    {recibo.modoFolha && (<>
+                      <div className="grid g3" style={{ marginTop: 8 }}>
+                        <div className="fld"><span className="lbl">Extras 50% (min)</span>
+                          <input className="mono" type="number" step="1" value={recibo.ex50Min} onChange={(e) => setRecibo({ ...recibo, ex50Min: e.target.value })} /></div>
+                        <div className="fld"><span className="lbl">Extras 100% (min)</span>
+                          <input className="mono" type="number" step="1" value={recibo.ex100Min} onChange={(e) => setRecibo({ ...recibo, ex100Min: e.target.value })} /></div>
+                        <div className="fld"><span className="lbl">Jornada mensal</span>
+                          <input className="mono" value={`${JORNADA_MENSAL_PADRAO}h`} disabled /></div>
+                      </div>
+                      <div className="grid g3" style={{ marginTop: 8 }}>
+                        <div className="fld"><span className="lbl">Dias úteis do mês</span>
+                          <input className="mono" type="number" value={recibo.diasUteisMes} onChange={(e) => setRecibo({ ...recibo, diasUteisMes: e.target.value })} /></div>
+                        <div className="fld"><span className="lbl">Domingos + feriados</span>
+                          <input className="mono" type="number" value={recibo.diasDescMes} onChange={(e) => setRecibo({ ...recibo, diasDescMes: e.target.value })} /></div>
+                        <div className="fld"><span className="lbl">Valor do minuto</span>
+                          <input className="mono" value={brlPrec(valorMinutoNormal, 5)} disabled /></div>
+                      </div>
+                      <p className="rec-hint" style={{ marginTop: 8 }}>minuto = salário ÷ 220 ÷ 60 · hora = {brlPrec(valorHora, 4)} · DSR = (extras) ÷ dias úteis × (domingos+feriados)</p>
+                    </>)}
+                    {tipo === "salario" && recibo.usarDSR && (
+                      <div className="grid g3" style={{ marginTop: 8 }}>
+                        <div className="fld"><span className="lbl">Dias úteis (comissão)</span>
+                          <input className="mono" type="number" value={recibo.diasUteis} onChange={(e) => setRecibo({ ...recibo, diasUteis: e.target.value })} /></div>
+                        <div className="fld"><span className="lbl">Descansos (comissão)</span>
+                          <input className="mono" type="number" value={recibo.diasDescanso} onChange={(e) => setRecibo({ ...recibo, diasDescanso: e.target.value })} /></div>
+                        <div className="fld"><span className="lbl">DSR sobre comissão</span>
+                          <input className="mono" value={dsr ? brl(dsr.valor) : "—"} disabled /></div>
+                      </div>
+                    )}
+                  </div>
+                </details>
+              )}
+            </div>
+
+            {/* -------- Coluna direita: prévia -------- */}
+            <div className="rec-preview-col">
+              <span className="lbl section" style={{ display: "block", marginBottom: 8 }}>Prévia do recibo</span>
+              {cupomPreview}
+            </div>
+          </div>
+
+          <div className="rec-sticky">
+            <div className="fld"><span className="lbl">Referente a</span>
+              <input value={recibo.referente} onChange={(e) => setRecibo({ ...recibo, referente: e.target.value })} placeholder={tipo === "diaria" ? "Ex.: diárias de serviço avulso" : "Ex.: pagamento de salário de junho/2026"} /></div>
+            <button className="btn" disabled={!!motivoDisabled} onClick={gerarPDF} title={motivoDisabled || "Gerar recibo"}><FileText size={14} /> Gerar recibo em PDF (2 vias)</button>
+            {motivoDisabled && <span className="reason">{motivoDisabled}</span>}
+          </div>
         </div>
-        {empL && (funcsL.length ? (<>
-          <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
-            <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
+      )}
+
+      {reciboAba === "lote" && (
+        <div className="card">
+          <h2>Recibos em lote</h2>
+          <p className="lbl" style={{ marginTop: 4 }}>Todos os funcionários de uma empresa · um PDF com um recibo por página</p>
+          <hr className="hr" />
+          <div className="grid g2">
+            <div className="fld"><span className="lbl">Empresa</span>
+              <select value={lote.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const sal: any = {}; (ne?.funcionarios || []).forEach((fu: any) => { sal[fu.id] = fu.salario ?? ""; }); setLote({ ...lote, empresaId: ne?.id || "", salarios: sal }); }}>
+                <option value="">— selecione —</option>
+                {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
+              </select></div>
+            <div className="fld"><span className="lbl">Referente a</span>
+              <input value={lote.referente} onChange={(e) => setLote({ ...lote, referente: e.target.value })} placeholder="Ex.: pagamento de salário de junho/2026" /></div>
+          </div>
+          {empL && (funcsL.length ? (<>
+            <label className="rec-toggle" style={{ marginTop: 14 }}>
               <input type="checkbox" checked={lote.usarDSR} onChange={(e) => setLote({ ...lote, usarDSR: e.target.checked })} /> Incluir DSR nos valores
             </label>
-            {lote.usarDSR && <>
-              <div className="banner" style={{ marginTop: 10 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Fórmula de DSR provisória</strong> — aguardando a fórmula oficial; não use em recibo real ainda.</div></div>
-              <div className="grid g2" style={{ marginTop: 12 }}>
-                <div className="fld"><span className="lbl">Dias úteis</span><input className="mono" type="number" value={lote.diasUteis} onChange={(e) => setLote({ ...lote, diasUteis: e.target.value })} /></div>
-                <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={lote.diasDescanso} onChange={(e) => setLote({ ...lote, diasDescanso: e.target.value })} /></div>
+            {lote.usarDSR && <div className="grid g2" style={{ marginTop: 10 }}>
+              <div className="fld"><span className="lbl">Dias úteis</span><input className="mono" type="number" value={lote.diasUteis} onChange={(e) => setLote({ ...lote, diasUteis: e.target.value })} /></div>
+              <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={lote.diasDescanso} onChange={(e) => setLote({ ...lote, diasDescanso: e.target.value })} /></div>
+            </div>}
+            <div className="tblwrap" style={{ maxHeight: "none", marginTop: 14 }}>
+              <table className="ledger">
+                <thead><tr><th>Funcionário</th><th>Salário (R$)</th>{lote.usarDSR && <th>DSR</th>}<th>Total</th><th style={{ width: 40 }}></th></tr></thead>
+                <tbody>
+                  {funcsL.map((fu: any) => {
+                    const sal = +lote.salarios[fu.id] || 0;
+                    const d = dsrLoteDe(sal);
+                    const sem = !(sal > 0);
+                    return (
+                      <tr key={fu.id} className={`lote-row ${sem ? "sem" : ""}`}>
+                        <td><strong>{fu.nome}</strong>{sem && <div className="semlabel">— sem salário</div>}</td>
+                        <td><input className="tin" style={{ width: 110, textAlign: "right" }} type="number" step="0.01" value={lote.salarios[fu.id] ?? ""} placeholder="0,00"
+                          onChange={(e) => setLote({ ...lote, salarios: { ...lote.salarios, [fu.id]: e.target.value } })} /></td>
+                        {lote.usarDSR && <td className="num">{sal > 0 ? brl(d) : "—"}</td>}
+                        <td className="num" style={{ fontWeight: 700 }}>{sal > 0 ? brl(sal + d) : "—"}</td>
+                        <td>{!sem && <input type="checkbox" checked disabled title="Incluído no lote" />}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="rec-sticky">
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 600 }}>
+                <input type="checkbox" checked={!!lote.salvar} onChange={(e) => setLote({ ...lote, salvar: e.target.checked })} />
+                Salvar estes salários no gaveteiro
+              </label>
+              <div style={{ flex: 1 }}>
+                <span className="lbl">Total do lote ({prontos.length} recibo{prontos.length === 1 ? "" : "s"})</span>
+                <div className="hero-num" style={{ fontSize: 24, marginTop: 2 }}>{brl(totalLote)}</div>
               </div>
-            </>}
-          </div>
-          <div className="tblwrap" style={{ maxHeight: "none" }}>
-            <table className="ledger">
-              <thead><tr><th>Funcionário</th><th>Salário (R$)</th>{lote.usarDSR && <th>DSR</th>}<th>Total</th></tr></thead>
-              <tbody>
-                {funcsL.map((fu: any) => {
-                  const sal = +lote.salarios[fu.id] || 0;
-                  const d = dsrLoteDe(sal);
-                  return (
-                    <tr key={fu.id}>
-                      <td><strong>{fu.nome}</strong></td>
-                      <td><input className="tin" style={{ width: 110, textAlign: "right" }} type="number" step="0.01" value={lote.salarios[fu.id] ?? ""} placeholder="0,00"
-                        onChange={(e) => setLote({ ...lote, salarios: { ...lote.salarios, [fu.id]: e.target.value } })} /></td>
-                      {lote.usarDSR && <td className="num">{sal > 0 ? brl(d) : "—"}</td>}
-                      <td className="num" style={{ fontWeight: 600 }}>{sal > 0 ? brl(sal + d) : "—"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <hr className="hr" />
-          <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
-            <div><span className="lbl">Total do lote ({prontos.length} recibo{prontos.length === 1 ? "" : "s"})</span>
-              <div className="hero-num" style={{ fontSize: 28, marginTop: 4 }}>{brl(totalLote)}</div></div>
-            <div style={{ flex: 1 }} />
-            <button className="btn" disabled={!prontos.length} onClick={gerarLote}><FileText size={14} /> Gerar {prontos.length || ""} recibo{prontos.length === 1 ? "" : "s"} em PDF</button>
-          </div>
-          {pulados.length > 0 && <p className="lbl" style={{ marginTop: 10, textTransform: "none", letterSpacing: 0 }}>Sem salário informado: {pulados.map((f: any) => f.nome).join(", ")}.</p>}
-        </>) : <p className="lbl" style={{ marginTop: 14, textTransform: "none", letterSpacing: 0 }}>Esta empresa ainda não tem funcionários no gaveteiro.</p>)}
-      </div>
+              <button className="btn" disabled={!prontos.length} onClick={gerarLote}><FileText size={14} /> Gerar {prontos.length || ""} recibo{prontos.length === 1 ? "" : "s"} em PDF</button>
+              {pulados.length > 0 && <span className="reason">Sem salário: {pulados.map((f: any) => f.nome).join(", ")}</span>}
+            </div>
+          </>) : <p className="lbl" style={{ marginTop: 14, textTransform: "none", letterSpacing: 0 }}>Esta empresa ainda não tem funcionários no gaveteiro.</p>)}
+        </div>
+      )}
     </>);
   };
+
 
   /* ---------- DSR ---------- */
   const renderDSR = () => {
