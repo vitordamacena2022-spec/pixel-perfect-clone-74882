@@ -2095,8 +2095,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </div>
             {(rSal > 0 || salarioBaseExtras > 0) && (
               <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
-                {ex50h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex50Min || 0)} × {brl(valorHora)} × 1,5</span><span className="num pos">+ {brl(vEx50)}</span></div>}
-                {ex100h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex100Min || 0)} × {brl(valorHora)} × 2,0</span><span className="num pos">+ {brl(vEx100)}</span></div>}
+                {ex50m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex50Min || 0)} × {brl(valorHora)} × 1,5</span><span className="num pos">+ {brl(vEx50)}</span></div>}
+                {ex100m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex100Min || 0)} × {brl(valorHora)} × 2,0</span><span className="num pos">+ {brl(vEx100)}</span></div>}
                 {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>DSR ({ddMes} descansos ÷ {duMes} úteis)</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
               </div>
             )}
