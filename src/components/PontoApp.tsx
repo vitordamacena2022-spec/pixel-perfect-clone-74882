@@ -876,7 +876,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["fechamento", "Fechamento do mês", CalendarCheck],
       ["recibos", "Recibos", Receipt],
       ["empresas", "Empresas", Building2],
-      ["arquivos", "Arquivos", FolderOpen, { link: "/arquivos" }],
+      ["arquivos", "Arquivos", FolderOpen],
     ]}] : []),
     { setor: "Em breve", collapsible: true, itens: [
       ["contabil", "Contábil", Landmark, { travado: true }],
@@ -884,6 +884,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["rural", "Rural", Tractor, { travado: true }],
     ]},
     { setor: "Sistema", itens: [
+      ["usuarios", "Usuários", UserCog, { cfgTab: "usuarios" }],
+      ["backup", "Backup e dados", Database, { cfgTab: "backup" }],
       ["config", "Configurações", Key],
     ]},
 
