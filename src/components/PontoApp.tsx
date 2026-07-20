@@ -1022,7 +1022,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       {!empresas.length ? (
         <div className="card">
           <EstadoVazio
-            icone={<Building2 size={22} />}
+            icone={Building2}
             titulo="Nenhuma empresa ainda"
             descricao="Cadastre a primeira empresa cliente para começar a lançar pontos e emitir recibos."
             acao={canEditRh ? <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button> : undefined}
@@ -1030,7 +1030,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
       ) : !empresasFiltradas.length ? (
         <div className="card">
-          <EstadoVazio icone={<Search size={22} />} titulo={`Nada encontrado para "${buscaEmp}".`} descricao="Tente outro termo — a busca cobre empresa, cidade e nome de funcionário." />
+          <EstadoVazio icone={Search} titulo={`Nada encontrado para "${buscaEmp}".`} descricao="Tente outro termo — a busca cobre empresa, cidade e nome de funcionário." />
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -1081,7 +1081,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   )) : (
                     <div style={{ padding: "12px 4px" }}>
                       <EstadoVazio
-                        icone={<Users size={20} />}
+                        icone={Users}
                         titulo="Nenhum funcionário ainda"
                         descricao="Cadastre o primeiro funcionário para começar a lançar pontos."
                         acao={canEditRh ? <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Plus size={13} /> Adicionar funcionário</button> : undefined}
