@@ -176,17 +176,49 @@ function repararJSON(s: string): any {
   }
   throw new Error("A resposta da leitura veio corrompida. Tente ler de novo ou preencha manualmente.");
 }
+function autoContraste(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  // esticamento de histograma em escala de cinza (percentil 2%/98%) + leve realce
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) {
+    const y = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
+    hist[y]++;
+  }
+  const total = w * h;
+  const lo = total * 0.02, hi = total * 0.98;
+  let acc = 0, minY = 0, maxY = 255;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= lo) { minY = i; break; } }
+  acc = 0;
+  for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= total - hi) { maxY = i; break; } }
+  if (maxY - minY < 30) return; // imagem já sem contraste utilizável
+  const scale = 255 / (maxY - minY);
+  for (let i = 0; i < d.length; i += 4) {
+    for (let k = 0; k < 3; k++) {
+      const v = (d[i + k] - minY) * scale;
+      d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
 function redimensionar(file: File): Promise<{dataUrl: string; b64: string; name: string}> {
   return new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const MAX = 1600, sc = Math.min(1, MAX / Math.max(img.width, img.height));
+        const MAX = 2400;
+        const sc = Math.min(1, MAX / Math.max(img.width, img.height));
+        const w = Math.round(img.width * sc), h = Math.round(img.height * sc);
         const c = document.createElement("canvas");
-        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
-        c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-        const dataUrl = c.toDataURL("image/jpeg", 0.85);
+        c.width = w; c.height = h;
+        const ctx = c.getContext("2d")!;
+        // filtro nativo: contraste + leve nitidez via saturação reduzida (fotos de cartão são preto/branco)
+        try { (ctx as any).filter = "contrast(1.2) brightness(1.05) saturate(0.6)"; } catch {}
+        ctx.drawImage(img, 0, 0, w, h);
+        try { (ctx as any).filter = "none"; } catch {}
+        try { autoContraste(ctx, w, h); } catch {}
+        const dataUrl = c.toDataURL("image/jpeg", 0.9);
         res({ dataUrl, b64: dataUrl.split(",")[1], name: file.name });
       };
       img.onerror = () => rej(new Error(`Não consegui abrir "${file.name}". Use JPG ou PNG.`));
