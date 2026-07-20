@@ -838,10 +838,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["rural", "Rural", Tractor, { travado: true }],
     ]},
     { setor: "Sistema", itens: [
-      ...(isAdminGeral ? [["usuarios", "Usuários", UserCog]] : []),
-      ["backup", "Backup e dados", Database],
       ["config", "Configurações", Key],
     ]},
+
   ];
   const CTX: any = {
     painel: ["Painel", "Visão geral do escritório"],
