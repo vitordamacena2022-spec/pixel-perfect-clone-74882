@@ -1371,6 +1371,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
           {erroIA && <div className="banner" style={{ marginTop: 12 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Leitura falhou.</strong> {erroIA}</div></div>}
         </div>
+        )
       )}
 
       {f.jornada.confirmada && temLeitura && (
