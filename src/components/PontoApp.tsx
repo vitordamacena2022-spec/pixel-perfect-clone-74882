@@ -837,36 +837,53 @@ export default function PontoApp(_props: { userEmail?: string }) {
         <ChevronDown size={15} className="brand-txt acct-caret" aria-hidden="true" />
       </button>
       <nav className="nav-list" aria-label="Módulos">
-        {NAV.map(({ setor, itens }: any, si: number) => (
-          <div key={setor || `s${si}`} className="nav-sector" role="group" aria-label={setor || undefined}>
-            {setor ? <div className="nav-sector-lbl brand-txt">{setor}</div> : null}
-            {itens.map(([k, n, Icon, opts]: any) => opts?.travado ? (
-              <button key={k} className="nav-item locked" aria-disabled="true" tabIndex={-1}
-                title="Módulo em desenvolvimento — chega nas próximas fases do sistema">
-                <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
-                <Lock size={13} className="lockic" aria-hidden="true" />
-              </button>
-            ) : (
-              <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
-                aria-current={view === k ? "page" : undefined}
-                onClick={() => { setView(k); setEditEmp(null); }}>
-                <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
-              </button>
-            ))}
-          </div>
-        ))}
+        {NAV.map(({ setor, itens, collapsible }: any, si: number) => {
+          const aberto = collapsible ? emBreveAberto : true;
+          return (
+            <div key={setor || `s${si}`} className="nav-sector" role="group" aria-label={setor || undefined}>
+              {setor ? (
+                collapsible ? (
+                  <button
+                    type="button"
+                    className="nav-sector-lbl brand-txt"
+                    aria-expanded={aberto}
+                    onClick={() => setEmBreveAberto((v) => !v)}
+                    style={{ display: "flex", alignItems: "center", gap: 6, background: "transparent", border: 0, cursor: "pointer", width: "100%", textAlign: "left" }}
+                  >
+                    <ChevronDown size={12} style={{ transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform .15s" }} aria-hidden="true" />
+                    <span>{setor}</span>
+                  </button>
+                ) : (
+                  <div className="nav-sector-lbl brand-txt">{setor}</div>
+                )
+              ) : null}
+              {aberto && itens.map(([k, n, Icon, opts]: any) => opts?.travado ? (
+                <button key={k} className="nav-item locked" aria-disabled="true" tabIndex={-1}
+                  title="Módulo em desenvolvimento — chega nas próximas fases do sistema">
+                  <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
+                  <Lock size={13} className="lockic" aria-hidden="true" />
+                </button>
+              ) : opts?.link ? (
+                <Link
+                  key={k}
+                  to={opts.link}
+                  className="nav-item"
+                  title={n}
+                  style={{ textDecoration: "none" }}
+                >
+                  <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
+                </Link>
+              ) : (
+                <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
+                  aria-current={view === k ? "page" : undefined}
+                  onClick={() => { setView(k); setEditEmp(null); }}>
+                  <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
       </nav>
-      <div style={{ padding: "0 10px 8px" }}>
-        <Link
-          to="/arquivos"
-          className="nav-item"
-          style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", textDecoration: "none" }}
-          title="Explorador de Arquivos"
-        >
-          <FolderOpen size={18} aria-hidden="true" />
-          <span className="txt brand-txt">Arquivos</span>
-        </Link>
-      </div>
       <div className="side-foot">
         <button className="acct foot-acct" title={tema === "escuro" ? "Tema claro" : "Tema escuro"} aria-label={tema === "escuro" ? "Ativar tema claro" : "Ativar tema escuro"} onClick={alternarTema}>
           {tema === "escuro" ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
