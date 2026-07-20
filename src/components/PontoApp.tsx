@@ -1247,8 +1247,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
         ))}
       </div>
 
+      {etapa !== "id" && passo > 1 ? (
+        <PassoResumo label="Identificação" valor={resumoIdent} onEditar={fechada ? undefined : () => abrirEtapa("id")} />
+      ) : (
       <div className="card">
-        <h2>Identificação</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <h2>Identificação</h2>
+          {passo > 1 && !fechada && <button className="btn ghost sm" onClick={() => abrirEtapa(null)}>Recolher</button>}
+        </div>
         <div className="grid g4" style={{ marginTop: 12 }}>
           <div className="fld"><span className="lbl">Empresa</span>
             <select disabled={fechada} value={f.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const nfu = ne.funcionarios?.[0]; setDraft({ ...f, empresaId: ne.id, funcionarioId: nfu?.id || "", funcionario: nfu?.nome || "", jornada: { sem: nfu?.jSem ?? ne.jSem, sex: nfu?.jSex ?? ne.jSex, sab: nfu?.jSab ?? ne.jSab, tol: nfu?.tol ?? ne.tol, confirmada: false } }); }}>
