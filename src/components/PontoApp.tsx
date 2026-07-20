@@ -16,6 +16,7 @@ import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as
 import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
+import { useTheme } from "@/lib/theme";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
