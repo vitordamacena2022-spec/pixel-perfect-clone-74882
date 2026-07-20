@@ -15,6 +15,7 @@ import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee } from "@/lib/permissions/usePermissoes";
 import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
+import { CardRecolhivel, PassoResumo, BarraSticky } from "@/components/ui-ponto";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
