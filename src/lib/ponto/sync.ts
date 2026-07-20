@@ -59,8 +59,15 @@ export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]) {
     const pf = (pE?.funcionarios || []);
     const nf = (nE.funcionarios || []);
     const df = diffById(pf, nf, funcEq);
-    for (const f of [...df.adds, ...df.updates]) {
-      try { await upsertFuncionario(nE.id, f); } catch (err) { console.warn("[sync] func", f.nome, err); }
+    for (const f of df.adds) {
+      try { await upsertFuncionario(nE.id, f, { includeSalario: parseSalario(f.salario) !== null }); } catch (err) { console.warn("[sync] func", f.nome, err); }
+    }
+    for (const f of df.updates) {
+      const anterior = pf.find((x) => x.id === f.id);
+      const salarioAnterior = parseSalario(anterior?.salario);
+      const salarioNovo = parseSalario(f.salario);
+      const includeSalario = salarioNovo !== null && salarioNovo !== salarioAnterior;
+      try { await upsertFuncionario(nE.id, f, { includeSalario }); } catch (err) { console.warn("[sync] func", f.nome, err); }
     }
     for (const id of df.dels) {
       try { await deleteFuncionario(id); } catch (err) { console.warn("[sync] del func", id, err); }
