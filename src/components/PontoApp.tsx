@@ -176,17 +176,49 @@ function repararJSON(s: string): any {
   }
   throw new Error("A resposta da leitura veio corrompida. Tente ler de novo ou preencha manualmente.");
 }
+function autoContraste(ctx: CanvasRenderingContext2D, w: number, h: number) {
+  // esticamento de histograma em escala de cinza (percentil 2%/98%) + leve realce
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  const hist = new Uint32Array(256);
+  for (let i = 0; i < d.length; i += 4) {
+    const y = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) | 0;
+    hist[y]++;
+  }
+  const total = w * h;
+  const lo = total * 0.02, hi = total * 0.98;
+  let acc = 0, minY = 0, maxY = 255;
+  for (let i = 0; i < 256; i++) { acc += hist[i]; if (acc >= lo) { minY = i; break; } }
+  acc = 0;
+  for (let i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= total - hi) { maxY = i; break; } }
+  if (maxY - minY < 30) return; // imagem já sem contraste utilizável
+  const scale = 255 / (maxY - minY);
+  for (let i = 0; i < d.length; i += 4) {
+    for (let k = 0; k < 3; k++) {
+      const v = (d[i + k] - minY) * scale;
+      d[i + k] = v < 0 ? 0 : v > 255 ? 255 : v;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
 function redimensionar(file: File): Promise<{dataUrl: string; b64: string; name: string}> {
   return new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => {
       const img = new Image();
       img.onload = () => {
-        const MAX = 1600, sc = Math.min(1, MAX / Math.max(img.width, img.height));
+        const MAX = 2400;
+        const sc = Math.min(1, MAX / Math.max(img.width, img.height));
+        const w = Math.round(img.width * sc), h = Math.round(img.height * sc);
         const c = document.createElement("canvas");
-        c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
-        c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
-        const dataUrl = c.toDataURL("image/jpeg", 0.85);
+        c.width = w; c.height = h;
+        const ctx = c.getContext("2d")!;
+        // filtro nativo: contraste + leve nitidez via saturação reduzida (fotos de cartão são preto/branco)
+        try { (ctx as any).filter = "contrast(1.2) brightness(1.05) saturate(0.6)"; } catch {}
+        ctx.drawImage(img, 0, 0, w, h);
+        try { (ctx as any).filter = "none"; } catch {}
+        try { autoContraste(ctx, w, h); } catch {}
+        const dataUrl = c.toDataURL("image/jpeg", 0.9);
         res({ dataUrl, b64: dataUrl.split(",")[1], name: file.name });
       };
       img.onerror = () => rej(new Error(`Não consegui abrir "${file.name}". Use JPG ou PNG.`));
@@ -614,7 +646,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   async function executarLeitura() {
     setErroIA(""); setLendo(true);
     try {
-      const { dados: out, cortada, reparada } = await lerCartaoIA(fotos, draft.mes, draft.ano);
+      const resp: any = await lerCartaoIA(fotos, draft.mes, draft.ano);
+      const { dados: out, cortada, reparada, leiturasOk, leiturasTotal } = resp;
       const dias: any = {};
       Object.entries(out.dias || {}).forEach(([d, v]: any) => {
         if (+d < 1 || +d > diasNoMes(draft.mes, draft.ano)) return;
@@ -626,6 +659,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
         };
       });
       const obs = [...(out.obs || [])];
+      if (typeof leiturasOk === "number" && typeof leiturasTotal === "number") {
+        obs.unshift(`Leitura conciliada por maioria: ${leiturasOk}/${leiturasTotal} passagens da IA concordaram.`);
+      }
       if (cortada || reparada) {
         const lidos = Object.keys(dias).map(Number);
         const maxDia = lidos.length ? Math.max(...lidos) : 0;
@@ -1258,13 +1294,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
       {f.jornada.confirmada && !fechada && (
         <div className="card">
           <h2>Foto do cartão</h2>
-          <p className="lbl" style={{ marginTop: 4 }}>Frente e verso (1ª/2ª quinzena) · qualquer qualidade — o que a IA não ler com segurança cai na conferência</p>
+          <p className="lbl" style={{ marginTop: 4 }}>Frente e verso (1ª/2ª quinzena) · até 6 fotos · a IA lê 5 vezes e concilia por maioria — divergências, rasuras e dias riscados caem na conferência</p>
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
             <label className="btn ghost" style={{ cursor: "pointer" }}>
               <Camera size={14} /> Adicionar foto(s)
               <input type="file" accept="image/*" multiple hidden onChange={async (ev: any) => {
                 setErroIA("");
-                try { const arr: any[] = []; for (const file of Array.from(ev.target.files as FileList).slice(0, 3 - fotos.length)) arr.push(await redimensionar(file as File)); setFotos((p) => [...p, ...arr]); }
+                try { const arr: any[] = []; for (const file of Array.from(ev.target.files as FileList).slice(0, 6 - fotos.length)) arr.push(await redimensionar(file as File)); setFotos((p) => [...p, ...arr]); }
                 catch (e: any) { setErroIA(e.message); }
                 ev.target.value = "";
               }} />
