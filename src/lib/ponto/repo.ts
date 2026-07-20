@@ -4,6 +4,32 @@ import type { Empresa, Ficha, Funcionario } from "./types";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (s?: string) => !!s && UUID_RE.test(s);
 
+export function parseSalario(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  let s = String(value).trim();
+  if (!s) return null;
+  s = s.replace(/\s/g, "").replace(/[^0-9,.-]/g, "");
+  if (!s || s === "-" || s === "," || s === ".") return null;
+
+  const lastComma = s.lastIndexOf(",");
+  const lastDot = s.lastIndexOf(".");
+  if (lastComma >= 0 && lastDot >= 0) {
+    const decimalSep = lastComma > lastDot ? "," : ".";
+    const thousandsSep = decimalSep === "," ? "." : ",";
+    s = s.replace(new RegExp(`\\${thousandsSep}`, "g"), "").replace(decimalSep, ".");
+  } else if (lastComma >= 0) {
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (lastDot >= 0) {
+    const parts = s.split(".");
+    const decimalLike = parts.length === 2 && parts[1].length > 0 && parts[1].length <= 2;
+    s = decimalLike ? s : s.replace(/\./g, "");
+  }
+
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
 // ---------- EMPRESAS ----------
 function empresaFromRow(e: any, funcs: any[] = []): Empresa {
   return {
