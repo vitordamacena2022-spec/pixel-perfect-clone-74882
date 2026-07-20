@@ -17,6 +17,8 @@ import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
 import { useTheme } from "@/lib/theme";
+import ArquivosView from "@/components/ArquivosView";
+import { autoSalvar, xlsxBlob } from "@/lib/arquivos/storage";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
@@ -330,7 +332,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const canDelRh = canDel(perms, "rh");
   const canSeeRh = canSee(perms, "rh");
   const isAdminGeral = perms.adminGeral;
-  const [view, setView] = useState<any>("painel");
+  const [view, setView] = useState<any>(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const v = sp.get("v");
+      if (v) return v;
+    }
+    return "painel";
+  });
   const [empresas, setEmpresas] = useState<any[] | null>(null);
   const [fichas, setFichas] = useState<any[] | null>(null);
   const [draft, setDraft] = useState<any>(null);
@@ -807,7 +816,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const { ws } = montarAba(f);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, nomeAbaLimpo(f.funcionario));
-    XLSX.writeFile(wb, `ponto_${(emp.nome || "empresa").replace(/\s+/g, "_")}_${(f.funcionario || "func").replace(/\s+/g, "_")}_${pad2(f.mes)}_${f.ano}.xlsx`);
+    const fname = `ponto_${(emp.nome || "empresa").replace(/\s+/g, "_")}_${(f.funcionario || "func").replace(/\s+/g, "_")}_${pad2(f.mes)}_${f.ano}.xlsx`;
+    XLSX.writeFile(wb, fname);
+    autoSalvar(emp.nome || "sem-empresa", f.ano, f.mes, fname, xlsxBlob(wb, XLSX));
   }
   function exportMes(emp: any, lista: any[], mes: number, ano: number) {
     const wb = XLSX.utils.book_new();
@@ -818,7 +829,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
       if (usados[nome] != null) { usados[nome] += 1; nome = `${nome.slice(0, 25)}_${usados[nome]}`; } else usados[nome] = 0;
       XLSX.utils.book_append_sheet(wb, ws, nome);
     });
-    XLSX.writeFile(wb, `ponto_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}_todas.xlsx`);
+    const fname = `ponto_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}_todas.xlsx`;
+    XLSX.writeFile(wb, fname);
+    autoSalvar(emp?.nome || "sem-empresa", ano, mes, fname, xlsxBlob(wb, XLSX));
   }
   function exportResumoMes(emp: any, lista: any[], mes: number, ano: number) {
     const rows: any[] = [
@@ -843,7 +856,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ws["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Resumo");
-    XLSX.writeFile(wb, `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`);
+    const fname = `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`;
+    XLSX.writeFile(wb, fname);
+    autoSalvar(emp?.nome || "sem-empresa", ano, mes, fname, xlsxBlob(wb, XLSX));
   }
   const abrirLancamento = (emp: any, fu: any, mes: number, ano: number) => {
     setDraft({
@@ -867,7 +882,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["fechamento", "Fechamento do mês", CalendarCheck],
       ["recibos", "Recibos", Receipt],
       ["empresas", "Empresas", Building2],
-      ["arquivos", "Arquivos", FolderOpen, { link: "/arquivos" }],
+      ["arquivos", "Arquivos", FolderOpen],
     ]}] : []),
     { setor: "Em breve", collapsible: true, itens: [
       ["contabil", "Contábil", Landmark, { travado: true }],
@@ -875,6 +890,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["rural", "Rural", Tractor, { travado: true }],
     ]},
     { setor: "Sistema", itens: [
+      ["usuarios", "Usuários", UserCog, { cfgTab: "usuarios" }],
+      ["backup", "Backup e dados", Database, { cfgTab: "backup" }],
       ["config", "Configurações", Key],
     ]},
 
@@ -890,6 +907,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     extrato: ["Extrato do funcionário", "Banco de horas acumulado, mês a mês"],
     backup: ["Backup e dados", "Exportar e restaurar tudo em um arquivo"],
     config: ["Configurações", "Chave da IA, backup e usuários"],
+    arquivos: ["Arquivos", "Anexos e exportações do escritório"],
     usuarios: ["Usuários", "Gerenciamento de acessos e papéis"],
   };
 
@@ -949,9 +967,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
                 </Link>
               ) : (
-                <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
+                <button key={k} className={`nav-item ${(view === k || (opts?.cfgTab && view === "config" && cfgTab === opts.cfgTab)) ? "on" : ""}`} title={n}
                   aria-current={view === k ? "page" : undefined}
-                  onClick={() => { setView(k); setEditEmp(null); }}>
+                  onClick={() => {
+                    setEditEmp(null);
+                    if (opts?.cfgTab) { setView("config"); setCfgTab(opts.cfgTab); }
+                    else { setView(k); }
+                  }}>
                   <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
                 </button>
               ))}
@@ -2719,6 +2741,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {view === "recibos" && renderRecibos()}
           {view === "dsr" && renderDSR()}
           {view === "config" && renderConfig()}
+          {view === "arquivos" && <ArquivosView />}
 
           <footer className="foot">
             <span>Barth Ribeiro RH</span>
