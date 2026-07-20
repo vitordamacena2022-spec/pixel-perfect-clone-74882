@@ -1,48 +1,83 @@
-# Corrigir DNS do subdomínio `nas.barthribeiro.com.br`
+# Simplificação visual (progressive disclosure)
 
-O erro `DNS_PROBE_FINISHED_NXDOMAIN` significa que o subdomínio **não existe no DNS público** da Cloudflare. Quando você cria um Public Hostname dentro de um Tunnel, a Cloudflare *deveria* criar automaticamente um CNAME apontando para `<tunnel-id>.cfargotunnel.com`. Se está dando NXDOMAIN, uma dessas coisas aconteceu:
+O `PontoApp.tsx` tem ~2.300 linhas e concentra praticamente todas as telas
+citadas. Fazer toda a reorganização (Lançar ponto, Empresas, Recibos, Fichas,
+Fechamento, Arquivos, Sidebar) numa única passagem quebra a chance de validar
+cada tela e aumenta o risco de regressão em cálculos que acabamos de estabilizar
+(salário, minuto, DSR). Proponho executar em 4 fases pequenas e verificáveis,
+mantendo 100% das funcionalidades.
 
-1. O domínio `barthribeiro.com.br` não está gerenciado na mesma conta Cloudflare onde o Tunnel foi criado.
-2. Já existia um registro conflitante que impediu a criação automática.
-3. O Public Hostname foi salvo mas o CNAME não foi gravado.
+## Padrões globais (introduzidos na Fase 0)
 
-## Passos de diagnóstico e correção
+Criar helpers reutilizáveis em `src/components/ui-ponto/`:
 
-### 1. Verificar se o domínio está na Cloudflare
-No painel Cloudflare → **Websites**, confirmar que `barthribeiro.com.br` aparece com status **Active** e os nameservers do domínio (no registrador) apontam para os NS da Cloudflare.
+- `<CardRecolhivel>` — cabeçalho (título + resumo 1 linha + chevron), fechado
+  por padrão, transição 180ms, respeita `prefers-reduced-motion`.
+- `<Drawer lateral>` sobre shadcn Sheet — usado para "+ Novo X" e edição de
+  funcionário.
+- `<BarraSticky>` — rodapé fixo para totais + ações principais.
+- `<PassoResumo>` — linha "✓ label · valor · [editar]" para etapas concluídas.
+- `<EstadoVazio>` — ícone suave + título serifa + frase + CTA.
+- Regra: no máximo 1 card totalmente aberto por tela (estado controlado por
+  contexto local, `openId`).
 
-- Se não estiver: adicionar o site na Cloudflare e trocar os nameservers no registrador. Sem isso, nada de DNS funciona.
+## Fase 1 — Lançar ponto (prioridade)
 
-### 2. Verificar o registro DNS
-Cloudflare → domínio `barthribeiro.com.br` → **DNS → Records**. Procurar por `nas`.
+- Substituir o stepper atual por navegação real: só o passo atual expandido;
+  Identificação / Jornada / Foto+IA viram `<PassoResumo>` com "editar".
+- Conferência = grade do mês em tela cheia.
+  - "Preenchimento rápido" e "Ocorrência em lote" saem para um Popover
+    "Ferramentas ▾" no cabeçalho da grade.
+  - Toggle "Cartão incompleto" sobe para o cabeçalho da grade.
+  - "Foto do cartão" vira accordion com miniatura após leitura da IA.
+- `<BarraSticky>` no rodapé com totais (trab/prev/dias/extras/faltas/saldo) em
+  mono + botões "Fechar ponto" e "Gerar recibo desta ficha".
 
-- Deve existir um CNAME: `nas` → `<uuid>.cfargotunnel.com` (Proxied, nuvem laranja).
-- Se **não existir**: criar manualmente.
-  - Type: CNAME
-  - Name: `nas`
-  - Target: `<TUNNEL-ID>.cfargotunnel.com` (o ID do tunnel aparece na tela do tunnel no Zero Trust)
-  - Proxy status: **Proxied** (laranja)
-- Se existir mas **DNS only** (nuvem cinza): trocar para **Proxied**.
+## Fase 2 — Empresas + Recibos
 
-### 3. Sobre a porta 443
-Você não precisa (e não deve) colocar `:443` no hostname público. A porta fica só na configuração de **serviço interno** do tunnel:
-- Public Hostname: `nas.barthribeiro.com.br` (sem porta)
-- Service: `https://192.168.1.15:443` **ou** `https://192.168.1.15` (equivalente)
-- No TLS Verify: ligado (certificado autoassinado do TrueNAS)
+Empresas:
+- Botão "+ Nova empresa" no topo abrindo Drawer com o formulário atual.
+- Gaveteiro (lista) vira conteúdo principal; card fechado mostra nome, cidade/UF,
+  nº de funcionários.
+- Dentro de uma empresa: "Feriados municipais" e "Setores" em accordions.
+- Edição de funcionário abre em Drawer lateral com "Ver extrato" no rodapé
+  (extrato deixa de existir no menu).
 
-Ou seja, a ausência de `:443` no domínio está correta — o problema é só o CNAME faltando.
+Recibos:
+- Tabs "Individual" | "Em lote".
+- Campos técnicos (jornada mensal, dias úteis, domingos+feriados, valor hora)
+  em accordion "Ajustes avançados ▾", auto-calculados.
+- Composição sempre visível estilo cupom (mono, alinhado à direita, total
+  grande).
+- "Gerar PDF" na `<BarraSticky>`.
 
-### 4. Testar propagação
-Após criar o CNAME:
-- Esperar 1–2 minutos.
-- Testar em `https://dnschecker.org` com `nas.barthribeiro.com.br` tipo CNAME.
-- Deve retornar um alvo `*.cfargotunnel.com` em vários locais.
-- Só então abrir `https://nas.barthribeiro.com.br` no navegador.
+## Fase 3 — Fichas, Fechamento, Arquivos, Sidebar
 
-## O que preciso de você para seguir
+- Fichas: resultados agrupados em accordions Empresa → competência, com
+  contagem.
+- Fechamento: filtros numa linha; menu "Exportar ▾" agrupando as exportações.
+- Arquivos: breadcrumb clicável já existe; passar ações da lista para hover
+  apenas.
+- Sidebar:
+  - Ordem: Painel · Lançar ponto · Fichas · Fechamento · Recibos · Empresas ·
+    Arquivos · [Sistema: Usuários, Backup, Configurações].
+  - Remover "Calculadora DSR" e "Extrato do funcionário" (extrato via botão em
+    Empresas).
+  - Grupo "Em breve" (Contábil/Fiscal/Rural) recolhível, fechado, no fim.
+  - Consolidar o "Barth Ribeiro RH" duplicado no topo.
 
-- Print da tela **DNS → Records** da Cloudflare filtrando por `nas`.
-- Print da tela do **Tunnel → Public Hostname** listando `nas.barthribeiro.com.br`.
-- Confirmar se `barthribeiro.com.br` aparece como Active em **Websites** na Cloudflare.
+## Notas técnicas
 
-Com esses três pontos identifico exatamente qual dos 3 cenários é o seu e mando o próximo passo.
+- Nenhuma lógica de cálculo, sync, RBAC, MCP, IA ou repo é tocada — só JSX,
+  estilos e organização de estado local de UI.
+- Cada fase entrega um commit navegável; posso rodar `tsgo` e verificar a UI
+  com Playwright ao fim de cada fase.
+- Estimativa de tamanho: Fase 1 ~ 250 linhas alteradas; Fase 2 ~ 300; Fase 3
+  ~ 200; Fase 0 ~ 200 linhas novas.
+
+## Pergunta antes de começar
+
+Confirma que posso executar as 4 fases em sequência nesta mesma conversa (uma
+mensagem por fase, com verificação visual entre elas)? Ou prefere que eu já
+mande a Fase 0 + Fase 1 juntas neste turno e pare para você validar antes de
+seguir?
