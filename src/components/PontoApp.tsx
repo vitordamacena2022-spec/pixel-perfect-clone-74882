@@ -2082,7 +2082,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             <div className="grid g3" style={{ marginTop: 12 }}>
               <div className="fld"><span className="lbl">Dias a descontar</span><input className="mono" type="number" step="1" value={recibo.descDias} onChange={(e) => setRecibo({ ...recibo, descDias: e.target.value })} placeholder="0" /></div>
               <div className="fld"><span className="lbl">Horas a descontar</span><input className="mono" type="number" step="0.5" value={recibo.descHoras} onChange={(e) => setRecibo({ ...recibo, descHoras: e.target.value })} placeholder="0" /></div>
-              <div className="fld"><span className="lbl">Base mensal das extras</span><input className="mono" value={`${JORNADA_MENSAL_PADRAO}h`} disabled /></div>
+              <div className="fld"><span className="lbl">Jornada mensal (h)</span><input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
             </div>
             {(nDiasDesc > 0 || nHorasDesc > 0) && rSal > 0 && (
               <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
@@ -2103,13 +2103,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
               Valor minuto normal = salário ÷ 220 ÷ 60 · Extra 50% = min × valor-minuto × 1,5 · Extra 100% = min × valor-minuto × 2 · DSR = (extras) ÷ dias úteis × (domingos+feriados)
             </p>
             {recibo.modoDiaria && (
-              <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Salário (base p/ valor-hora das extras)</span>
+              <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Salário (base p/ valor-minuto das extras)</span>
                 <input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" />
               </div>
             )}
-            <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>
-              Valor minuto normal = salário ÷ 220 ÷ 60 · Extra 50% = min × valor-minuto × 1,5 · Extra 100% = min × valor-minuto × 2 · DSR = (extras) ÷ dias úteis × (domingos+feriados)
-            </p>
             <div className="grid g3" style={{ marginTop: 12 }}>
               <div className="fld"><span className="lbl">Horas extras 50% (min)</span><input className="mono" type="number" step="1" value={recibo.ex50Min} onChange={(e) => setRecibo({ ...recibo, ex50Min: e.target.value })} placeholder="0" /></div>
               <div className="fld"><span className="lbl">Horas extras 100% (min)</span><input className="mono" type="number" step="1" value={recibo.ex100Min} onChange={(e) => setRecibo({ ...recibo, ex100Min: e.target.value })} placeholder="0" /></div>
