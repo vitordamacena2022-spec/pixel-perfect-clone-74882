@@ -816,7 +816,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const { ws } = montarAba(f);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, nomeAbaLimpo(f.funcionario));
-    XLSX.writeFile(wb, `ponto_${(emp.nome || "empresa").replace(/\s+/g, "_")}_${(f.funcionario || "func").replace(/\s+/g, "_")}_${pad2(f.mes)}_${f.ano}.xlsx`);
+    const fname = `ponto_${(emp.nome || "empresa").replace(/\s+/g, "_")}_${(f.funcionario || "func").replace(/\s+/g, "_")}_${pad2(f.mes)}_${f.ano}.xlsx`;
+    XLSX.writeFile(wb, fname);
+    autoSalvar(emp.nome || "sem-empresa", f.ano, f.mes, fname, xlsxBlob(wb, XLSX));
   }
   function exportMes(emp: any, lista: any[], mes: number, ano: number) {
     const wb = XLSX.utils.book_new();
@@ -827,7 +829,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
       if (usados[nome] != null) { usados[nome] += 1; nome = `${nome.slice(0, 25)}_${usados[nome]}`; } else usados[nome] = 0;
       XLSX.utils.book_append_sheet(wb, ws, nome);
     });
-    XLSX.writeFile(wb, `ponto_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}_todas.xlsx`);
+    const fname = `ponto_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}_todas.xlsx`;
+    XLSX.writeFile(wb, fname);
+    autoSalvar(emp?.nome || "sem-empresa", ano, mes, fname, xlsxBlob(wb, XLSX));
   }
   function exportResumoMes(emp: any, lista: any[], mes: number, ano: number) {
     const rows: any[] = [
