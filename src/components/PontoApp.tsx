@@ -500,19 +500,24 @@ export default function PontoApp(_props: { userEmail?: string }) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
       if (wd === 0 || !!fer[d]) diasDescMes++; else diasUteisMes++;
     }
+    const salNum = fu?.salario != null && fu?.salario !== "" ? +fu.salario || 0 : 0;
     setRecibo({
       ...recibo,
       empresaId: emp?.id || "",
       funcNome: fu?.nome || fx.funcionario || "",
       funcId: fu?.id || fx.funcionarioId || "",
-      salario: fu?.salario != null && fu?.salario !== "" ? String(fu.salario) : "",
+      salario: salNum > 0 ? String(salNum) : "",
       modoDiaria: !!fx.diarias,
       qtdDiarias: String(t.diasTrab || 0),
-      valorDiaria: fx.diarias && fu?.salario != null && fu?.salario !== "" && +fu.salario > 0
-        ? (+fu.salario / 30).toFixed(2)
+      valorDiaria: fx.diarias && salNum > 0
+        ? (salNum / 30).toFixed(2)
         : (recibo.valorDiaria || ""),
       referente: `${fx.diarias ? "serviços prestados" : "salário"} de ${MESES[fx.mes - 1]}/${fx.ano}`,
-      modoFolha: !fx.diarias,
+      // Em diária vinda da ficha: também calcular extras e DSR sobre extras via "modoFolha"
+      modoFolha: true,
+      // No modo diária, o DSR vem do cálculo sobre extras (não é total/6)
+      usarDsrDiaria: fx.diarias ? false : recibo.usarDsrDiaria,
+      dsrDiariaValor: fx.diarias ? "" : recibo.dsrDiariaValor,
       ex50Min: t.ex50 || 0,
       ex100Min: t.ex100 || 0,
       diasUteisMes,
