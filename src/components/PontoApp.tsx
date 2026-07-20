@@ -1902,13 +1902,15 @@ export default function PontoApp(_props: { userEmail?: string }) {
       : 0;
 
     // Modo folha: extras 50/100 + DSR sobre extras (funciona também no modo diária vindo da ficha)
+    // Cálculo mantido em minutos — valor do minuto = valor-hora / 60 aplicado direto sobre os minutos.
     const emFolha = !!recibo.modoFolha;
-    const ex50h = (+recibo.ex50Min || 0) / 60;
-    const ex100h = (+recibo.ex100Min || 0) / 60;
+    const ex50m = +recibo.ex50Min || 0;
+    const ex100m = +recibo.ex100Min || 0;
+    const valorMinuto = valorHora / 60;
     const duMes = +recibo.diasUteisMes || 0;
     const ddMes = +recibo.diasDescMes || 0;
-    const vEx50 = emFolha ? ex50h * valorHora * 1.5 : 0;
-    const vEx100 = emFolha ? ex100h * valorHora * 2 : 0;
+    const vEx50 = emFolha ? ex50m * valorMinuto * 1.5 : 0;
+    const vEx100 = emFolha ? ex100m * valorMinuto * 2 : 0;
     const vDsrFolha = emFolha && duMes > 0 ? ((vEx50 + vEx100) / duMes) * ddMes : 0;
 
     const total = emDiaria
