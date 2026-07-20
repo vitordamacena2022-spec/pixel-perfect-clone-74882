@@ -859,7 +859,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ]},
     ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
-      ["fichas", "Fichas", CalendarDays],
       ["fechamento", "Fechamento do mês", CalendarCheck],
       ["recibos", "Recibos", Receipt],
       ["empresas", "Empresas", Building2],
