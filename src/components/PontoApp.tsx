@@ -516,9 +516,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
         else if (c.worked > c.prev) ex50 += (c.worked - c.prev);
       }
     }
-    // Valor do minuto — base de tudo (nada é calculado como "salário/30" decimal).
+    // Valor do minuto — base de extras/DSR (nunca converte hora extra para decimal).
     const valorMinuto = valorMinutoPorSalario(salario);
-    const valorHora = valorMinuto * 60;
     // Base do pagamento = minutos efetivamente trabalhados × valor-minuto.
     const totalTrabalhado = totalMin * valorMinuto;
     // "Diária média" só existe para exibição: base ÷ dias trabalhados (não é o cálculo).
@@ -528,7 +527,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const vExtras = vEx50 + vEx100;
     const vDsr = diasUteis > 0 ? (vExtras / diasUteis) * diasDescanso : 0;
     const total = totalTrabalhado + vExtras + vDsr;
-    return { salario, fu, diasTrab, totalMin, totalTrabalhado, ex50, ex100, vDiaria, valorHora, valorMinuto, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
+    return { salario, fu, diasTrab, totalMin, totalTrabalhado, ex50, ex100, vDiaria, valorMinuto, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
   };
 
   const gerarReciboDaFolha = (fx: any) => {
@@ -2114,7 +2113,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             <div className="grid g3" style={{ marginTop: 12 }}>
               <div className="fld"><span className="lbl">Horas extras 50% (min)</span><input className="mono" type="number" step="1" value={recibo.ex50Min} onChange={(e) => setRecibo({ ...recibo, ex50Min: e.target.value })} placeholder="0" /></div>
               <div className="fld"><span className="lbl">Horas extras 100% (min)</span><input className="mono" type="number" step="1" value={recibo.ex100Min} onChange={(e) => setRecibo({ ...recibo, ex100Min: e.target.value })} placeholder="0" /></div>
-              <div className="fld"><span className="lbl">Jornada mensal (h)</span><input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
+              <div className="fld"><span className="lbl">Base mensal das extras</span><input className="mono" value={`${JORNADA_MENSAL_PADRAO}h`} disabled /></div>
               <div className="fld"><span className="lbl">Dias úteis do mês</span><input className="mono" type="number" value={recibo.diasUteisMes} onChange={(e) => setRecibo({ ...recibo, diasUteisMes: e.target.value })} /></div>
               <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={recibo.diasDescMes} onChange={(e) => setRecibo({ ...recibo, diasDescMes: e.target.value })} /></div>
               <div className="fld"><span className="lbl">Valor minuto normal</span><input className="mono" value={brlPrec(valorMinutoNormal, 5)} disabled /></div>
