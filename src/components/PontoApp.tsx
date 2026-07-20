@@ -304,6 +304,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const pedirConfirmacao = (msg: string, acao: () => void) => setConfirmar({ msg, acao });
   const [gavFicha, setGavFicha] = useState<string | null>(null);
   const [sideAberta, setSideAberta] = useState(true);
+  const [emBreveAberto, setEmBreveAberto] = useState(false);
   const [buscaFicha, setBuscaFicha] = useState("");
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
