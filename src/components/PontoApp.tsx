@@ -371,6 +371,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [empForm, setEmpForm] = useState<any>(empFormVazio());
   const [efDia, setEfDia] = useState(""); const [efMes, setEfMes] = useState(""); const [efNome, setEfNome] = useState("");
   const [novoSetor, setNovoSetor] = useState("");
+  const [buscaEmp, setBuscaEmp] = useState("");
+  const [novaEmpAberta, setNovaEmpAberta] = useState(false);
+  const [excluirEmp, setExcluirEmp] = useState<any>(null);
+  const [excluirEmpTxt, setExcluirEmpTxt] = useState("");
   useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); }, [editEmp]);
 
   const prevEmpRef = useRef<any[]>([]);
