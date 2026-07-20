@@ -512,10 +512,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if (r.salario <= 0) { setAvisoRecibo("Cadastre o salário do funcionário no gaveteiro da empresa antes de gerar o recibo."); return; }
     const linhas: string[] = [];
     linhas.push(`${r.diasTrab} diária(s) de ${brl(r.vDiaria)} = ${brl(r.totalDiarias)}`);
-    if (r.ex50 > 0) linhas.push(`${fmtHM(r.ex50)} de hora extra 50% = ${brl(r.vEx50)}`);
-    if (r.ex100 > 0) linhas.push(`${fmtHM(r.ex100)} de hora extra 100% (domingo/feriado) = ${brl(r.vEx100)}`);
-    if (r.vDsr > 0) linhas.push(`DSR sobre extras (${r.diasDescanso} descansos / ${r.diasUteis} dias úteis) = ${brl(r.vDsr)}`);
-    const composicao = ` (sendo ${linhas.join("; ")})`;
+    const composicao = linhas.length ? ` (sendo ${linhas.join("; ")})` : "";
     const ref = `serviços prestados em ${MESES[fx.mes - 1]}/${fx.ano}`;
     const hoje = new Date().toLocaleDateString("pt-BR");
     if (abrirJanelaRecibos(`Recibo ${r.fu.nome}`, reciboSecaoHTML({
