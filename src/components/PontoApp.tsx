@@ -15,6 +15,7 @@ import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee } from "@/lib/permissions/usePermissoes";
 import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
+import { CardRecolhivel, PassoResumo, BarraSticky } from "@/components/ui-ponto";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
@@ -359,6 +360,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   useEffect(() => { setRapido(null); setMsgRapido(""); setOcorLote(null); }, [draft?.id]);
   const [extr, setExtr] = useState<any>({ empresaId: "", funcionarioId: "" });
   const [compFech, setCompFech] = useState(() => { const h = new Date(); const m = h.getMonth() === 0 ? 12 : h.getMonth(); const a = h.getMonth() === 0 ? h.getFullYear() - 1 : h.getFullYear(); return { mes: m, ano: a }; });
+  const [etapaAberta, setEtapaAberta] = useState<"id" | "jor" | "foto" | null>(null);
   const [recibo, setRecibo] = useState<any>({ empresaId: "", funcNome: "", funcId: "", salario: "", comissao: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, descManual: false, descDias: "", descHoras: "", jornadaMes: 220, modoDiaria: false, qtdDiarias: "", valorDiaria: "", usarDsrDiaria: false, dsrDiariaValor: "", modoFolha: false, ex50Min: 0, ex100Min: 0, diasUteisMes: 22, diasDescMes: 4 });
   const [calc, setCalc] = useState({ aberta: false, tela: "0", acc: null as any, op: null as any, novo: true });
   const [dsrCalc, setDsrCalc] = useState<any>({ salario: "", diasUteis: 25, diasDescanso: 5 });
@@ -1227,6 +1229,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
     }
     const liq = tw - tp;
     const passo = fechada ? 5 : !f.funcionarioId ? 1 : !f.jornada.confirmada ? 2 : !temLeitura ? 3 : 4;
+    const etapaAuto: "id" | "jor" | "foto" | null = passo === 1 ? "id" : passo === 2 ? "jor" : passo === 3 ? "foto" : null;
+    const etapa = etapaAberta ?? etapaAuto;
+    const abrirEtapa = (v: "id" | "jor" | "foto" | null) => setEtapaAberta(v);
+    const resumoIdent = [emp?.nome, f.funcionario || "sem funcionário", `${MESES[f.mes - 1]}/${f.ano}`, f.setor ? `setor ${f.setor}` : null].filter(Boolean).join(" · ");
+    const resumoJornada = `Seg–qui ${f.jornada.sem}h · Sex ${f.jornada.sex}h · Sáb ${f.jornada.sab}h · tol ${f.jornada.tol}min${f.diarias ? " · cartão incompleto" : ""}`;
+    const resumoFoto = temLeitura ? `${fotos.length || 0} foto(s) · leitura concluída${f.obs?.length ? ` · ${f.obs.length} observação(ões)` : ""}` : `${fotos.length || 0} foto(s) selecionada(s)`;
 
     return (<>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, flexWrap: "wrap", gap: 10 }}>
@@ -1239,8 +1247,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
         ))}
       </div>
 
+      {etapa !== "id" && passo > 1 ? (
+        <PassoResumo label="Identificação" valor={resumoIdent} onEditar={fechada ? undefined : () => abrirEtapa("id")} />
+      ) : (
       <div className="card">
-        <h2>Identificação</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+          <h2>Identificação</h2>
+          {passo > 1 && !fechada && <button className="btn ghost sm" onClick={() => abrirEtapa(null)}>Recolher</button>}
+        </div>
         <div className="grid g4" style={{ marginTop: 12 }}>
           <div className="fld"><span className="lbl">Empresa</span>
             <select disabled={fechada} value={f.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const nfu = ne.funcionarios?.[0]; setDraft({ ...f, empresaId: ne.id, funcionarioId: nfu?.id || "", funcionario: nfu?.nome || "", jornada: { sem: nfu?.jSem ?? ne.jSem, sex: nfu?.jSex ?? ne.jSex, sab: nfu?.jSab ?? ne.jSab, tol: nfu?.tol ?? ne.tol, confirmada: false } }); }}>
@@ -1274,7 +1288,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
         </div>
       </div>
+      )}
 
+
+      {etapa !== "jor" && passo > 2 ? (
+        <PassoResumo label="Jornada" valor={resumoJornada} onEditar={fechada ? undefined : () => abrirEtapa("jor")} />
+      ) : (
       <div className="card" style={{ borderColor: f.jornada.confirmada ? "var(--green)" : "var(--red)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <h2>Carga horária desta ficha</h2>
@@ -1318,9 +1337,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </label>
         </div>
       </div>
+      )}
 
 
       {f.jornada.confirmada && !fechada && (
+        etapa !== "foto" && passo > 3 ? (
+          <PassoResumo label="Foto do cartão" valor={resumoFoto} onEditar={() => abrirEtapa("foto")} />
+        ) : (
         <div className="card">
           <h2>Foto do cartão</h2>
           <p className="lbl" style={{ marginTop: 4 }}>Frente e verso (1ª/2ª quinzena) · até 6 fotos · a IA lê 5 vezes e concilia por maioria — divergências, rasuras e dias riscados caem na conferência</p>
@@ -1347,6 +1370,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
           {erroIA && <div className="banner" style={{ marginTop: 12 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Leitura falhou.</strong> {erroIA}</div></div>}
         </div>
+        )
       )}
 
       {f.jornada.confirmada && temLeitura && (
@@ -1524,6 +1548,30 @@ export default function PontoApp(_props: { userEmail?: string }) {
             <button className="btn" onClick={() => abrirReciboDaFicha(f, { ex50, ex100, diasTrab })} title="Abre a tela de Recibos preenchida (modo diária ou salário)"><Receipt size={14} /> Gerar recibo desta ficha</button>
           </div>
         </div>
+      )}
+
+      {f.jornada.confirmada && temLeitura && (
+        <BarraSticky
+          esquerda={<>
+            <span><span className="lbl">Trab.</span> <strong className="mono">{fmtHM(tw)}</strong></span>
+            <span><span className="lbl">Prev.</span> <strong className="mono">{fmtHM(tp)}</strong></span>
+            <span><span className="lbl">Extra 50%</span> <strong className="mono">{fmtHM(ex50)}</strong></span>
+            <span><span className="lbl">Extra 100%</span> <strong className="mono">{fmtHM(ex100)}</strong></span>
+            <span><span className="lbl">Noturnas</span> <strong className="mono">{fmtHM(nt)}</strong></span>
+            <span><span className="lbl">Saldo</span> <strong className={`mono ${liq > 0 ? "pos" : liq < 0 ? "neg" : ""}`}>{fmtHM(liq, true)}</strong></span>
+          </>}
+          direita={!fechada
+            ? <button className="btn green" disabled={pend.length > 0} title={pend.length ? "Confira os dias pendentes primeiro" : ""}
+                onClick={() => {
+                  if (vazios.length > 0) {
+                    const lista = vazios.length > 12 ? `${vazios.slice(0, 12).join(", ")} e mais ${vazios.length - 12}` : vazios.join(", ");
+                    pedirConfirmacao(vazios.length === 1
+                      ? `O dia ${lista} está sem nenhuma marcação e vai contar como FALTA na apuração. Fechar mesmo assim?`
+                      : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa, nt, ex50, ex100, diasTrab }));
+                  } else fecharPonto({ tw, tp, liq, ex, fa, nt, ex50, ex100, diasTrab });
+                }}><CheckCircle2 size={15} /> Fechar ponto</button>
+            : <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>}
+        />
       )}
     </>);
   };
