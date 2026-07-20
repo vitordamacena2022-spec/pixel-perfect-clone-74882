@@ -9,7 +9,7 @@ import {
   LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key, FolderOpen
 } from "lucide-react";
 import { PONTO_CSS } from "@/lib/ponto/styles";
-import { listEmpresas, listFichas } from "@/lib/ponto/repo";
+import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee } from "@/lib/permissions/usePermissoes";
@@ -411,11 +411,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
   const salvarFuncionario = (empresaId: string, func: any, removerId?: string) => {
     if (!empresas) return;
+    const funcionario = func ? { ...func, salario: parseSalario(func.salario) } : func;
     const arr = empresas.map((e) => {
       if (e.id !== empresaId) return e;
       let fs = [...(e.funcionarios || [])];
       if (removerId) fs = fs.filter((x: any) => x.id !== removerId);
-      else { fs = fs.filter((x: any) => x.id !== func.id); fs.push(func); fs.sort((a: any, b: any) => a.nome.localeCompare(b.nome)); }
+      else { fs = fs.filter((x: any) => x.id !== funcionario.id); fs.push(funcionario); fs.sort((a: any, b: any) => a.nome.localeCompare(b.nome)); }
       return { ...e, funcionarios: fs };
     });
     salvarEmpresas(arr);
@@ -1010,12 +1011,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
                         <button className="btn sm" onClick={() => {
                           if (!funcForm.nome.trim()) return;
-                          const rawSal = typeof funcForm.salario === "string" ? funcForm.salario.trim() : funcForm.salario;
-                          let salVal: number | null = null;
-                          if (rawSal !== "" && rawSal != null) {
-                            const n = Number(String(rawSal).replace(/\./g, "").replace(",", "."));
-                            salVal = Number.isFinite(n) ? n : null;
-                          }
+                          const salVal = parseSalario(funcForm.salario);
                           salvarFuncionario(e.id, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
                           setFuncForm(null);
                         }}><CheckCircle2 size={13} /> Salvar funcionário</button>

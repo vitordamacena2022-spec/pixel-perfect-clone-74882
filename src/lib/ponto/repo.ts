@@ -4,6 +4,32 @@ import type { Empresa, Ficha, Funcionario } from "./types";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (s?: string) => !!s && UUID_RE.test(s);
 
+export function parseSalario(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  let s = String(value).trim();
+  if (!s) return null;
+  s = s.replace(/\s/g, "").replace(/[^0-9,.-]/g, "");
+  if (!s || s === "-" || s === "," || s === ".") return null;
+
+  const lastComma = s.lastIndexOf(",");
+  const lastDot = s.lastIndexOf(".");
+  if (lastComma >= 0 && lastDot >= 0) {
+    const decimalSep = lastComma > lastDot ? "," : ".";
+    const thousandsSep = decimalSep === "," ? "." : ",";
+    s = s.replace(new RegExp(`\\${thousandsSep}`, "g"), "").replace(decimalSep, ".");
+  } else if (lastComma >= 0) {
+    s = s.replace(/\./g, "").replace(",", ".");
+  } else if (lastDot >= 0) {
+    const parts = s.split(".");
+    const decimalLike = parts.length === 2 && parts[1].length > 0 && parts[1].length <= 2;
+    s = decimalLike ? s : s.replace(/\./g, "");
+  }
+
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
 // ---------- EMPRESAS ----------
 function empresaFromRow(e: any, funcs: any[] = []): Empresa {
   return {
@@ -29,8 +55,8 @@ function funcFromRow(f: any): Funcionario {
   return {
     id: f.id, nome: f.nome,
     jSem: Number(f.j_sem), jSex: Number(f.j_sex), jSab: Number(f.j_sab), tol: Number(f.tol),
-    ...(f.salario != null ? { salario: Number(f.salario) } : {}),
-  } as Funcionario;
+    salario: f.salario != null ? Number(f.salario) : null,
+  };
 }
 
 export async function listEmpresas(): Promise<Empresa[]> {
@@ -66,10 +92,11 @@ export async function deleteEmpresa(id: string) {
 // ---------- FUNCIONARIOS ----------
 export async function upsertFuncionario(empresaId: string, f: Funcionario): Promise<Funcionario> {
   if (!isUuid(empresaId)) throw new Error("Empresa ainda não sincronizada.");
+  const salario = parseSalario(f.salario);
   const payload: any = {
     empresa_id: empresaId, nome: f.nome,
     j_sem: f.jSem, j_sex: f.jSex, j_sab: f.jSab, tol: f.tol,
-    salario: (f as any).salario ?? null,
+    salario,
   };
   if (isUuid(f.id)) payload.id = f.id;
   const { data, error } = await supabase.from("funcionarios").upsert(payload).select().single();
