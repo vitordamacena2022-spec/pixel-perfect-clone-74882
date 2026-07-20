@@ -2083,7 +2083,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             <div className="grid g3" style={{ marginTop: 12 }}>
               <div className="fld"><span className="lbl">Dias a descontar</span><input className="mono" type="number" step="1" value={recibo.descDias} onChange={(e) => setRecibo({ ...recibo, descDias: e.target.value })} placeholder="0" /></div>
               <div className="fld"><span className="lbl">Horas a descontar</span><input className="mono" type="number" step="0.5" value={recibo.descHoras} onChange={(e) => setRecibo({ ...recibo, descHoras: e.target.value })} placeholder="0" /></div>
-              <div className="fld"><span className="lbl">Jornada mensal (h)</span><input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
+              <div className="fld"><span className="lbl">Base mensal das extras</span><input className="mono" value={`${JORNADA_MENSAL_PADRAO}h`} disabled /></div>
             </div>
             {(nDiasDesc > 0 || nHorasDesc > 0) && rSal > 0 && (
               <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
@@ -2117,7 +2117,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="fld"><span className="lbl">Jornada mensal (h)</span><input className="mono" type="number" value={recibo.jornadaMes} onChange={(e) => setRecibo({ ...recibo, jornadaMes: e.target.value })} placeholder="220" /></div>
               <div className="fld"><span className="lbl">Dias úteis do mês</span><input className="mono" type="number" value={recibo.diasUteisMes} onChange={(e) => setRecibo({ ...recibo, diasUteisMes: e.target.value })} /></div>
               <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={recibo.diasDescMes} onChange={(e) => setRecibo({ ...recibo, diasDescMes: e.target.value })} /></div>
-              <div className="fld"><span className="lbl">Valor hora</span><input className="mono" value={brl(valorHora)} disabled /></div>
+              <div className="fld"><span className="lbl">Valor minuto normal</span><input className="mono" value={brlPrec(valorMinutoNormal, 5)} disabled /></div>
             </div>
             {(rSal > 0 || salarioBaseExtras > 0) && (
               <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
@@ -2203,9 +2203,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
               </tbody>
             </table>
           </div>
-          <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", marginTop: 12, fontSize: 13.5 }}>
-            <input type="checkbox" checked={lote.salvar} onChange={(e) => setLote({ ...lote, salvar: e.target.checked })} /> Salvar estes salários no gaveteiro
-          </label>
           <hr className="hr" />
           <div style={{ display: "flex", alignItems: "center", gap: 16, flexWrap: "wrap" }}>
             <div><span className="lbl">Total do lote ({prontos.length} recibo{prontos.length === 1 ? "" : "s"})</span>
