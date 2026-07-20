@@ -1872,6 +1872,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
         const salDia = sal > 0 ? sal / 30 : 0;
         const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
         const partesD = [`${qDiarias} dia(s) × ${brl(vDiaria)}${usaSalDia ? " — salário-dia" : ""} = ${brl(totalDiarias)}`];
+        if (vEx50 > 0) partesD.push(`${fmtHM(+recibo.ex50Min || 0)} de extra 50% = ${brl(vEx50)}`);
+        if (vEx100 > 0) partesD.push(`${fmtHM(+recibo.ex100Min || 0)} de extra 100% = ${brl(vEx100)}`);
+        if (vDsrFolha > 0) partesD.push(`DSR sobre extras = ${brl(vDsrFolha)}`);
         if (dsrDiariaV > 0) partesD.push(`DSR = ${brl(dsrDiariaV)}`);
         composicao = ` (${partesD.join("; ")})`;
       } else if (emFolha) {
