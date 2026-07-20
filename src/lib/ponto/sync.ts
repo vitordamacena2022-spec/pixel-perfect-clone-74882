@@ -1,7 +1,7 @@
 import type { Empresa, Ficha, Funcionario } from "./types";
 import {
   deleteEmpresa, deleteFicha, deleteFuncionario,
-  upsertEmpresa, upsertFicha, upsertFuncionario, isUuid,
+  upsertEmpresa, upsertFicha, upsertFuncionario, isUuid, parseSalario,
 } from "./repo";
 
 // Compara dois arrays por id e retorna adicionados/alterados/removidos.
@@ -29,7 +29,7 @@ const empEq = (a: Empresa, b: Empresa) =>
 
 const funcEq = (a: Funcionario, b: Funcionario) =>
   a.nome === b.nome && a.jSem === b.jSem && a.jSex === b.jSex && a.jSab === b.jSab && a.tol === b.tol &&
-  (a as any).salario === (b as any).salario;
+  parseSalario(a.salario) === parseSalario(b.salario);
 
 const fichaEq = (a: Ficha, b: Ficha) =>
   a.empresaId === b.empresaId && a.funcionarioId === b.funcionarioId &&
