@@ -854,7 +854,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     fechamento: ["Fechamento do mês", "Quem já fechou e quem falta na competência"],
     extrato: ["Extrato do funcionário", "Banco de horas acumulado, mês a mês"],
     backup: ["Backup e dados", "Exportar e restaurar tudo em um arquivo"],
-    config: ["Configurações", "Chave da IA e preferências locais"],
+    config: ["Configurações", "Chave da IA, backup e usuários"],
     usuarios: ["Usuários", "Gerenciamento de acessos e papéis"],
   };
 
