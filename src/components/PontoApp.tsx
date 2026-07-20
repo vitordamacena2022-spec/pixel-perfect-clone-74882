@@ -332,7 +332,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const canDelRh = canDel(perms, "rh");
   const canSeeRh = canSee(perms, "rh");
   const isAdminGeral = perms.adminGeral;
-  const [view, setView] = useState<any>("painel");
+  const [view, setView] = useState<any>(() => {
+    if (typeof window !== "undefined") {
+      const sp = new URLSearchParams(window.location.search);
+      const v = sp.get("v");
+      if (v) return v;
+    }
+    return "painel";
+  });
   const [empresas, setEmpresas] = useState<any[] | null>(null);
   const [fichas, setFichas] = useState<any[] | null>(null);
   const [draft, setDraft] = useState<any>(null);
