@@ -446,7 +446,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
   const salvarFuncionario = (empresaId: string, func: any, removerId?: string) => {
     if (!empresas) return;
-    const funcionario = func ? { ...func, salario: parseSalario(func.salario) } : func;
+    const funcionario = func
+      ? (Object.prototype.hasOwnProperty.call(func, "salario")
+          ? { ...func, salario: parseSalario(func.salario) }
+          : { ...func })
+      : func;
     const arr = empresas.map((e) => {
       if (e.id !== empresaId) return e;
       let fs = [...(e.funcionarios || [])];
