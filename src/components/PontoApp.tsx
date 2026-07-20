@@ -2277,11 +2277,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {view === "fichas" && renderFichas()}
           {view === "fechamento" && renderFechamento()}
           {view === "extrato" && renderExtrato()}
-          {view === "backup" && renderBackup()}
           {view === "recibos" && renderRecibos()}
           {view === "dsr" && renderDSR()}
           {view === "config" && renderConfig()}
-          {view === "usuarios" && isAdminGeral && <UsuariosAdmin />}
+
           <footer className="foot">
             <span>Barth Ribeiro RH</span>
             <span>Toda leitura por IA passa por conferência humana</span>
