@@ -349,6 +349,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [sideAberta, setSideAberta] = useState(true);
   const [emBreveAberto, setEmBreveAberto] = useState(false);
   const [buscaFicha, setBuscaFicha] = useState("");
+  const [painelVerTodas, setPainelVerTodas] = useState(false);
+  const [menuFicha, setMenuFicha] = useState<string | null>(null);
+  const [fichasEmpAberto, setFichasEmpAberto] = useState<string | null>(null);
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
   const [avisoBackup, setAvisoBackup] = useState("");
@@ -859,7 +862,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ]},
     ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
-      ["fichas", "Fichas", CalendarDays],
       ["fechamento", "Fechamento do mês", CalendarCheck],
       ["recibos", "Recibos", Receipt],
       ["empresas", "Empresas", Building2],
@@ -1095,6 +1097,52 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     </button>
                   )}
                 </div>
+                {(() => {
+                  const empFichas = fichas.filter((fx: any) => fx.empresaId === e.id);
+                  if (empFichas.length === 0) return null;
+                  const aberto = fichasEmpAberto === e.id;
+                  const porMes: any = {};
+                  empFichas.forEach((fx: any) => { const k = `${fx.ano}-${pad2(fx.mes)}`; (porMes[k] = porMes[k] || []).push(fx); });
+                  const chaves = Object.keys(porMes).sort().reverse();
+                  return (
+                    <div style={{ marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                      <button type="button" onClick={() => setFichasEmpAberto(aberto ? null : e.id)}
+                        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", background: "transparent", border: 0, cursor: "pointer", padding: "6px 4px", textAlign: "left" }}>
+                        <ChevronDown size={14} style={{ transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform .15s" }} />
+                        <CalendarDays size={14} style={{ opacity: .7 }} />
+                        <span style={{ fontWeight: 600, fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}>Fichas ({empFichas.length})</span>
+                        <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>· {chaves.length} competência(s)</span>
+                      </button>
+                      {aberto && (
+                        <div style={{ marginTop: 8, paddingLeft: 22 }}>
+                          {chaves.map((k) => {
+                            const [a, m] = k.split("-");
+                            return (
+                              <div key={k} style={{ marginBottom: 10 }}>
+                                <div className="lbl" style={{ marginBottom: 4, borderBottom: "1px dashed var(--line)", paddingBottom: 3 }}>{MESES[+m - 1]} / {a} · {porMes[k].length} ficha(s)</div>
+                                {porMes[k].sort((x: any, y: any) => (x.funcionario || "").localeCompare(y.funcionario || "")).map((fx: any) => {
+                                  const t = totaisDe(fx);
+                                  return (
+                                    <div key={fx.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 4px", fontSize: 13 }}>
+                                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                        <strong>{fx.funcionario || "—"}</strong>
+                                        <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginLeft: 6 }}>saldo {fmtHM(t.liq, true)}</span>
+                                      </span>
+                                      <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "3px 6px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
+                                      <button className="btn ghost sm" title="Abrir ficha" onClick={(ev) => { ev.stopPropagation(); setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /></button>
+                                      <button className="btn ghost sm" title="Gerar recibo desta ficha" onClick={(ev) => { ev.stopPropagation(); abrirReciboDaFicha(fx); }}><Receipt size={13} /></button>
+                                      <button className="btn ghost sm" title="Baixar XLSX" onClick={(ev) => { ev.stopPropagation(); exportXLSX(fx); }}><FileDown size={13} /></button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <hr className="hr" />
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
                   {canEditRh && <button className="btn ghost sm" onClick={() => setEditEmp(e)}><Pencil size={13} /> Editar empresa</button>}
@@ -2024,59 +2072,155 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const mesAtu = hoje.getMonth() + 1, anoAtu = hoje.getFullYear();
     const nFunc = empresas.reduce((a: number, e: any) => a + (e.funcionarios || []).length, 0);
     const fechadas = fichas.filter((f: any) => f.status === "fechada");
-    const doMes = fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu);
-    let exM = 0, faM = 0;
-    doMes.forEach((f: any) => { const t = totaisDe(f); exM += t.ex; faM += t.fa; });
-    const recentes = fichas.slice(0, 5);
+    const abertasMes = fichas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu && f.status !== "fechada").length;
+    const fechadasMes = fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).length;
+
+    const norm = (t: any) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    const q = norm(buscaFicha.trim());
+    const filtradas = q ? fichas.filter((fx: any) => {
+      const emp = empresaDo(fx);
+      return norm(fx.funcionario).includes(q) || norm(emp?.nome).includes(q) ||
+        norm(`${MESES[fx.mes - 1]} ${fx.ano} ${pad2(fx.mes)}/${fx.ano}`).includes(q);
+    }) : fichas;
+    const recentes = (q ? filtradas : fichas).slice(0, 8);
+
+    const abrirFicha = (fx: any) => { setDraft(fx); setFotos([]); setFechadaAgora(false); setMenuFicha(null); setView("lancar"); };
+    const linhaFicha = (fx: any) => {
+      const emp = empresaDo(fx); const t = totaisDe(fx);
+      const abertoMenu = menuFicha === fx.id;
+      return (
+        <div key={fx.id} className="func-row" style={{ position: "relative" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 220, flex: 1, cursor: "pointer" }} onClick={() => abrirFicha(fx)}>
+            <div style={{ width: 34, height: 34, borderRadius: "50%", background: "linear-gradient(135deg,#F3E4B5,#C5A04C)", color: "#3a2c0e", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
+              {(fx.funcionario || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((s: string) => s[0]?.toUpperCase()).join("") || "?"}
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <div style={{ fontWeight: 600, fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}>{fx.funcionario || "—"}</div>
+              <div className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginTop: 2 }}>{emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}{fx.setor ? ` · ${fx.setor}` : ""}</div>
+              <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
+                <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
+                {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
+                <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
+                <span className={`chip ${t.liq > 0 ? "grn" : t.liq < 0 ? "red" : ""}`}>saldo {fmtHM(t.liq, true)}</span>
+              </div>
+            </div>
+          </div>
+          <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+            <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
+            <div style={{ position: "relative" }}>
+              <button className="btn ghost sm" aria-label="Ações" onClick={(ev) => { ev.stopPropagation(); setMenuFicha(abertoMenu ? null : fx.id); }}>⋯</button>
+              {abertoMenu && (
+                <>
+                  <div style={{ position: "fixed", inset: 0, zIndex: 20 }} onClick={() => setMenuFicha(null)} />
+                  <div style={{ position: "absolute", right: 0, top: "calc(100% + 4px)", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 8, boxShadow: "0 8px 24px rgba(0,0,0,0.18)", zIndex: 21, minWidth: 200, overflow: "hidden" }}>
+                    <button className="menu-item" style={menuItemStyle} onClick={() => abrirFicha(fx)}><Pencil size={13} /> Abrir ficha</button>
+                    <button className="menu-item" style={menuItemStyle} onClick={() => { setMenuFicha(null); abrirReciboDaFicha(fx); }}><Receipt size={13} /> Gerar recibo</button>
+                    <button className="menu-item" style={menuItemStyle} onClick={() => { setMenuFicha(null); exportXLSX(fx); }}><FileDown size={13} /> Baixar XLSX</button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // "Ver todas" — agrupado por empresa → competência
+    const porEmp: any = {};
+    filtradas.forEach((fx: any) => { (porEmp[fx.empresaId] = porEmp[fx.empresaId] || []).push(fx); });
+    const idsEmp = Object.keys(porEmp).sort((a, b) => (empresas.find((e: any) => e.id === a)?.nome || "zzz").localeCompare(empresas.find((e: any) => e.id === b)?.nome || "zzz"));
+
     return (<>
       <div className="card">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h2>Resumo do escritório</h2>
-            <p className="lbl" style={{ marginTop: 4 }}>Competência atual: {MESES[mesAtu - 1]}/{anoAtu}</p>
+            <h2>Central de fichas</h2>
+            <p className="lbl" style={{ marginTop: 4, textTransform: "none", letterSpacing: 0 }}>
+              {MESES[mesAtu - 1]}/{anoAtu} · <strong>{abertasMes}</strong> ficha(s) aberta(s) · <strong>{fechadasMes}</strong> fechada(s)
+            </p>
           </div>
-          <div style={{ display: "flex", gap: 10 }}>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button className="btn" onClick={() => setView("lancar")}><Camera size={14} /> Lançar ponto</button>
-            <button className="btn ghost" onClick={() => setView("empresas")}><Building2 size={14} /> Empresas</button>
-            <button className="btn ghost" onClick={() => setView("fechamento")}><CalendarCheck size={14} /> Fechamento</button>
+            <button className="btn ghost" onClick={() => setView("recibos")}><Receipt size={14} /> Emitir recibo</button>
+            <button className="btn ghost" onClick={() => setView("fechamento")}><CalendarCheck size={14} /> Fechar mês</button>
           </div>
+        </div>
+        <div className="searchbar" style={{ marginTop: 14 }}>
+          <Search size={18} style={{ opacity: .55, flexShrink: 0 }} />
+          <input value={buscaFicha} onChange={(e) => setBuscaFicha(e.target.value)} placeholder="Buscar por funcionário, empresa ou competência (mês/ano)…" style={{ fontSize: 15 }} />
+          {buscaFicha && <button className="mini-x" aria-label="Limpar busca" onClick={() => setBuscaFicha("")}><X size={14} /></button>}
         </div>
         <hr className="hr" />
         <div className="grid g4">
           <div className="stat"><span className="lbl">Empresas</span><div className="hero-num">{empresas.length}</div><div className="sub">{nFunc} funcionário(s) no gaveteiro</div></div>
-          <div className="stat"><span className="lbl">Fichas fechadas</span><div className="hero-num">{fechadas.length}</div><div className="sub">{doMes.length} na competência atual</div></div>
-          <div className="stat"><span className="lbl">Extras no mês</span><div className={`hero-num ${exM > 0 ? "pos" : ""}`}>{fmtHM(exM)}</div><div className="sub">fichas de {MESES[mesAtu - 1]}/{anoAtu}</div></div>
-          <div className="stat"><span className="lbl">Faltas no mês</span><div className={`hero-num ${faM > 0 ? "neg" : ""}`}>{fmtHM(faM)}</div><div className="sub">sem compensar com extras</div></div>
+          <div className="stat"><span className="lbl">Fichas fechadas</span><div className="hero-num">{fechadas.length}</div><div className="sub">{fechadasMes} na competência atual</div></div>
+          <div className="stat"><span className="lbl">Extras no mês</span><div className={`hero-num ${(() => { let ex = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => ex += totaisDe(f).ex); return ex > 0 ? "pos" : ""; })()}`}>{(() => { let ex = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => ex += totaisDe(f).ex); return fmtHM(ex); })()}</div><div className="sub">fichas fechadas do mês</div></div>
+          <div className="stat"><span className="lbl">Faltas no mês</span><div className={`hero-num ${(() => { let fa = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => fa += totaisDe(f).fa); return fa > 0 ? "neg" : ""; })()}`}>{(() => { let fa = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => fa += totaisDe(f).fa); return fmtHM(fa); })()}</div><div className="sub">sem compensar com extras</div></div>
         </div>
       </div>
+
       <div className="card">
-        <h2>Fichas recentes</h2>
-        <p className="lbl" style={{ marginTop: 4 }}>As últimas apurações fechadas ou em andamento</p>
-        {!recentes.length && <div className="empty"><CalendarDays size={22} /><p>Nenhuma ficha ainda — comece lançando o primeiro cartão de ponto.</p></div>}
-        {recentes.map((fx: any) => {
-          const emp = empresaDo(fx); const t = totaisDe(fx);
-          return (
-            <div key={fx.id} className="func-row">
-              <div style={{ minWidth: 200 }}>
-                <strong>{fx.funcionario || "—"}</strong> <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>· {emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}</span>
-                <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-                  {fx.setor ? <span className="chip">setor: {fx.setor}</span> : null}
-                  <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
-                  {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
-                  <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
-                  <span className={`chip ${t.liq > 0 ? "grn" : t.liq < 0 ? "red" : ""}`}>saldo {fmtHM(t.liq, true)}</span>
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-                <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
-                <button className="btn ghost sm" onClick={() => { setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /> Abrir</button>
-              </div>
-            </div>
-          );
-        })}
-        {fichas.length > 5 && <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => setView("fichas")}>Ver todas as fichas ({fichas.length})</button>}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+          <div>
+            <h2>{q ? `Resultados (${filtradas.length})` : "Fichas recentes"}</h2>
+            <p className="lbl" style={{ marginTop: 4, textTransform: "none", letterSpacing: 0 }}>{q ? `Filtrando por "${buscaFicha}"` : "As últimas apurações fechadas ou em andamento"}</p>
+          </div>
+        </div>
+        {!recentes.length && <div className="empty"><CalendarDays size={22} /><p>{q ? `Nada encontrado para "${buscaFicha}".` : "Nenhuma ficha ainda — comece lançando o primeiro cartão de ponto."}</p></div>}
+        {recentes.map(linhaFicha)}
+        {!q && fichas.length > 8 && (
+          <button className="btn ghost sm" style={{ marginTop: 12 }} onClick={() => setPainelVerTodas((v) => !v)}>
+            {painelVerTodas ? "Recolher arquivo completo" : `Ver todas as fichas (${fichas.length}) →`}
+          </button>
+        )}
       </div>
+
+      {(painelVerTodas || q) && idsEmp.length > 0 && (
+        <div className="card">
+          <h2>Arquivo completo</h2>
+          <p className="lbl" style={{ marginTop: 4, textTransform: "none", letterSpacing: 0 }}>Todas as fichas agrupadas por empresa → competência</p>
+          {idsEmp.map((id) => {
+            const emp = empresas.find((e: any) => e.id === id);
+            const lista = porEmp[id];
+            const aberto = q ? true : gavFicha === id;
+            const porMes: any = {};
+            lista.forEach((fx: any) => { const k = `${fx.ano}-${pad2(fx.mes)}`; (porMes[k] = porMes[k] || []).push(fx); });
+            const chaves = Object.keys(porMes).sort().reverse();
+            return (
+              <div key={id} className="gav">
+                <div className="gav-head" onClick={() => setGavFicha(aberto ? null : id)}>
+                  <div>
+                    <strong>{emp?.nome || "Empresa removida"}</strong>
+                    <div className="lbl" style={{ marginTop: 3 }}>{lista.length} ficha(s) · {chaves.length} competência(s)</div>
+                  </div>
+                  <ChevronDown size={16} style={{ transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s" }} />
+                </div>
+                {aberto && (
+                  <div className="gav-body">
+                    {chaves.map((k) => {
+                      const [a, m] = k.split("-");
+                      return (
+                        <div key={k} style={{ marginBottom: 12 }}>
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, borderBottom: "1px solid var(--line)", paddingBottom: 5, marginBottom: 4 }}>
+                            <span className="lbl">{MESES[+m - 1]} / {a} · {porMes[k].length} ficha(s)</span>
+                          </div>
+                          {porMes[k].sort((x: any, y: any) => (x.funcionario || "").localeCompare(y.funcionario || "")).map(linhaFicha)}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
     </>);
+  };
+
+  const menuItemStyle: React.CSSProperties = {
+    display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "10px 14px",
+    background: "transparent", border: 0, cursor: "pointer", fontSize: 13, textAlign: "left", color: "var(--ink)"
   };
 
   /* ---------- RECIBOS ---------- */
@@ -2565,10 +2709,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="lbl sub">{CTX[view]?.[1] || ""}</div>
             </div>
           </div>
-          {view === "painel" && renderPainel()}
+          {(view === "painel" || view === "fichas") && renderPainel()}
           {view === "empresas" && renderEmpresas()}
           {view === "lancar" && renderLancar()}
-          {view === "fichas" && renderFichas()}
           {view === "fechamento" && renderFechamento()}
           {view === "extrato" && renderExtrato()}
           {view === "recibos" && renderRecibos()}
