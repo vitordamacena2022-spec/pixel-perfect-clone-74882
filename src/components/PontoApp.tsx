@@ -960,9 +960,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
                 </Link>
               ) : (
-                <button key={k} className={`nav-item ${view === k ? "on" : ""}`} title={n}
+                <button key={k} className={`nav-item ${(view === k || (opts?.cfgTab && view === "config" && cfgTab === opts.cfgTab)) ? "on" : ""}`} title={n}
                   aria-current={view === k ? "page" : undefined}
-                  onClick={() => { setView(k); setEditEmp(null); }}>
+                  onClick={() => {
+                    setEditEmp(null);
+                    if (opts?.cfgTab) { setView("config"); setCfgTab(opts.cfgTab); }
+                    else { setView(k); }
+                  }}>
                   <Icon size={18} aria-hidden="true" /> <span className="txt brand-txt">{n}</span>
                 </button>
               ))}
