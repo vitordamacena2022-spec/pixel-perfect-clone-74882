@@ -17,6 +17,8 @@ import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
 import { useTheme } from "@/lib/theme";
+import ArquivosView from "@/components/ArquivosView";
+import { autoSalvar, xlsxBlob } from "@/lib/arquivos/storage";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
