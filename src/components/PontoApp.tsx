@@ -901,6 +901,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     extrato: ["Extrato do funcionário", "Banco de horas acumulado, mês a mês"],
     backup: ["Backup e dados", "Exportar e restaurar tudo em um arquivo"],
     config: ["Configurações", "Chave da IA, backup e usuários"],
+    arquivos: ["Arquivos", "Anexos e exportações do escritório"],
     usuarios: ["Usuários", "Gerenciamento de acessos e papéis"],
   };
 
