@@ -1832,21 +1832,23 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const dsr = (!emDiaria && recibo.usarDSR) ? calcularDSR({ base: rCom, diasUteis: recibo.diasUteis, diasDescanso: recibo.diasDescanso }) : null;
     const jMes = +recibo.jornadaMes || 220;
     const valorDia = rSal / 30;
-    const valorHora = jMes > 0 ? rSal / jMes : 0;
+    // Base para valor-hora das extras: em diária, usa o campo salário (para calcular extras em dinheiro)
+    const salarioBaseExtras = +recibo.salario || 0;
+    const valorHora = jMes > 0 ? (emDiaria ? salarioBaseExtras / jMes : rSal / jMes) : 0;
     const nDiasDesc = +recibo.descDias || 0;
     const nHorasDesc = +recibo.descHoras || 0;
     const descDiasV = valorDia * nDiasDesc;
     const descHorasV = valorHora * nHorasDesc;
     const valorDesc = (!emDiaria && recibo.descManual) ? (descDiasV + descHorasV) : 0;
 
-    // DSR no modo diária: sugerido = totalDiarias / 6, editável
+    // DSR no modo diária (total/6): só quando o usuário liga explicitamente
     const dsrDiariaSugerido = emDiaria && recibo.usarDsrDiaria ? totalDiarias / 6 : 0;
     const dsrDiariaV = emDiaria && recibo.usarDsrDiaria
       ? (recibo.dsrDiariaValor !== "" && recibo.dsrDiariaValor != null ? +recibo.dsrDiariaValor || 0 : dsrDiariaSugerido)
       : 0;
 
-    // Modo folha (a partir da ficha): extras 50/100 + DSR sobre extras
-    const emFolha = !emDiaria && !!recibo.modoFolha;
+    // Modo folha: extras 50/100 + DSR sobre extras (funciona também no modo diária vindo da ficha)
+    const emFolha = !!recibo.modoFolha;
     const ex50h = (+recibo.ex50Min || 0) / 60;
     const ex100h = (+recibo.ex100Min || 0) / 60;
     const duMes = +recibo.diasUteisMes || 0;
@@ -1856,7 +1858,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const vDsrFolha = emFolha && duMes > 0 ? ((vEx50 + vEx100) / duMes) * ddMes : 0;
 
     const total = emDiaria
-      ? totalDiarias + dsrDiariaV
+      ? totalDiarias + dsrDiariaV + vEx50 + vEx100 + vDsrFolha
       : (rSal + rCom + (dsr ? dsr.valor : 0) - valorDesc + vEx50 + vEx100 + vDsrFolha);
     const gerarPDF = () => {
       const nome = recibo.funcNome || "____________________";
