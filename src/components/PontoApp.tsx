@@ -1097,6 +1097,52 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     </button>
                   )}
                 </div>
+                {(() => {
+                  const empFichas = fichas.filter((fx: any) => fx.empresaId === e.id);
+                  if (empFichas.length === 0) return null;
+                  const aberto = fichasEmpAberto === e.id;
+                  const porMes: any = {};
+                  empFichas.forEach((fx: any) => { const k = `${fx.ano}-${pad2(fx.mes)}`; (porMes[k] = porMes[k] || []).push(fx); });
+                  const chaves = Object.keys(porMes).sort().reverse();
+                  return (
+                    <div style={{ marginTop: 12, borderTop: "1px solid var(--line)", paddingTop: 10 }}>
+                      <button type="button" onClick={() => setFichasEmpAberto(aberto ? null : e.id)}
+                        style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", background: "transparent", border: 0, cursor: "pointer", padding: "6px 4px", textAlign: "left" }}>
+                        <ChevronDown size={14} style={{ transform: aberto ? "rotate(0deg)" : "rotate(-90deg)", transition: "transform .15s" }} />
+                        <CalendarDays size={14} style={{ opacity: .7 }} />
+                        <span style={{ fontWeight: 600, fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}>Fichas ({empFichas.length})</span>
+                        <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>· {chaves.length} competência(s)</span>
+                      </button>
+                      {aberto && (
+                        <div style={{ marginTop: 8, paddingLeft: 22 }}>
+                          {chaves.map((k) => {
+                            const [a, m] = k.split("-");
+                            return (
+                              <div key={k} style={{ marginBottom: 10 }}>
+                                <div className="lbl" style={{ marginBottom: 4, borderBottom: "1px dashed var(--line)", paddingBottom: 3 }}>{MESES[+m - 1]} / {a} · {porMes[k].length} ficha(s)</div>
+                                {porMes[k].sort((x: any, y: any) => (x.funcionario || "").localeCompare(y.funcionario || "")).map((fx: any) => {
+                                  const t = totaisDe(fx);
+                                  return (
+                                    <div key={fx.id} style={{ display: "flex", alignItems: "center", gap: 8, padding: "6px 4px", fontSize: 13 }}>
+                                      <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                                        <strong>{fx.funcionario || "—"}</strong>
+                                        <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginLeft: 6 }}>saldo {fmtHM(t.liq, true)}</span>
+                                      </span>
+                                      <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "3px 6px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
+                                      <button className="btn ghost sm" title="Abrir ficha" onClick={(ev) => { ev.stopPropagation(); setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /></button>
+                                      <button className="btn ghost sm" title="Gerar recibo desta ficha" onClick={(ev) => { ev.stopPropagation(); abrirReciboDaFicha(fx); }}><Receipt size={13} /></button>
+                                      <button className="btn ghost sm" title="Baixar XLSX" onClick={(ev) => { ev.stopPropagation(); exportXLSX(fx); }}><FileDown size={13} /></button>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <hr className="hr" />
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
                   {canEditRh && <button className="btn ghost sm" onClick={() => setEditEmp(e)}><Pencil size={13} /> Editar empresa</button>}
