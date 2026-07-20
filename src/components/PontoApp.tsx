@@ -1549,6 +1549,30 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
         </div>
       )}
+
+      {f.jornada.confirmada && temLeitura && (
+        <BarraSticky
+          esquerda={<>
+            <span><span className="lbl">Trab.</span> <strong className="mono">{fmtHM(tw)}</strong></span>
+            <span><span className="lbl">Prev.</span> <strong className="mono">{fmtHM(tp)}</strong></span>
+            <span><span className="lbl">Extra 50%</span> <strong className="mono">{fmtHM(ex50)}</strong></span>
+            <span><span className="lbl">Extra 100%</span> <strong className="mono">{fmtHM(ex100)}</strong></span>
+            <span><span className="lbl">Noturnas</span> <strong className="mono">{fmtHM(nt)}</strong></span>
+            <span><span className="lbl">Saldo</span> <strong className={`mono ${liq > 0 ? "pos" : liq < 0 ? "neg" : ""}`}>{fmtHM(liq, true)}</strong></span>
+          </>}
+          direita={!fechada
+            ? <button className="btn green" disabled={pend.length > 0} title={pend.length ? "Confira os dias pendentes primeiro" : ""}
+                onClick={() => {
+                  if (vazios.length > 0) {
+                    const lista = vazios.length > 12 ? `${vazios.slice(0, 12).join(", ")} e mais ${vazios.length - 12}` : vazios.join(", ");
+                    pedirConfirmacao(vazios.length === 1
+                      ? `O dia ${lista} está sem nenhuma marcação e vai contar como FALTA na apuração. Fechar mesmo assim?`
+                      : `Os dias ${lista} estão sem nenhuma marcação e vão contar como FALTA. Fechar mesmo assim?`, () => fecharPonto({ tw, tp, liq, ex, fa, nt, ex50, ex100, diasTrab }));
+                  } else fecharPonto({ tw, tp, liq, ex, fa, nt, ex50, ex100, diasTrab });
+                }}><CheckCircle2 size={15} /> Fechar ponto</button>
+            : <button className="btn" onClick={() => exportXLSX(f)}><FileDown size={14} /> Exportar Excel</button>}
+        />
+      )}
     </>);
   };
 
