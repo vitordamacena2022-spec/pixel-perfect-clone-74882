@@ -1294,7 +1294,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       {f.jornada.confirmada && !fechada && (
         <div className="card">
           <h2>Foto do cartão</h2>
-          <p className="lbl" style={{ marginTop: 4 }}>Frente e verso (1ª/2ª quinzena) · qualquer qualidade — o que a IA não ler com segurança cai na conferência</p>
+          <p className="lbl" style={{ marginTop: 4 }}>Frente e verso (1ª/2ª quinzena) · até 6 fotos · a IA lê 5 vezes e concilia por maioria — divergências, rasuras e dias riscados caem na conferência</p>
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
             <label className="btn ghost" style={{ cursor: "pointer" }}>
               <Camera size={14} /> Adicionar foto(s)
