@@ -1288,9 +1288,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
         </div>
       </div>
-
-      </div>
       )}
+
 
       {etapa !== "jor" && passo > 2 ? (
         <PassoResumo label="Jornada" valor={resumoJornada} onEditar={fechada ? undefined : () => abrirEtapa("jor")} />
