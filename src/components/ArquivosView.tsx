@@ -1,0 +1,314 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  FolderOpen, Folder, FileText, FileSpreadsheet, Image as ImageIcon, FileIcon,
+  ChevronRight, Home, Search, Upload, Download, Pencil, Trash2, RefreshCw, Plus, X, AlertCircle,
+} from "lucide-react";
+import { listar, upload, remover, renomear, baixar, type FsEntry, pathFor } from "@/lib/arquivos/storage";
+
+const iconFor = (name: string) => {
+  const ext = name.split(".").pop()?.toLowerCase() || "";
+  if (["xlsx", "xls", "csv"].includes(ext)) return FileSpreadsheet;
+  if (["png", "jpg", "jpeg", "webp", "gif", "heic"].includes(ext)) return ImageIcon;
+  if (["pdf", "doc", "docx", "txt"].includes(ext)) return FileText;
+  return FileIcon;
+};
+
+const fmtSize = (n?: number) => {
+  if (n == null) return "—";
+  if (n < 1024) return `${n} B`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+};
+
+const fmtDate = (s?: string) => {
+  if (!s) return "—";
+  try {
+    return new Date(s).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
+  } catch { return "—"; }
+};
+
+export default function ArquivosView() {
+  const [prefix, setPrefix] = useState("");
+  const [items, setItems] = useState<FsEntry[]>([]);
+  const [busca, setBusca] = useState("");
+  const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [renomeando, setRenomeando] = useState<FsEntry | null>(null);
+  const [novoNome, setNovoNome] = useState("");
+  const [confirmar, setConfirmar] = useState<{ msg: string; acao: () => void } | null>(null);
+  const [novaPasta, setNovaPasta] = useState(false);
+  const [nomePasta, setNomePasta] = useState("");
+  const inputFile = useRef<HTMLInputElement | null>(null);
+
+  const carregar = async () => {
+    setCarregando(true); setErro(null);
+    try {
+      const data = await listar(prefix);
+      setItems(data);
+    } catch (e: any) {
+      setErro(e?.message || "Falha ao ler arquivos.");
+    } finally {
+      setCarregando(false);
+    }
+  };
+
+  useEffect(() => { carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [prefix]);
+
+  const partes = prefix ? prefix.split("/") : [];
+
+  const filtrados = useMemo(() => {
+    const q = busca.trim().toLowerCase();
+    const arr = [...items].sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
+      return a.name.localeCompare(b.name);
+    });
+    if (!q) return arr;
+    return arr.filter((i) => i.name.toLowerCase().includes(q));
+  }, [items, busca]);
+
+  const abrir = (i: FsEntry) => {
+    if (i.kind === "folder") setPrefix(i.path);
+    else baixar(i.path).catch((e) => setErro(e?.message || "Falha ao baixar."));
+  };
+
+  const enviarArquivos = async (files: FileList | null) => {
+    if (!files || !files.length) return;
+    setCarregando(true); setErro(null);
+    try {
+      for (const f of Array.from(files)) {
+        const p = prefix ? `${prefix}/${f.name}` : f.name;
+        await upload(p, f, f.type || undefined);
+      }
+      await carregar();
+    } catch (e: any) {
+      setErro(e?.message || "Falha ao enviar arquivo.");
+    } finally {
+      setCarregando(false);
+      if (inputFile.current) inputFile.current.value = "";
+    }
+  };
+
+  const criarPasta = async () => {
+    const nome = nomePasta.trim().replace(/[\\/]/g, "_");
+    if (!nome) return;
+    // Storage não tem pasta real: cria um placeholder .keep
+    const p = prefix ? `${prefix}/${nome}/.keep` : `${nome}/.keep`;
+    try {
+      await upload(p, new Blob([""]), "text/plain");
+      setNovaPasta(false); setNomePasta("");
+      await carregar();
+    } catch (e: any) {
+      setErro(e?.message || "Falha ao criar pasta.");
+    }
+  };
+
+  const confirmarRenomear = async () => {
+    if (!renomeando) return;
+    const nome = novoNome.trim();
+    if (!nome || nome === renomeando.name) { setRenomeando(null); return; }
+    const dest = prefix ? `${prefix}/${nome}` : nome;
+    try {
+      await renomear(renomeando.path, dest);
+      setRenomeando(null);
+      await carregar();
+    } catch (e: any) {
+      setErro(e?.message || "Falha ao renomear.");
+    }
+  };
+
+  const excluir = (i: FsEntry) => {
+    setConfirmar({
+      msg: `Excluir "${i.name}" definitivamente?`,
+      acao: async () => {
+        try {
+          if (i.kind === "file") {
+            await remover([i.path]);
+          } else {
+            // remove todo o subdiretório: listagem recursiva rasa (Supabase Storage não tem delete recursivo)
+            const stack = [i.path]; const alvos: string[] = [];
+            while (stack.length) {
+              const cur = stack.pop()!;
+              const sub = await listar(cur);
+              for (const s of sub) {
+                if (s.kind === "folder") stack.push(s.path);
+                else alvos.push(s.path);
+              }
+            }
+            if (alvos.length) await remover(alvos);
+          }
+          await carregar();
+        } catch (e: any) { setErro(e?.message || "Falha ao excluir."); }
+        finally { setConfirmar(null); }
+      },
+    });
+  };
+
+  const vazio = !carregando && filtrados.length === 0;
+
+  return (
+    <>
+      <div className="card">
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 16, flexWrap: "wrap", justifyContent: "space-between" }}>
+          <div style={{ minWidth: 220 }}>
+            <h2 style={{ margin: 0 }}>Arquivos</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>
+              Estrutura padrão: <span className="mono">Empresa / AAAA-MM / …</span> — exportações do app são salvas aqui automaticamente.
+            </p>
+          </div>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <div className="searchbar" style={{ minWidth: 240 }}>
+              <Search size={16} style={{ opacity: .5 }} />
+              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nesta pasta…" />
+              {busca && <button className="mini-x" onClick={() => setBusca("")} aria-label="Limpar"><X size={14} /></button>}
+            </div>
+            <button className="btn ghost" onClick={carregar} title="Atualizar"><RefreshCw size={14} /> Atualizar</button>
+            <button className="btn ghost" onClick={() => setNovaPasta(true)}><Plus size={14} /> Nova pasta</button>
+            <button className="btn" onClick={() => inputFile.current?.click()}><Upload size={14} /> Enviar</button>
+            <input ref={inputFile} type="file" multiple hidden onChange={(e) => enviarArquivos(e.target.files)} />
+          </div>
+        </div>
+
+        <nav style={{ marginTop: 12, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, fontSize: 13, color: "var(--ink-soft)" }}>
+          <button className="btn ghost sm" onClick={() => setPrefix("")} title="Raiz"><Home size={13} /></button>
+          {partes.map((p, i) => (
+            <span key={i} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <ChevronRight size={13} style={{ opacity: .4 }} />
+              <button
+                className="btn ghost sm"
+                onClick={() => setPrefix(partes.slice(0, i + 1).join("/"))}
+                style={{ fontWeight: i === partes.length - 1 ? 600 : 400, color: i === partes.length - 1 ? "var(--ink)" : "var(--ink-soft)" }}
+              >
+                {p}
+              </button>
+            </span>
+          ))}
+        </nav>
+      </div>
+
+      {erro && (
+        <div className="card" style={{ borderColor: "var(--red)", background: "color-mix(in srgb, var(--red) 8%, var(--surface))" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, color: "var(--red)" }}>
+            <AlertCircle size={16} /> <span>{erro}</span>
+            <button className="btn ghost sm" style={{ marginLeft: "auto" }} onClick={() => setErro(null)}><X size={13} /></button>
+          </div>
+        </div>
+      )}
+
+      <div className="card" style={{ padding: 0, overflow: "hidden" }}>
+        {carregando ? (
+          <div style={{ padding: 40, textAlign: "center", color: "var(--ink-soft)" }}>Carregando…</div>
+        ) : vazio ? (
+          <div style={{ padding: 48, textAlign: "center" }}>
+            <FolderOpen size={40} style={{ opacity: .35, margin: "0 auto 12px" }} />
+            <h3 style={{ margin: 0, fontFamily: "'Fraunces', ui-serif, Georgia, serif", fontWeight: 600 }}>
+              {busca ? `Nada encontrado para "${busca}".` : "Pasta vazia"}
+            </h3>
+            <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>
+              {busca ? "Tente outro termo." : "Envie arquivos ou aguarde as exportações do app aparecerem aqui."}
+            </p>
+          </div>
+        ) : (
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 14 }}>
+            <thead>
+              <tr style={{ background: "var(--surface-2, var(--surface))", borderBottom: "1px solid var(--line)" }}>
+                <th style={{ textAlign: "left", padding: "10px 14px", fontSize: 11, textTransform: "uppercase", letterSpacing: .5, color: "var(--ink-soft)", fontWeight: 600 }}>Nome</th>
+                <th style={{ textAlign: "left", padding: "10px 14px", fontSize: 11, textTransform: "uppercase", letterSpacing: .5, color: "var(--ink-soft)", fontWeight: 600, width: 140 }}>Modificado</th>
+                <th style={{ textAlign: "right", padding: "10px 14px", fontSize: 11, textTransform: "uppercase", letterSpacing: .5, color: "var(--ink-soft)", fontWeight: 600, width: 100 }}>Tamanho</th>
+                <th style={{ width: 130 }} />
+              </tr>
+            </thead>
+            <tbody>
+              {filtrados.filter((i) => i.name !== ".keep").map((i) => {
+                const Icon = i.kind === "folder" ? Folder : iconFor(i.name);
+                return (
+                  <tr key={i.path} style={{ borderBottom: "1px solid var(--line)" }}>
+                    <td style={{ padding: "10px 14px" }}>
+                      <button
+                        onClick={() => abrir(i)}
+                        style={{ display: "flex", alignItems: "center", gap: 10, background: "transparent", border: 0, padding: 0, cursor: "pointer", color: "var(--ink)", fontWeight: i.kind === "folder" ? 600 : 400 }}
+                      >
+                        <Icon size={18} style={{ color: i.kind === "folder" ? "var(--accent)" : "var(--ink-soft)", flexShrink: 0 }} />
+                        <span style={{ textAlign: "left" }}>{i.name}</span>
+                      </button>
+                    </td>
+                    <td style={{ padding: "10px 14px", color: "var(--ink-soft)" }}>{fmtDate(i.updated_at)}</td>
+                    <td style={{ padding: "10px 14px", textAlign: "right", color: "var(--ink-soft)" }} className="mono">
+                      {i.kind === "folder" ? "—" : fmtSize(i.size)}
+                    </td>
+                    <td style={{ padding: "6px 14px", textAlign: "right" }}>
+                      <div style={{ display: "inline-flex", gap: 4 }}>
+                        {i.kind === "file" && (
+                          <button className="btn ghost sm" title="Baixar" onClick={() => baixar(i.path)}><Download size={13} /></button>
+                        )}
+                        <button className="btn ghost sm" title="Renomear" onClick={() => { setRenomeando(i); setNovoNome(i.name); }}><Pencil size={13} /></button>
+                        <button className="btn ghost sm" title="Excluir" onClick={() => excluir(i)}><Trash2 size={13} /></button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {renomeando && (
+        <div className="modal-bg" onClick={() => setRenomeando(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <span className="lbl">Renomear</span>
+            <h3 style={{ marginTop: 4 }}>{renomeando.name}</h3>
+            <input
+              autoFocus
+              value={novoNome}
+              onChange={(e) => setNovoNome(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && confirmarRenomear()}
+              style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 8, background: "var(--surface)", color: "var(--ink)" }}
+            />
+            <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+              <button className="btn" onClick={confirmarRenomear}>Salvar</button>
+              <button className="btn ghost" onClick={() => setRenomeando(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {novaPasta && (
+        <div className="modal-bg" onClick={() => setNovaPasta(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <span className="lbl">Nova pasta</span>
+            <h3 style={{ marginTop: 4 }}>Nome da pasta</h3>
+            <input
+              autoFocus
+              value={nomePasta}
+              onChange={(e) => setNomePasta(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && criarPasta()}
+              placeholder="ex: Empresa X"
+              style={{ width: "100%", padding: "8px 10px", border: "1px solid var(--line)", borderRadius: 8, background: "var(--surface)", color: "var(--ink)" }}
+            />
+            <div style={{ display: "flex", gap: 10, marginTop: 8 }}>
+              <button className="btn" onClick={criarPasta}>Criar</button>
+              <button className="btn ghost" onClick={() => setNovaPasta(false)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {confirmar && (
+        <div className="modal-bg" onClick={() => setConfirmar(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <span className="lbl" style={{ display: "flex", alignItems: "center", gap: 7 }}><AlertCircle size={13} color="var(--red)" /> Confirmação</span>
+            <h3>Tem certeza?</h3>
+            <p>{confirmar.msg}</p>
+            <div style={{ display: "flex", gap: 10 }}>
+              <button className="btn red" onClick={() => confirmar.acao()}>Excluir</button>
+              <button className="btn ghost" onClick={() => setConfirmar(null)}>Cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export { pathFor };
