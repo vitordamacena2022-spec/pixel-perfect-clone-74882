@@ -535,10 +535,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
   };
 
   // Prefill a tela de Recibos com dados da ficha (diária + salário/folha)
-  const abrirReciboDaFicha = (fx: any, tot?: { ex50: number; ex100: number; diasTrab: number }) => {
+  const abrirReciboDaFicha = (fx: any, tot?: { ex50: number; ex100: number; diasTrab: number; tw?: number }) => {
     const emp = empresaDo(fx);
     const fu = (emp?.funcionarios || []).find((x: any) => x.id === fx.funcionarioId);
-    const t = tot || (() => { const T = totaisDe(fx); return { ex50: T.ex50 || 0, ex100: T.ex100 || 0, diasTrab: T.diasTrab || 0 }; })();
+    const t = tot || (() => { const T = totaisDe(fx); return { ex50: T.ex50 || 0, ex100: T.ex100 || 0, diasTrab: T.diasTrab || 0, tw: T.tw || 0 }; })();
     const fer = holidaysFor(fx.mes, fx.ano, emp);
     const nDias = diasNoMes(fx.mes, fx.ano);
     let diasUteisMes = 0, diasDescMes = 0;
@@ -547,6 +547,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
       if (wd === 0 || !!fer[d]) diasDescMes++; else diasUteisMes++;
     }
     const salNum = fu?.salario != null && fu?.salario !== "" ? +fu.salario || 0 : 0;
+    // Valor da diária baseado em MINUTOS trabalhados (não em salário/30 decimal):
+    // avg_min_por_dia × valor-minuto  =  (min_totais/dias_trab) × salário/(220×60)
+    const twMin = t.tw ?? 0;
+    const dTrab = t.diasTrab || 0;
+    const valorMinuto = salNum > 0 ? salNum / (220 * 60) : 0;
+    const valorDiariaMin = fx.diarias && salNum > 0 && dTrab > 0
+      ? ((twMin / dTrab) * valorMinuto).toFixed(2)
+      : "";
     setRecibo({
       ...recibo,
       empresaId: emp?.id || "",
@@ -555,9 +563,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       salario: salNum > 0 ? String(salNum) : "",
       modoDiaria: !!fx.diarias,
       qtdDiarias: String(t.diasTrab || 0),
-      valorDiaria: fx.diarias && salNum > 0
-        ? (salNum / 30).toFixed(2)
-        : (recibo.valorDiaria || ""),
+      valorDiaria: valorDiariaMin || (recibo.valorDiaria || ""),
       referente: `${fx.diarias ? "serviços prestados" : "salário"} de ${MESES[fx.mes - 1]}/${fx.ano}`,
       // Em diária vinda da ficha: também calcular extras e DSR sobre extras via "modoFolha"
       modoFolha: true,
