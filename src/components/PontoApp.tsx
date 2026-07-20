@@ -16,6 +16,7 @@ import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as
 import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
+import { useTheme } from "@/lib/theme";
 
 /* ================= HELPERS ================= */
 const pad2 = (n: any) => String(n).padStart(2, "0");
@@ -339,7 +340,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [editEmp, setEditEmp] = useState<any>(null);
   const [verFotos, setVerFotos] = useState(false);
   const [fechadaAgora, setFechadaAgora] = useState(false);
-  const [tema, setTema] = useState<"claro" | "escuro">("claro");
+  const [themeMode, , toggleTheme] = useTheme();
+  const tema: "claro" | "escuro" = themeMode === "dark" ? "escuro" : "claro";
   const [gaveta, setGaveta] = useState<string | null>(null);
   const [funcForm, setFuncForm] = useState<any>(null);
   const [salvarNoCadastro, setSalvarNoCadastro] = useState(true);
@@ -402,7 +404,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     // Mostra local imediatamente
     setEmpresas(emps);
     setFichas(fxs);
-    setTema(stGet("cp_tema", "claro"));
+    // tema é gerenciado pelo hook useTheme (raiz do app)
     setSideAberta(stGet("cp_side", true));
     setCfgKey(stGet("cp_ak", ""));
 
@@ -434,7 +436,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   }, []);
 
 
-  const alternarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; setTema(t); stSet("cp_tema", t); };
+  const alternarTema = () => { toggleTheme(); };
   const alternarSide = () => { setSideAberta((v: boolean) => { const nv = !v; stSet("cp_side", nv); return nv; }); };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

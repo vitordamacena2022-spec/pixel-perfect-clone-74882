@@ -1,11 +1,11 @@
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
 import { ArrowLeft, Moon, Sun } from "lucide-react";
 import { Toolbar } from "@/components/explorer/Toolbar";
 import { FolderTree } from "@/components/explorer/FolderTree";
 import { FileList } from "@/components/explorer/FileList";
 import { PreviewPane } from "@/components/explorer/PreviewPane";
 import { supabase } from "@/integrations/supabase/client";
+import { useTheme } from "@/lib/theme";
 
 export const Route = createFileRoute("/arquivos")({
   ssr: false,
@@ -25,45 +25,33 @@ export const Route = createFileRoute("/arquivos")({
 });
 
 const DARK_CSS = `
-.explorer-dark { background: #0A0A0A; color: #E5E5E5; }
-.explorer-dark .bg-white { background-color: #141414 !important; }
-.explorer-dark .bg-neutral-50 { background-color: #0F0F0F !important; }
-.explorer-dark .bg-neutral-100 { background-color: #1C1C1C !important; }
-.explorer-dark .bg-white\\/60 { background-color: rgba(28,28,28,.6) !important; }
-.explorer-dark .border-neutral-200 { border-color: #262626 !important; }
-.explorer-dark .border-neutral-100 { border-color: #1F1F1F !important; }
-.explorer-dark .text-neutral-900 { color: #F5F5F5 !important; }
-.explorer-dark .text-neutral-800 { color: #E5E5E5 !important; }
-.explorer-dark .text-neutral-700 { color: #D4D4D4 !important; }
-.explorer-dark .text-neutral-600 { color: #B5B5B5 !important; }
-.explorer-dark .text-neutral-500 { color: #8A8A8A !important; }
-.explorer-dark .text-neutral-400 { color: #6E6E6E !important; }
-.explorer-dark .hover\\:bg-white:hover { background-color: #1C1C1C !important; }
-.explorer-dark .hover\\:bg-neutral-100:hover { background-color: #222 !important; }
-.explorer-dark .hover\\:bg-\\[\\#F8F3E6\\]:hover { background-color: #2A2412 !important; }
-.explorer-dark .bg-\\[\\#F8F3E6\\] { background-color: #2A2412 !important; color: #E8D8A0 !important; }
-.explorer-dark .text-\\[\\#8A6D2B\\] { color: #E8D8A0 !important; }
-.explorer-dark pre { background-color: #1C1C1C !important; color: #D4D4D4 !important; }
+.dark .explorer-scope { background: #0A0A0A; color: #E5E5E5; }
+.dark .explorer-scope .bg-white { background-color: #141414 !important; }
+.dark .explorer-scope .bg-neutral-50 { background-color: #0F0F0F !important; }
+.dark .explorer-scope .bg-neutral-100 { background-color: #1C1C1C !important; }
+.dark .explorer-scope .bg-white\\/60 { background-color: rgba(28,28,28,.6) !important; }
+.dark .explorer-scope .border-neutral-200 { border-color: #262626 !important; }
+.dark .explorer-scope .border-neutral-100 { border-color: #1F1F1F !important; }
+.dark .explorer-scope .text-neutral-900 { color: #F5F5F5 !important; }
+.dark .explorer-scope .text-neutral-800 { color: #E5E5E5 !important; }
+.dark .explorer-scope .text-neutral-700 { color: #D4D4D4 !important; }
+.dark .explorer-scope .text-neutral-600 { color: #B5B5B5 !important; }
+.dark .explorer-scope .text-neutral-500 { color: #8A8A8A !important; }
+.dark .explorer-scope .text-neutral-400 { color: #6E6E6E !important; }
+.dark .explorer-scope .hover\\:bg-white:hover { background-color: #1C1C1C !important; }
+.dark .explorer-scope .hover\\:bg-neutral-100:hover { background-color: #222 !important; }
+.dark .explorer-scope .hover\\:bg-\\[\\#F8F3E6\\]:hover { background-color: #2A2412 !important; }
+.dark .explorer-scope .bg-\\[\\#F8F3E6\\] { background-color: #2A2412 !important; color: #E8D8A0 !important; }
+.dark .explorer-scope .text-\\[\\#8A6D2B\\] { color: #E8D8A0 !important; }
+.dark .explorer-scope pre { background-color: #1C1C1C !important; color: #D4D4D4 !important; }
 `;
 
 function ArquivosPage() {
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    try {
-      const t = localStorage.getItem("cp_tema");
-      setDark(t === "escuro");
-    } catch { /* ignore */ }
-  }, []);
-
-  const toggle = () => {
-    const next = !dark;
-    setDark(next);
-    try { localStorage.setItem("cp_tema", next ? "escuro" : "claro"); } catch { /* ignore */ }
-  };
+  const [theme, , toggleTheme] = useTheme();
+  const dark = theme === "dark";
 
   return (
-    <div className={`flex h-screen flex-col ${dark ? "explorer-dark bg-[#0F0F0F]" : "bg-neutral-50"}`}>
+    <div className={`explorer-scope flex h-screen flex-col ${dark ? "bg-[#0F0F0F]" : "bg-neutral-50"}`}>
       <style>{DARK_CSS}</style>
       <header className="flex items-center justify-between border-b border-neutral-200 bg-[#0A0A0A] px-4 py-3 text-white">
         <div className="flex items-center gap-3">
@@ -82,7 +70,7 @@ function ArquivosPage() {
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={toggle}
+            onClick={toggleTheme}
             className="flex items-center gap-1.5 rounded-md border border-white/15 px-2.5 py-1 text-xs text-neutral-200 hover:bg-white/10"
             title={dark ? "Tema claro" : "Tema escuro"}
             aria-label={dark ? "Ativar tema claro" : "Ativar tema escuro"}
