@@ -2217,27 +2217,47 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const renderConfig = () => {
     const salvarChave = () => { stSet("cp_ak", cfgKey.trim()); setCfgAberto(true); setTimeout(() => setCfgAberto(false), 2000); };
     const limparChave = () => { setCfgKey(""); stSet("cp_ak", ""); };
+    const tabs: { key: "geral" | "backup" | "usuarios"; label: string }[] = [
+      { key: "geral", label: "Geral" },
+      { key: "backup", label: "Backup e dados" },
+      ...(isAdminGeral ? [{ key: "usuarios" as const, label: "Usuários" }] : []),
+    ];
     return (
-      <div className="card">
-        <h2>Chave da API Anthropic</h2>
-        <p className="lbl" style={{ marginTop: 4 }}>Necessária para a leitura de cartão por IA · guardada apenas neste navegador</p>
-        <hr className="hr" />
-        <div className="fld">
-          <span className="lbl">Chave (sk-ant-...)</span>
-          <input type="password" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} placeholder="sk-ant-api03-..." autoComplete="off" />
+      <div>
+        <div className="tabs" role="tablist" style={{ display: "flex", gap: 6, marginBottom: 14, borderBottom: "1px solid var(--line)" }}>
+          {tabs.map((t) => (
+            <button key={t.key} role="tab" aria-selected={cfgTab === t.key}
+              className={`btn ghost ${cfgTab === t.key ? "primary" : ""}`}
+              style={{ borderRadius: 0, borderBottom: cfgTab === t.key ? "2px solid var(--accent)" : "2px solid transparent" }}
+              onClick={() => setCfgTab(t.key)}>{t.label}</button>
+          ))}
         </div>
-        <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
-          <button className="btn" onClick={salvarChave}><CheckCircle2 size={14} /> Salvar chave</button>
-          <button className="btn ghost" onClick={limparChave}><Trash2 size={14} /> Remover</button>
-          {cfgAberto && <span className="chip grn">salva</span>}
-        </div>
-        <div className="banner info" style={{ marginTop: 18 }}>
-          <Key size={16} color="var(--accent-ink)" />
-          <div>A chave fica apenas em <strong>localStorage</strong> deste navegador — nunca sai daqui a não ser nas requisições diretas ao endpoint da Anthropic. Para produção, mova para um servidor seguro.</div>
-        </div>
+        {cfgTab === "geral" && (
+          <div className="card">
+            <h2>Chave da API Anthropic</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>Necessária para a leitura de cartão por IA · guardada apenas neste navegador</p>
+            <hr className="hr" />
+            <div className="fld">
+              <span className="lbl">Chave (sk-ant-...)</span>
+              <input type="password" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} placeholder="sk-ant-api03-..." autoComplete="off" />
+            </div>
+            <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
+              <button className="btn" onClick={salvarChave}><CheckCircle2 size={14} /> Salvar chave</button>
+              <button className="btn ghost" onClick={limparChave}><Trash2 size={14} /> Remover</button>
+              {cfgAberto && <span className="chip grn">salva</span>}
+            </div>
+            <div className="banner info" style={{ marginTop: 18 }}>
+              <Key size={16} color="var(--accent-ink)" />
+              <div>A chave fica apenas em <strong>localStorage</strong> deste navegador — nunca sai daqui a não ser nas requisições diretas ao endpoint da Anthropic. Para produção, mova para um servidor seguro.</div>
+            </div>
+          </div>
+        )}
+        {cfgTab === "backup" && renderBackup()}
+        {cfgTab === "usuarios" && isAdminGeral && <UsuariosAdmin />}
       </div>
     );
   };
+
 
   return (
     <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`}>
