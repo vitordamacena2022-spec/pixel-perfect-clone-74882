@@ -1007,6 +1007,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         <div className="lbl" style={{ marginTop: 2 }}>carga individual: seg–qui {fu.jSem}h · sex {fu.jSex}h · sáb {fu.jSab}h · tol {fu.tol}min{fu.salario ? ` · ${brl(fu.salario)}` : ""}</div>
                       </div>
                       <div style={{ display: "flex", gap: 6 }}>
+                        <button className="btn ghost sm" title="Ver extrato do funcionário" onClick={() => { setExtr({ empresaId: e.id, funcionarioId: fu.id }); setView("extrato"); }}><History size={13} /> Ver extrato</button>
                         {canEditRh && <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
                         {canDelRh && <button className="btn ghost sm" onClick={() => pedirConfirmacao(`Remover ${fu.nome} do gaveteiro?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
                       </div>
