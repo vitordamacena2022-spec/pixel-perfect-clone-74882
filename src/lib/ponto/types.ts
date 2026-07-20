@@ -7,6 +7,7 @@ export type Funcionario = {
   jSex: number;
   jSab: number;
   tol: number;
+  salario?: number | null;
 };
 
 export type Empresa = {
