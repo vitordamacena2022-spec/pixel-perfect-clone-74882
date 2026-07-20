@@ -2,11 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const inputSchema = z.object({
-  fotos: z.array(z.string().min(100)).min(1).max(4),
+  fotos: z.array(z.string().min(100)).min(1).max(6),
   mes: z.number().int().min(1).max(12),
   ano: z.number().int().min(2000).max(2100),
 });
 
+/* --------- reparo de JSON --------- */
 function fecharAberto(s: string): string {
   const pilha: string[] = [];
   let emStr = false, esc = false;
@@ -33,62 +34,219 @@ function repararJSON(s: string): any {
     try { return JSON.parse(fecharAberto(s.slice(0, fim + 1))); }
     catch { corte = fim; }
   }
-  throw new Error("A resposta da leitura veio corrompida e não deu para recuperar. Tente ler de novo ou preencha manualmente.");
+  return null;
 }
 
+/* --------- prompt --------- */
+function montarPrompt(mes: number, ano: number) {
+  return `Você é o motor de OCR de um sistema profissional de cartões de ponto físicos brasileiros. As fotos vêm de várias empresas, com qualidade irregular (baixa luz, foto torta, dedo, papel amassado). Sua tarefa é extrair TODAS as marcações do cartão, do dia 1 ao último dia do mês.
+
+CONTEXTO OBRIGATÓRIO:
+- Mês de referência: ${mes}, ano: ${ano}.
+- Podem vir múltiplas fotos do MESMO cartão (frente e verso, 1ª e 2ª quinzena, ou zooms de partes). Junte todas as marcações num único mês. NUNCA descarte a metade que aparece só em uma foto.
+- Antes de responder, faça uma varredura linha a linha do dia 1 até o último dia do mês; se um dia aparecer em qualquer uma das fotos, ele TEM que ser considerado.
+
+REGRAS:
+1. Cada dia tem até 3 pares [entrada,saida]: m (manhã), t (tarde), e (extra/noite).
+2. Carimbo de relógio = alta confiança. Anotação MANUSCRITA, rasura, correção por cima, borrão ou horário duvidoso: transcreva o melhor palpite E adicione motivo curto (≤5 palavras) em "inc".
+3. NUNCA invente horário. Célula que existe mas está ilegível mesmo ampliando: use null naquela ponta e explique em "inc".
+4. Dia SEM NENHUMA marcação (linha vazia, sem carimbo, sem manuscrito): OMITA do objeto "dias". NÃO invente falta, folga, DSR, "00:00" nem nada.
+5. Dia RISCADO, TARJADO ou com "X" cruzando toda a linha: NÃO preencha horários. Retorne o dia com { "strike": true, "inc": ["dia riscado — conferir"] } e nada mais.
+6. Par incompleto (só uma ponta legível): preencha a ponta lida e null na outra + "inc".
+7. Se existe entrada da tarde sem saída da tarde e a próxima marcação é uma saída solta, ela FECHA a tarde (turno contínuo). Só crie "e" quando houver ENTRADA de extra explícita.
+8. Valide contra o calendário: sábados costumam ser curtos, domingos costumam vazios. Se o cartão contradisser o mês/ano informados, registre em "obs".
+9. Trabalhe do dia 1 ao último dia do mês (28/29/30/31). Não pare no meio.
+
+FORMATO — responda SOMENTE com JSON compacto em uma única linha, sem markdown, sem texto antes ou depois:
+{"funcionario":string|null,"mes":number|null,"ano":number|null,"dias":{"5":{"m":["08:01","12:02"],"t":["13:30",null],"e":["18:00","20:00"],"strike":false,"inc":["saída manuscrita"]}},"obs":[string]}
+
+Horários sempre "HH:MM". Omita chaves m/t/e sem valor. "strike" só quando o dia estiver riscado.`;
+}
+
+/* --------- 1 leitura --------- */
+async function umaLeitura(apiKey: string, prompt: string, fotos: string[]) {
+  const content: any[] = [{ type: "text", text: prompt }];
+  for (const b64 of fotos) {
+    content.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${b64}` } });
+  }
+  const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    body: JSON.stringify({
+      model: "google/gemini-2.5-pro",
+      messages: [{ role: "user", content }],
+      max_tokens: 8000,
+      temperature: 0.1,
+    }),
+  });
+  if (!resp.ok) {
+    const t = await resp.text();
+    const err: any = new Error(`ia_${resp.status}:${t.slice(0, 300)}`);
+    err.status = resp.status;
+    throw err;
+  }
+  const raw = await resp.json();
+  const text: string = raw?.choices?.[0]?.message?.content ?? "";
+  const cortada = raw?.choices?.[0]?.finish_reason === "length";
+  const clean = text.replace(/```json|```/g, "").trim();
+  const i = clean.indexOf("{");
+  if (i < 0) return { dados: null, cortada, reparada: false };
+  const j = clean.lastIndexOf("}");
+  const bruto = clean.slice(i, j > i ? j + 1 : undefined);
+  try { return { dados: JSON.parse(bruto), cortada, reparada: false }; }
+  catch {
+    const rep = repararJSON(bruto);
+    return { dados: rep, cortada, reparada: rep != null };
+  }
+}
+
+/* --------- reconciliação --------- */
+type Par = [string | null, string | null];
+type DiaVoto = { m?: Par; t?: Par; e?: Par; strike?: boolean; inc?: string[] };
+
+function normPar(p: any): Par | undefined {
+  if (!Array.isArray(p) || p.length === 0) return undefined;
+  const a = typeof p[0] === "string" && p[0].trim() ? p[0].trim() : null;
+  const b = typeof p[1] === "string" && p[1].trim() ? p[1].trim() : null;
+  if (a == null && b == null) return undefined;
+  return [a, b];
+}
+function parKey(p: Par | undefined): string {
+  if (!p) return "∅";
+  return `${p[0] ?? "?"}|${p[1] ?? "?"}`;
+}
+function moda<T>(arr: T[], keyOf: (x: T) => string): { winner: T | null; top: number; total: number; unanime: boolean } {
+  const total = arr.length;
+  if (!total) return { winner: null, top: 0, total: 0, unanime: false };
+  const cnt = new Map<string, { c: number; v: T }>();
+  for (const x of arr) {
+    const k = keyOf(x);
+    const e = cnt.get(k);
+    if (e) e.c++; else cnt.set(k, { c: 1, v: x });
+  }
+  let best = { c: 0, v: arr[0] };
+  for (const e of cnt.values()) if (e.c > best.c) best = e;
+  return { winner: best.v, top: best.c, total, unanime: best.c === total };
+}
+
+function reconciliar(leituras: any[], mes: number, ano: number) {
+  const validas = leituras.filter((l) => l && typeof l === "object");
+  if (!validas.length) throw new Error("Nenhuma leitura retornou dados. Tente novamente ou preencha manualmente.");
+  const N = validas.length;
+  const CONFIRMA = Math.ceil(N / 2); // maioria simples
+
+  // funcionario / mes / ano por moda
+  const funcs = validas.map((v) => (typeof v.funcionario === "string" ? v.funcionario.trim() : "")).filter(Boolean);
+  const funcMode = moda(funcs, (s) => s.toLowerCase());
+  const mesLidos = validas.map((v) => (Number.isInteger(v.mes) ? v.mes : null)).filter((x) => x != null) as number[];
+  const anoLidos = validas.map((v) => (Number.isInteger(v.ano) ? v.ano : null)).filter((x) => x != null) as number[];
+  const mesMode = moda(mesLidos, (n) => String(n));
+  const anoMode = moda(anoLidos, (n) => String(n));
+
+  // conjunto de dias com voto
+  const diasSet = new Set<number>();
+  for (const v of validas) {
+    if (v.dias && typeof v.dias === "object") {
+      for (const k of Object.keys(v.dias)) {
+        const d = +k;
+        if (Number.isInteger(d) && d >= 1 && d <= 31) diasSet.add(d);
+      }
+    }
+  }
+
+  const dias: Record<string, any> = {};
+  const divergencias: string[] = [];
+
+  for (const d of Array.from(diasSet).sort((a, b) => a - b)) {
+    const votos: DiaVoto[] = validas.map((v) => (v.dias?.[d] ?? v.dias?.[String(d)] ?? null)).map((x) => x || null) as any;
+    const presenca = votos.filter(Boolean).length;
+    const ausencia = N - presenca;
+    // maioria diz vazio → omite
+    if (ausencia >= CONFIRMA && presenca < CONFIRMA) continue;
+
+    // strike
+    const strikes = votos.filter((v: any) => v && v.strike === true).length;
+    if (strikes >= CONFIRMA) {
+      dias[d] = { inc: ["dia riscado/rasurado — não contar, conferir"] };
+      continue;
+    }
+
+    const incAll = new Set<string>();
+    votos.forEach((v: any) => Array.isArray(v?.inc) && v.inc.forEach((s: string) => typeof s === "string" && incAll.add(s.trim())));
+
+    const dia: any = {};
+    for (const slot of ["m", "t", "e"] as const) {
+      const pares = votos.map((v: any) => normPar(v?.[slot]));
+      // se maioria não marcou esse slot, omite
+      const semSlot = pares.filter((p) => !p).length;
+      if (semSlot >= CONFIRMA) continue;
+      const m = moda(pares, parKey);
+      if (m.winner) {
+        dia[slot] = m.winner;
+        if (!m.unanime) {
+          incAll.add(`divergência entre leituras (${slot})`);
+          divergencias.push(`dia ${d} — ${slot}`);
+        }
+      }
+    }
+    if (strikes > 0 && strikes < CONFIRMA) incAll.add("possível risco/rasura — conferir");
+    if (Object.keys(dia).length === 0 && incAll.size === 0) continue;
+    if (incAll.size) dia.inc = Array.from(incAll);
+    dias[d] = dia;
+  }
+
+  const obsSet = new Set<string>();
+  validas.forEach((v) => Array.isArray(v.obs) && v.obs.forEach((s: any) => typeof s === "string" && obsSet.add(s.trim())));
+  if (N < 5) obsSet.add(`Apenas ${N} de 5 leituras retornaram — confira dias com poucas confirmações.`);
+  if (divergencias.length) obsSet.add(`${divergencias.length} divergência(s) entre leituras — marcadas para conferência.`);
+
+  const dados = {
+    funcionario: funcMode.winner || null,
+    mes: mesMode.winner ?? null,
+    ano: anoMode.winner ?? null,
+    dias,
+    obs: Array.from(obsSet),
+  };
+  if (dados.mes && dados.mes !== mes) obsSet.add(`Mês lido (${dados.mes}) diferente do selecionado (${mes}).`);
+  if (dados.ano && dados.ano !== ano) obsSet.add(`Ano lido (${dados.ano}) diferente do selecionado (${ano}).`);
+  dados.obs = Array.from(obsSet);
+  return { dados, leiturasOk: N };
+}
+
+/* --------- server fn --------- */
 export const lerCartaoIA = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data }) => {
     const apiKey = process.env.LOVABLE_API_KEY;
     if (!apiKey) throw new Error("LOVABLE_API_KEY não configurado.");
+    const prompt = montarPrompt(data.mes, data.ano);
 
-    const prompt = `Você é o motor de leitura de um sistema de digitalização de cartões de ponto físicos brasileiros (escritório de contabilidade). Analise a(s) foto(s) do cartão e extraia as marcações.
-REGRAS OBRIGATÓRIAS:
-1. Leia LINHA POR LINHA, conferindo cada dia individualmente contra a imagem. NUNCA copie o padrão de um dia para outro — dias curtos aparecem em qualquer dia da semana.
-2. Carimbo impresso pelo relógio = alta confiança. Anotação MANUSCRITA a caneta, rasura ou correção por cima = transcreva e adicione um motivo curto em "inc".
-3. Cada dia tem até 3 pares [entrada,saída]: m (manhã), t (tarde), e (extra). Se existe entrada da tarde sem saída da tarde e a única marcação seguinte é uma saída solta, ela FECHA a tarde (turno contínuo) — só crie "e" quando houver ENTRADA de extra explícita no cartão.
-4. Par incompleto (só uma ponta legível): mantenha com null na ponta faltante e explique em "inc".
-5. NUNCA invente horário. Célula ilegível mesmo ampliando = null + motivo em "inc". Célula vazia = simplesmente omita.
-6. Contexto do usuário: mês ${data.mes}, ano ${data.ano}. Valide o padrão semanal (sábados curtos, domingos vazios); se o cartão contradisser o mês/ano, registre em "obs".
-7. Dias sem NENHUMA marcação: omita do objeto "dias".
-Responda SOMENTE com JSON compacto em uma única linha, sem markdown, sem texto antes ou depois, neste formato:
-{"funcionario":string|null,"mes":number|null,"ano":number|null,"dias":{"5":{"m":["08:01","12:02"],"t":["13:30",null],"inc":["saída da tarde manuscrita"]}},"obs":[string]}
-Horários sempre "HH:MM". Omita chaves m/t/e sem nenhum valor. Motivos em "inc": máximo 5 palavras.`;
+    const N = 5;
+    const results = await Promise.allSettled(
+      Array.from({ length: N }, () => umaLeitura(apiKey, prompt, data.fotos)),
+    );
 
-    const content: any[] = [{ type: "text", text: prompt }];
-    for (const b64 of data.fotos) {
-      content.push({
-        type: "image_url",
-        image_url: { url: `data:image/jpeg;base64,${b64}` },
-      });
+    let cortada = false, reparada = false;
+    const leituras: any[] = [];
+    let rateLimited = false, semCredito = false, ultimoErro = "";
+    for (const r of results) {
+      if (r.status === "fulfilled") {
+        if (r.value.cortada) cortada = true;
+        if (r.value.reparada) reparada = true;
+        if (r.value.dados) leituras.push(r.value.dados);
+      } else {
+        const msg = String(r.reason?.message || r.reason || "");
+        if (r.reason?.status === 429) rateLimited = true;
+        else if (r.reason?.status === 402) semCredito = true;
+        ultimoErro = msg;
+      }
+    }
+    if (!leituras.length) {
+      if (semCredito) throw new Error("Créditos da IA esgotados no workspace. Adicione créditos para continuar.");
+      if (rateLimited) throw new Error("Limite de leituras por minuto atingido. Aguarde e tente de novo.");
+      throw new Error(ultimoErro || "A IA não retornou dados. Tente novamente.");
     }
 
-    const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: "google/gemini-3.1-pro-preview",
-        messages: [{ role: "user", content }],
-        max_tokens: 4000,
-      }),
-    });
-
-    if (!resp.ok) {
-      const t = await resp.text();
-      if (resp.status === 429) throw new Error("Limite de leituras por minuto atingido. Aguarde um instante e tente de novo.");
-      if (resp.status === 402) throw new Error("Créditos da IA esgotados no workspace. Adicione créditos para continuar.");
-      throw new Error(`Erro na IA (${resp.status}): ${t.slice(0, 200)}`);
-    }
-    const raw = await resp.json();
-    const text: string = raw?.choices?.[0]?.message?.content ?? "";
-    const cortada = raw?.choices?.[0]?.finish_reason === "length";
-    const clean = text.replace(/```json|```/g, "").trim();
-    const i = clean.indexOf("{");
-    if (i < 0) throw new Error("A leitura não retornou dados estruturados. Tente novamente ou preencha manualmente.");
-    const j = clean.lastIndexOf("}");
-    const bruto = clean.slice(i, j > i ? j + 1 : undefined);
-    let dados: any, reparada = false;
-    try { dados = JSON.parse(bruto); }
-    catch { dados = repararJSON(bruto); reparada = true; }
-    return { dados, cortada, reparada };
+    const { dados, leiturasOk } = reconciliar(leituras, data.mes, data.ano);
+    return { dados, cortada, reparada, leiturasOk, leiturasTotal: N };
   });
