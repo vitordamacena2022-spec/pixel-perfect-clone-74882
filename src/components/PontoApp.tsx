@@ -477,15 +477,16 @@ export default function PontoApp(_props: { userEmail?: string }) {
     return { tw, tp, liq: tw - tp, ex, fa, nt, ex50, ex100, diasTrab };
   };
 
-  // Recibo direto da folha (modo diárias): salário/30 por dia trabalhado,
-  // extras 50% em dia útil/sábado e 100% em domingo/feriado, com DSR sobre extras.
+  // Recibo direto da folha — TUDO calculado por minuto trabalhado (não por dia decimal):
+  // base = Σ minutos trabalhados × valorMinuto (valorMinuto = salário / (220h × 60min)).
+  // Extras 50% em dia útil/sábado, 100% em domingo/feriado; DSR sobre extras.
   const calcularReciboFolha = (fx: any) => {
     const emp = empresaDo(fx); const fer = holidaysFor(fx.mes, fx.ano, emp);
     const fu = (emp?.funcionarios || []).find((x: any) => x.id === fx.funcionarioId);
     const salario = +(fu?.salario ?? 0) || 0;
     const jor = fx.jornada;
     const nDias = diasNoMes(fx.mes, fx.ano);
-    let diasTrab = 0, ex50 = 0, ex100 = 0, diasUteis = 0, diasDescanso = 0;
+    let diasTrab = 0, totalMin = 0, ex50 = 0, ex100 = 0, diasUteis = 0, diasDescanso = 0;
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
       const feriado = !!fer[d];
@@ -494,22 +495,24 @@ export default function PontoApp(_props: { userEmail?: string }) {
       if (isDescanso) diasDescanso++; else diasUteis++;
       if (c.worked > 0) {
         diasTrab++;
+        totalMin += c.worked;
         if (isDescanso) ex100 += c.worked;
         else if (c.worked > c.prev) ex50 += (c.worked - c.prev);
       }
     }
-    const vDiaria = salario / 30;
-    const totalDiarias = diasTrab * vDiaria;
-    // Cálculo em minutos (sem converter horas extras para decimal):
-    // valor do minuto = salário / (220 h * 60 min) → aplica direto sobre os minutos apurados.
+    // Valor do minuto — base de tudo (nada é calculado como "salário/30" decimal).
     const valorMinuto = salario / (220 * 60);
     const valorHora = valorMinuto * 60;
+    // Base do pagamento = minutos efetivamente trabalhados × valor-minuto.
+    const totalTrabalhado = totalMin * valorMinuto;
+    // "Diária média" só existe para exibição: base ÷ dias trabalhados (não é o cálculo).
+    const vDiaria = diasTrab > 0 ? totalTrabalhado / diasTrab : 0;
     const vEx50 = ex50 * valorMinuto * 1.5;
     const vEx100 = ex100 * valorMinuto * 2;
     const vExtras = vEx50 + vEx100;
     const vDsr = diasUteis > 0 ? (vExtras / diasUteis) * diasDescanso : 0;
-    const total = totalDiarias + vExtras + vDsr;
-    return { salario, fu, diasTrab, ex50, ex100, vDiaria, totalDiarias, valorHora, valorMinuto, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
+    const total = totalTrabalhado + vExtras + vDsr;
+    return { salario, fu, diasTrab, totalMin, totalTrabalhado, ex50, ex100, vDiaria, valorHora, valorMinuto, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
   };
 
   const gerarReciboDaFolha = (fx: any) => {
