@@ -790,14 +790,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ]},
     ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
-      ["empresas", "Empresas", Building2],
       ["fichas", "Fichas", CalendarDays],
       ["fechamento", "Fechamento do mês", CalendarCheck],
-      ["extrato", "Extrato do funcionário", History],
       ["recibos", "Recibos", Receipt],
-      ["dsr", "Calculadora DSR", Calculator],
+      ["empresas", "Empresas", Building2],
+      ["arquivos", "Arquivos", FolderOpen, { link: "/arquivos" }],
     ]}] : []),
-    { setor: "Próximos módulos", itens: [
+    { setor: "Em breve", collapsible: true, itens: [
       ["contabil", "Contábil", Landmark, { travado: true }],
       ["fiscal", "Fiscal", Percent, { travado: true }],
       ["rural", "Rural", Tractor, { travado: true }],
