@@ -436,7 +436,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   }, []);
 
 
-  const alternarTema = () => { const t = tema === "claro" ? "escuro" : "claro"; setTema(t); stSet("cp_tema", t); };
+  const alternarTema = () => { toggleTheme(); };
   const alternarSide = () => { setSideAberta((v: boolean) => { const nv = !v; stSet("cp_side", nv); return nv; }); };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
