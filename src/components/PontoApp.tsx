@@ -867,9 +867,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {sideAberta ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
         </button>
       </div>
-      <button className="acct" title="Barth Ribeiro RH">
+      <button className="acct" title="Conta do escritório" aria-label="Conta do escritório">
         <span className="acct-badge" aria-hidden="true">BR</span>
-        <span className="acct-name brand-txt">Barth Ribeiro RH</span>
+        <span className="brand-txt" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          <span className="acct-name">Escritório</span>
+          <span className="acct-sub">Departamento Pessoal</span>
+        </span>
         <ChevronDown size={15} className="brand-txt acct-caret" aria-hidden="true" />
       </button>
       <nav className="nav-list" aria-label="Módulos">
