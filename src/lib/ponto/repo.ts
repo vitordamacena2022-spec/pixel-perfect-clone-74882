@@ -92,12 +92,15 @@ export async function deleteEmpresa(id: string) {
 // ---------- FUNCIONARIOS ----------
 export async function upsertFuncionario(empresaId: string, f: Funcionario): Promise<Funcionario> {
   if (!isUuid(empresaId)) throw new Error("Empresa ainda não sincronizada.");
-  const salario = parseSalario(f.salario);
   const payload: any = {
     empresa_id: empresaId, nome: f.nome,
     j_sem: f.jSem, j_sex: f.jSex, j_sab: f.jSab, tol: f.tol,
-    salario,
   };
+  // Só grava salário quando o caller passou o campo explicitamente — evita que
+  // fluxos que só atualizam jornada (confirmar/aplicar padrão) apaguem o salário.
+  if (Object.prototype.hasOwnProperty.call(f, "salario") && (f as any).salario !== undefined) {
+    payload.salario = parseSalario((f as any).salario);
+  }
   if (isUuid(f.id)) payload.id = f.id;
   const { data, error } = await supabase.from("funcionarios").upsert(payload).select().single();
   if (error) throw error;

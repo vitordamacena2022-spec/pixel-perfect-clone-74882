@@ -446,7 +446,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
   const salvarFuncionario = (empresaId: string, func: any, removerId?: string) => {
     if (!empresas) return;
-    const funcionario = func ? { ...func, salario: parseSalario(func.salario) } : func;
+    const funcionario = func
+      ? (Object.prototype.hasOwnProperty.call(func, "salario")
+          ? { ...func, salario: parseSalario(func.salario) }
+          : { ...func })
+      : func;
     const arr = empresas.map((e) => {
       if (e.id !== empresaId) return e;
       let fs = [...(e.funcionarios || [])];
@@ -1270,7 +1274,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 <button className="btn red" disabled={!f.funcionarioId} title={!f.funcionarioId ? "Selecione o funcionário primeiro" : ""}
                   onClick={() => {
                     if (salvarNoCadastro && f.funcionarioId && (emp?.funcionarios || []).some((x: any) => x.id === f.funcionarioId)) {
-                      salvarFuncionario(f.empresaId, { id: f.funcionarioId, nome: f.funcionario, jSem: f.jornada.sem, jSex: f.jornada.sex, jSab: f.jornada.sab, tol: f.jornada.tol });
+                      const atual = (emp?.funcionarios || []).find((x: any) => x.id === f.funcionarioId) || {};
+                      // Só atualiza a jornada; preserva salário e demais campos já cadastrados.
+                      salvarFuncionario(f.empresaId, { ...atual, id: f.funcionarioId, nome: f.funcionario, jSem: f.jornada.sem, jSex: f.jornada.sex, jSab: f.jornada.sab, tol: f.jornada.tol });
                     }
                     setDraft({ ...f, jornada: { ...f.jornada, confirmada: true } });
                   }}><CheckCircle2 size={14} /> Confirmar jornada desta ficha</button>
