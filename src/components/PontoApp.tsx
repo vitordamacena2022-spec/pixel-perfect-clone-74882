@@ -496,13 +496,16 @@ export default function PontoApp(_props: { userEmail?: string }) {
     }
     const vDiaria = salario / 30;
     const totalDiarias = diasTrab * vDiaria;
-    const valorHora = salario / 220;
-    const vEx50 = (ex50 / 60) * valorHora * 1.5;
-    const vEx100 = (ex100 / 60) * valorHora * 2;
+    // Cálculo em minutos (sem converter horas extras para decimal):
+    // valor do minuto = salário / (220 h * 60 min) → aplica direto sobre os minutos apurados.
+    const valorMinuto = salario / (220 * 60);
+    const valorHora = valorMinuto * 60;
+    const vEx50 = ex50 * valorMinuto * 1.5;
+    const vEx100 = ex100 * valorMinuto * 2;
     const vExtras = vEx50 + vEx100;
     const vDsr = diasUteis > 0 ? (vExtras / diasUteis) * diasDescanso : 0;
     const total = totalDiarias + vExtras + vDsr;
-    return { salario, fu, diasTrab, ex50, ex100, vDiaria, totalDiarias, valorHora, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
+    return { salario, fu, diasTrab, ex50, ex100, vDiaria, totalDiarias, valorHora, valorMinuto, vEx50, vEx100, vDsr, total, diasUteis, diasDescanso };
   };
 
   const gerarReciboDaFolha = (fx: any) => {
@@ -1899,13 +1902,15 @@ export default function PontoApp(_props: { userEmail?: string }) {
       : 0;
 
     // Modo folha: extras 50/100 + DSR sobre extras (funciona também no modo diária vindo da ficha)
+    // Cálculo mantido em minutos — valor do minuto = valor-hora / 60 aplicado direto sobre os minutos.
     const emFolha = !!recibo.modoFolha;
-    const ex50h = (+recibo.ex50Min || 0) / 60;
-    const ex100h = (+recibo.ex100Min || 0) / 60;
+    const ex50m = +recibo.ex50Min || 0;
+    const ex100m = +recibo.ex100Min || 0;
+    const valorMinuto = valorHora / 60;
     const duMes = +recibo.diasUteisMes || 0;
     const ddMes = +recibo.diasDescMes || 0;
-    const vEx50 = emFolha ? ex50h * valorHora * 1.5 : 0;
-    const vEx100 = emFolha ? ex100h * valorHora * 2 : 0;
+    const vEx50 = emFolha ? ex50m * valorMinuto * 1.5 : 0;
+    const vEx100 = emFolha ? ex100m * valorMinuto * 2 : 0;
     const vDsrFolha = emFolha && duMes > 0 ? ((vEx50 + vEx100) / duMes) * ddMes : 0;
 
     const total = emDiaria
@@ -2090,8 +2095,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </div>
             {(rSal > 0 || salarioBaseExtras > 0) && (
               <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
-                {ex50h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex50Min || 0)} × {brl(valorHora)} × 1,5</span><span className="num pos">+ {brl(vEx50)}</span></div>}
-                {ex100h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex100Min || 0)} × {brl(valorHora)} × 2,0</span><span className="num pos">+ {brl(vEx100)}</span></div>}
+                {ex50m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex50Min || 0)} × {brl(valorHora)} × 1,5</span><span className="num pos">+ {brl(vEx50)}</span></div>}
+                {ex100m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex100Min || 0)} × {brl(valorHora)} × 2,0</span><span className="num pos">+ {brl(vEx100)}</span></div>}
                 {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>DSR ({ddMes} descansos ÷ {duMes} úteis)</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
               </div>
             )}
