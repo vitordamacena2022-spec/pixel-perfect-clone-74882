@@ -1289,6 +1289,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
       </div>
 
+      </div>
+      )}
+
+      {etapa !== "jor" && passo > 2 ? (
+        <PassoResumo label="Jornada" valor={resumoJornada} onEditar={fechada ? undefined : () => abrirEtapa("jor")} />
+      ) : (
       <div className="card" style={{ borderColor: f.jornada.confirmada ? "var(--green)" : "var(--red)" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <h2>Carga horária desta ficha</h2>
