@@ -55,8 +55,8 @@ function funcFromRow(f: any): Funcionario {
   return {
     id: f.id, nome: f.nome,
     jSem: Number(f.j_sem), jSex: Number(f.j_sex), jSab: Number(f.j_sab), tol: Number(f.tol),
-    ...(f.salario != null ? { salario: Number(f.salario) } : {}),
-  } as Funcionario;
+    salario: f.salario != null ? Number(f.salario) : null,
+  };
 }
 
 export async function listEmpresas(): Promise<Empresa[]> {
@@ -92,10 +92,11 @@ export async function deleteEmpresa(id: string) {
 // ---------- FUNCIONARIOS ----------
 export async function upsertFuncionario(empresaId: string, f: Funcionario): Promise<Funcionario> {
   if (!isUuid(empresaId)) throw new Error("Empresa ainda não sincronizada.");
+  const salario = parseSalario(f.salario);
   const payload: any = {
     empresa_id: empresaId, nome: f.nome,
     j_sem: f.jSem, j_sex: f.jSex, j_sab: f.jSab, tol: f.tol,
-    salario: (f as any).salario ?? null,
+    salario,
   };
   if (isUuid(f.id)) payload.id = f.id;
   const { data, error } = await supabase.from("funcionarios").upsert(payload).select().single();
