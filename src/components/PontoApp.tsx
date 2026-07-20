@@ -2735,6 +2735,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {view === "recibos" && renderRecibos()}
           {view === "dsr" && renderDSR()}
           {view === "config" && renderConfig()}
+          {view === "arquivos" && <ArquivosView />}
 
           <footer className="foot">
             <span>Barth Ribeiro RH</span>
