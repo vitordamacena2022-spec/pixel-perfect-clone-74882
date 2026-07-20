@@ -646,7 +646,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   async function executarLeitura() {
     setErroIA(""); setLendo(true);
     try {
-      const { dados: out, cortada, reparada } = await lerCartaoIA(fotos, draft.mes, draft.ano);
+      const resp: any = await lerCartaoIA(fotos, draft.mes, draft.ano);
+      const { dados: out, cortada, reparada, leiturasOk, leiturasTotal } = resp;
       const dias: any = {};
       Object.entries(out.dias || {}).forEach(([d, v]: any) => {
         if (+d < 1 || +d > diasNoMes(draft.mes, draft.ano)) return;
@@ -658,6 +659,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
         };
       });
       const obs = [...(out.obs || [])];
+      if (typeof leiturasOk === "number" && typeof leiturasTotal === "number") {
+        obs.unshift(`Leitura conciliada por maioria: ${leiturasOk}/${leiturasTotal} passagens da IA concordaram.`);
+      }
       if (cortada || reparada) {
         const lidos = Object.keys(dias).map(Number);
         const maxDia = lidos.length ? Math.max(...lidos) : 0;
