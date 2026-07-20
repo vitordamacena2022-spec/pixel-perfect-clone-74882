@@ -856,7 +856,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ws["!cols"] = [{ wch: 28 }, { wch: 18 }, { wch: 11 }, { wch: 10 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 9 }, { wch: 16 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Resumo");
-    XLSX.writeFile(wb, `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`);
+    const fname = `resumo_${(emp?.nome || "empresa").replace(/\s+/g, "_")}_${pad2(mes)}_${ano}.xlsx`;
+    XLSX.writeFile(wb, fname);
+    autoSalvar(emp?.nome || "sem-empresa", ano, mes, fname, xlsxBlob(wb, XLSX));
   }
   const abrirLancamento = (emp: any, fu: any, mes: number, ano: number) => {
     setDraft({
