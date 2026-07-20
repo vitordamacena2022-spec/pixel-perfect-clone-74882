@@ -2564,10 +2564,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="lbl sub">{CTX[view]?.[1] || ""}</div>
             </div>
           </div>
-          {view === "painel" && renderPainel()}
+          {(view === "painel" || view === "fichas") && renderPainel()}
           {view === "empresas" && renderEmpresas()}
           {view === "lancar" && renderLancar()}
-          {view === "fichas" && renderFichas()}
           {view === "fechamento" && renderFechamento()}
           {view === "extrato" && renderExtrato()}
           {view === "recibos" && renderRecibos()}
