@@ -1992,9 +1992,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
         const composicao = lote.usarDSR ? ` (sendo ${brl(sal)} de salário e ${brl(d)} de DSR)` : "";
         return reciboSecaoHTML({ empN: empL.nome, cidade, nome: fu.nome, total: sal + d, composicao, ref, hoje });
       }).join("\n");
-      if (lote.salvar) {
-        salvarEmpresas(empresas.map((e: any) => e.id !== empL.id ? e : ({ ...e, funcionarios: (e.funcionarios || []).map((fu: any) => (lote.salarios[fu.id] !== undefined && lote.salarios[fu.id] !== "") ? { ...fu, salario: +lote.salarios[fu.id] || 0 } : fu) })));
-      }
       if (abrirJanelaRecibos(`Recibos ${empL.nome}`, secoes)) setAvisoRecibo("");
     };
     return (<>
@@ -2124,8 +2121,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </div>
             {(rSal > 0 || salarioBaseExtras > 0) && (
               <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
-                {ex50m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{ex50m} min × {brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%)</span><span className="num pos">+ {brl(vEx50)}</span></div>}
-                {ex100m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{ex100m} min × {brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%)</span><span className="num pos">+ {brl(vEx100)}</span></div>}
+                {ex50m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{ex50m} min × {brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%) =</span><span className="num pos">{brl(vEx50)}</span></div>}
+                {ex100m > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{ex100m} min × {brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) =</span><span className="num pos">{brl(vEx100)}</span></div>}
                 {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>DSR ({ddMes} descansos ÷ {duMes} úteis)</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
               </div>
             )}
@@ -2145,8 +2142,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
             {!emDiaria && rSal > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Salário</span><span className="num">{brl(rSal)}</span></div>}
             {rCom > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Comissão</span><span className="num">{brl(rCom)}</span></div>}
             {dsr && dsr.valor > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre comissão</span><span className="num pos">+ {brl(dsr.valor)}</span></div>}
-            {vEx50 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{ex50m} min × {brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%) =</span><span className="num pos">+ {brl(vEx50)}</span></div>}
-            {vEx100 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{ex100m} min × {brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) =</span><span className="num pos">+ {brl(vEx100)}</span></div>}
+            {vEx50 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{ex50m} min × {brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%) =</span><span className="num pos">{brl(vEx50)}</span></div>}
+            {vEx100 > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>{ex100m} min × {brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) =</span><span className="num pos">{brl(vEx100)}</span></div>}
             {vDsrFolha > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>DSR sobre extras</span><span className="num pos">+ {brl(vDsrFolha)}</span></div>}
             {valorDesc > 0 && <div style={{ display: "flex", justifyContent: "space-between" }}><span>Descontos</span><span className="num neg">− {brl(valorDesc)}</span></div>}
           </div>
