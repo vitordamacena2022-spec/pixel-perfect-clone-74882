@@ -2037,7 +2037,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="fld"><span className="lbl">Domingos + feriados</span><input className="mono" type="number" value={recibo.diasDescMes} onChange={(e) => setRecibo({ ...recibo, diasDescMes: e.target.value })} /></div>
               <div className="fld"><span className="lbl">Valor hora</span><input className="mono" value={brl(valorHora)} disabled /></div>
             </div>
-            {rSal > 0 && (
+            {(rSal > 0 || salarioBaseExtras > 0) && (
               <div style={{ marginTop: 12, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "12px 16px" }}>
                 {ex50h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex50Min || 0)} × {brl(valorHora)} × 1,5</span><span className="num pos">+ {brl(vEx50)}</span></div>}
                 {ex100h > 0 && <div style={{ display: "flex", justifyContent: "space-between", gap: 8, marginTop: 6 }}><span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{fmtHM(+recibo.ex100Min || 0)} × {brl(valorHora)} × 2,0</span><span className="num pos">+ {brl(vEx100)}</span></div>}
@@ -2045,7 +2045,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               </div>
             )}
           </>}
-        </div>}
+        </div>
 
         <div style={{ marginTop: 16, background: "var(--surface2)", border: "1px solid var(--line)", borderRadius: "var(--rad-s)", padding: "16px 18px" }}>
           <span className="lbl">Composição do recibo</span>
