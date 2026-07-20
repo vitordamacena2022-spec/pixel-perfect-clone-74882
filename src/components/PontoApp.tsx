@@ -2013,11 +2013,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </>}
         </div>}
 
-        {!recibo.modoDiaria && <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
+        <div style={{ marginTop: 14, borderTop: "1px dashed var(--line)", paddingTop: 14 }}>
           <label style={{ display: "flex", gap: 8, alignItems: "center", cursor: "pointer", fontWeight: 600 }}>
-            <input type="checkbox" checked={!!recibo.modoFolha} onChange={(e) => setRecibo({ ...recibo, modoFolha: e.target.checked })} /> Modo salário (folha) — calcular extras 50%, 100% e DSR
+            <input type="checkbox" checked={!!recibo.modoFolha} onChange={(e) => setRecibo({ ...recibo, modoFolha: e.target.checked })} /> {recibo.modoDiaria ? "Incluir extras 50%/100% + DSR sobre extras (a partir da ficha)" : "Modo salário (folha) — calcular extras 50%, 100% e DSR"}
           </label>
           {recibo.modoFolha && <>
+            <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>
+              Valor hora = salário ÷ jornada mensal · Extra 50% = h × valor-hora × 1,5 · Extra 100% = h × valor-hora × 2 · DSR = (extras) ÷ dias úteis × (domingos+feriados)
+            </p>
+            {recibo.modoDiaria && (
+              <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Salário (base p/ valor-hora das extras)</span>
+                <input className="mono" type="number" step="0.01" value={recibo.salario} onChange={(e) => setRecibo({ ...recibo, salario: e.target.value })} placeholder="0,00" />
+              </div>
+            )}
             <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>
               Valor hora = salário ÷ jornada mensal · Extra 50% = h × valor-hora × 1,5 · Extra 100% = h × valor-hora × 2 · DSR = (extras) ÷ dias úteis × (domingos+feriados)
             </p>
