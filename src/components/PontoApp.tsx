@@ -257,6 +257,19 @@ function calcularDSR({ base, salario, diasUteis, diasDescanso }: any) {
 }
 const brlPrec = (v: any, casas = 2) => (+v || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: casas, maximumFractionDigits: casas });
 const brl = (v: any) => brlPrec(v, 2);
+
+/* Escapa texto para interpolação em HTML. Necessário no preview de recibo, que é
+   escrito com document.write numa janela de MESMA ORIGEM: sem escape, um nome de
+   funcionário contendo <img onerror=...> executa script com acesso ao token de
+   sessão guardado no localStorage. O PDF gerado por jsPDF não tem esse problema. */
+const esc = (v: any): string =>
+  String(v ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+
 const JORNADA_MENSAL_PADRAO = 220;
 const valorMinutoPorSalario = (salario: any) => {
   const sal = parseSalario(salario) ?? 0;
@@ -613,13 +626,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const reciboSecaoHTML = ({ empN, cidade, nome, total, composicao, ref, hoje, cnpj }: any) => {
     const via = (etiqueta: string) => `
   <div class="via">
-    <div class="via-tag">${etiqueta}</div>
+    <div class="via-tag">${esc(etiqueta)}</div>
     <h1>RECIBO DE PAGAMENTO</h1><hr class="rule">
-    <p class="valor">Valor: ${brl(total)}</p>
-    <p class="corpo">Eu, <strong>${nome}</strong>, declaro ter recebido de <strong>${empN}</strong>${cnpj ? ` (${cnpj})` : ""} a importância de <strong>${brl(total)}</strong>${composicao}, referente a ${ref}, dando plena, geral e irrevogável quitação pelo valor discriminado.</p>
-    <p class="data">${cidade ? cidade + ", " : ""}${hoje}.</p>
+    <p class="valor">Valor: ${esc(brl(total))}</p>
+    <p class="corpo">Eu, <strong>${esc(nome)}</strong>, declaro ter recebido de <strong>${esc(empN)}</strong>${cnpj ? ` (${esc(cnpj)})` : ""} a importância de <strong>${esc(brl(total))}</strong>${esc(composicao)}, referente a ${esc(ref)}, dando plena, geral e irrevogável quitação pelo valor discriminado.</p>
+    <p class="data">${cidade ? esc(cidade) + ", " : ""}${esc(hoje)}.</p>
     <div class="assinaturas">
-      <div class="assin"><div class="linha"></div>${nome}<div class="sub">Empregado(a)</div></div>
+      <div class="assin"><div class="linha"></div>${esc(nome)}<div class="sub">Empregado(a)</div></div>
     </div>
   </div>`;
     return `
@@ -631,7 +644,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   };
 
   const abrirJanelaRecibos = (titulo: string, secoes: string) => {
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${titulo}</title>
+    // `secoes` já vem escapado de reciboSecaoHTML; aqui falta só o título.
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(titulo)}</title>
 <style>
   @page{size:A4;margin:16mm}
   *{font-family:Arial,Helvetica,sans-serif;color:#111;box-sizing:border-box}
