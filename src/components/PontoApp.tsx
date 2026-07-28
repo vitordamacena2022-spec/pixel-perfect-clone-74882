@@ -1606,6 +1606,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
 
       </div>
+      {renderAvulsa()}
       <div className="steps" role="list">
         {["Identificação", "Jornada", "Foto + IA", "Conferência", "Fechado"].map((s, i) => (
           <div key={s} role="listitem" className={`step ${passo === i + 1 ? "on" : passo > i + 1 ? "done" : ""}`}><span className="stepn">{i + 1}</span>{s}</div>
