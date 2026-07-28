@@ -1600,7 +1600,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
     return (<>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, flexWrap: "wrap", gap: 10 }}>
         <button className="btn ghost sm" onClick={() => { setDraft(null); setFotos([]); }}><ChevronLeft size={14} /> Fichas / nova</button>
-        {fechada ? <span className="stamp green">Ponto fechado</span> : pend.length > 0 && temLeitura ? <span className="stamp">Aguardando conferência</span> : null}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {!avulsa && <button className="btn ghost sm" onClick={abrirAvulsa}><Wand2 size={14} /> Leitura avulsa</button>}
+          {fechada ? <span className="stamp green">Ponto fechado</span> : pend.length > 0 && temLeitura ? <span className="stamp">Aguardando conferência</span> : null}
+        </div>
+
       </div>
       <div className="steps" role="list">
         {["Identificação", "Jornada", "Foto + IA", "Conferência", "Fechado"].map((s, i) => (
