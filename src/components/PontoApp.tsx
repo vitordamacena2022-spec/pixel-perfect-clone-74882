@@ -1607,13 +1607,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
         ) : (
         <div className="card">
           <h2>Foto do cartão</h2>
-          <p className="lbl" style={{ marginTop: 4 }}>Frente e verso (1ª/2ª quinzena) · até 6 fotos · a IA lê 5 vezes e concilia por maioria — divergências, rasuras e dias riscados caem na conferência</p>
+          <p className="lbl" style={{ marginTop: 4 }}>Fotos (JPG/PNG) ou PDF · frente e verso (1ª/2ª quinzena) · até 6 páginas · a IA lê 5 vezes e concilia por maioria — divergências, rasuras e dias riscados caem na conferência</p>
           <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
             <label className="btn ghost" style={{ cursor: "pointer" }}>
-              <Camera size={14} /> Adicionar foto(s)
-              <input type="file" accept="image/*" multiple hidden onChange={async (ev: any) => {
+              <Camera size={14} /> Adicionar foto(s) ou PDF
+              <input type="file" accept="image/*,application/pdf,.pdf" multiple hidden onChange={async (ev: any) => {
                 setErroIA("");
-                try { const arr: any[] = []; for (const file of Array.from(ev.target.files as FileList).slice(0, 6 - fotos.length)) arr.push(await redimensionar(file as File)); setFotos((p) => [...p, ...arr]); }
+                try { const arr = await arquivosParaFotos(Array.from(ev.target.files as FileList), 6 - fotos.length); setFotos((p) => [...p, ...arr]); }
                 catch (e: any) { setErroIA(e.message); }
                 ev.target.value = "";
               }} />
