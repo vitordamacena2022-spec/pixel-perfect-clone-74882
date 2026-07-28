@@ -1471,27 +1471,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
   const renderLancar = () => {
     if (!draft) {
-      const av = avulsa;
-      const totalAvulsa = (() => {
-        if (!av?.out?.dias) return 0;
-        let tot = 0;
-        Object.values(av.out.dias).forEach((v: any) => {
-          (["m", "t", "e"] as const).forEach((k) => {
-            const a = parseTime(v?.[k]?.[0]), b = parseTime(v?.[k]?.[1]);
-            if (a != null && b != null) tot += (b >= a ? b - a : b + 1440 - a);
-          });
-        });
-        return tot;
-      })();
-      const lerAvulsa = async () => {
-        setAvulsa((s: any) => ({ ...s, lendo: true, erro: "", out: null }));
-        try {
-          const resp: any = await lerCartaoIA(av.fotos, av.mes, av.ano);
-          setAvulsa((s: any) => ({ ...s, lendo: false, out: resp.dados }));
-        } catch (e: any) {
-          setAvulsa((s: any) => ({ ...s, lendo: false, erro: e.message || String(e) }));
-        }
-      };
       return (<>
       <div className="card">
         <h2>Nova ficha de ponto</h2>
@@ -1501,74 +1480,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {!empresas.length
             ? <div className="empty"><Building2 size={22} /><p>Cadastre a primeira empresa cliente para começar.</p><button className="btn" onClick={() => setView("empresas")}>Ir para o cadastro</button></div>
             : <button className="btn" onClick={() => { setDraft(novaFicha(empresas[0])); setFotos([]); setErroIA(""); setFechadaAgora(false); }}><Plus size={14} /> Criar ficha</button>}
-          {!av && <button className="btn ghost" onClick={() => setAvulsa({ mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(), ano: new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear(), fotos: [], lendo: false, erro: "", out: null })}><Wand2 size={14} /> Leitura avulsa (sem registro)</button>}
+          {!avulsa && <button className="btn ghost" onClick={abrirAvulsa}><Wand2 size={14} /> Leitura avulsa (sem registro)</button>}
         </div>
       </div>
-
-      {av && (
-        <div className="card">
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <h2>Leitura avulsa — sem registro</h2>
-            <button className="btn ghost sm" onClick={() => setAvulsa(null)}><X size={13} /> Fechar</button>
-          </div>
-          <p className="lbl" style={{ marginTop: 4, textTransform: "none", letterSpacing: 0 }}>Só para conferir o cartão: nada é gravado em fichas, empresas ou arquivos. Aceita fotos (JPG/PNG) e PDF.</p>
-          <div className="grid g4" style={{ marginTop: 12 }}>
-            <div className="fld"><span className="lbl">Mês</span>
-              <select value={av.mes} onChange={(e) => setAvulsa({ ...av, mes: +e.target.value })}>{MESES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}</select></div>
-            <div className="fld"><span className="lbl">Ano</span>
-              <select value={av.ano} onChange={(e) => setAvulsa({ ...av, ano: +e.target.value })}>{[av.ano - 2, av.ano - 1, av.ano, av.ano + 1].filter((v, i, a) => a.indexOf(v) === i).map((a) => <option key={a}>{a}</option>)}</select></div>
-          </div>
-          <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginTop: 12 }}>
-            <label className="btn ghost" style={{ cursor: "pointer" }}>
-              <Camera size={14} /> Adicionar foto(s) ou PDF
-              <input type="file" accept="image/*,application/pdf,.pdf" multiple hidden onChange={async (ev: any) => {
-                const files = Array.from(ev.target.files as FileList);
-                ev.target.value = "";
-                try { const arr = await arquivosParaFotos(files, 6 - av.fotos.length); setAvulsa((s: any) => ({ ...s, erro: "", fotos: [...s.fotos, ...arr] })); }
-                catch (e: any) { setAvulsa((s: any) => ({ ...s, erro: e.message })); }
-              }} />
-            </label>
-            {av.fotos.map((ft: any, i: number) => (
-              <span key={i} style={{ position: "relative" }}>
-                <img className="thumb" src={ft.dataUrl} alt={`Página ${i + 1}`} />
-                <button className="mini-x" style={{ position: "absolute", top: 2, right: 2, background: "var(--surface)" }} aria-label="Remover" onClick={() => setAvulsa({ ...av, fotos: av.fotos.filter((_: any, j: number) => j !== i) })}><X size={13} /></button>
-              </span>
-            ))}
-            <button className="btn" disabled={!av.fotos.length || av.lendo} onClick={lerAvulsa}>
-              {av.lendo ? <><Loader2 size={14} style={{ animation: "spin 1s linear infinite" }} /> Lendo cartão…</> : <>Ler cartão com IA</>}
-            </button>
-          </div>
-          {av.erro && <div className="banner" style={{ marginTop: 12 }}><AlertTriangle size={16} color="var(--red)" /><div><strong>Leitura falhou.</strong> {av.erro}</div></div>}
-          {av.out && (
-            <div style={{ marginTop: 16 }}>
-              <p className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>
-                {av.out.funcionario ? <>Funcionário lido: <strong>{av.out.funcionario}</strong> · </> : null}
-                {Object.keys(av.out.dias || {}).length} dia(s) com marcação · total trabalhado <span className="mono">{fmtHM(totalAvulsa)}</span>
-              </p>
-              {(av.out.obs || []).length > 0 && <div className="banner"><AlertTriangle size={16} color="var(--red)" /><div><strong>Observações da leitura:</strong><br />{av.out.obs.map((o: string, i: number) => <span key={i}>• {o}<br /></span>)}</div></div>}
-              <div className="tblwrap" style={{ maxHeight: "none" }}>
-                <table className="ledger">
-                  <thead><tr><th>Dia</th><th>Manhã</th><th>Tarde</th><th>Extra</th><th>Observações</th></tr></thead>
-                  <tbody>
-                    {Object.keys(av.out.dias || {}).map(Number).sort((a, b) => a - b).map((d) => {
-                      const v: any = av.out.dias[d] || av.out.dias[String(d)] || {};
-                      const par = (p: any) => (p?.[0] || p?.[1]) ? `${p?.[0] || "—"} → ${p?.[1] || "—"}` : "—";
-                      return (<tr key={d}>
-                        <td className="mono">{pad2(d)}/{pad2(av.mes)}</td>
-                        <td className="mono">{par(v.m)}</td>
-                        <td className="mono">{par(v.t)}</td>
-                        <td className="mono">{par(v.e)}</td>
-                        <td>{(v.inc || []).join(" · ")}</td>
-                      </tr>);
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <p className="lbl" style={{ marginTop: 10, textTransform: "none", letterSpacing: 0 }}>Leitura não registrada — para apurar horas, extras e fechar o mês, crie uma ficha.</p>
-            </div>
-          )}
-        </div>
-      )}
+      {renderAvulsa()}
       </>);
     }
 
