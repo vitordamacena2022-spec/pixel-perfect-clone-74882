@@ -9,6 +9,7 @@ import {
   LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key, FolderOpen
 } from "lucide-react";
 import { PONTO_CSS } from "@/lib/ponto/styles";
+import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
@@ -2306,7 +2307,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const total = emDiaria
       ? totalDiarias + dsrDiariaV + vEx50 + vEx100 + vDsrFolha
       : (rSal + rCom + (dsr ? dsr.valor : 0) - valorDesc + vEx50 + vEx100 + vDsrFolha);
-    const gerarPDF = () => {
+    // Monta uma vez o conteúdo do recibo; quem entrega escolhe o formato.
+    const montarRecibo = (): { titulo: string; html: string; pdf: ReciboDados } => {
       const nome = recibo.funcNome || "____________________";
       const empN = emp?.nome || "____________________";
       const ref = recibo.referente || "pagamento de salário";
@@ -2336,7 +2338,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
         if (nHorasDesc) dd.push(`${nHorasDesc}h`);
         composicao = ` (já descontado(s) ${dd.join(" e ")}, no valor de ${brl(valorDesc)})`;
       }
-      if (abrirJanelaRecibos(`Recibo ${nome}`, reciboSecaoHTML({ empN, cidade, nome, total, composicao, ref, hoje }))) setAvisoRecibo("");
+      return {
+        titulo: `Recibo ${nome}`,
+        html: reciboSecaoHTML({ empN, cidade, nome, total, composicao, ref, hoje }),
+        pdf: { empN, cidade, nome, valorFmt: brl(total), composicao, ref, hoje },
+      };
+    };
+    const gerarPDF = () => {
+      const r = montarRecibo();
+      if (baixarReciboPDF([r.pdf], `${r.titulo}.pdf`)) setAvisoRecibo("");
+      else setAvisoRecibo("Não consegui gerar o PDF neste navegador. Use “Abrir para imprimir”.");
+    };
+    const abrirParaImprimir = () => {
+      const r = montarRecibo();
+      if (abrirJanelaRecibos(r.titulo, r.html)) setAvisoRecibo("");
     };
     const empL = empresas.find((e: any) => e.id === lote.empresaId);
     const funcsL = empL?.funcionarios || [];
@@ -2344,16 +2359,33 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const prontos = funcsL.filter((fu: any) => +lote.salarios[fu.id] > 0);
     const pulados = funcsL.filter((fu: any) => !(+lote.salarios[fu.id] > 0));
     const totalLote = prontos.reduce((a: number, fu: any) => { const sal = +lote.salarios[fu.id] || 0; return a + sal + dsrLoteDe(sal); }, 0);
-    const gerarLote = () => {
+    const montarLote = () => {
       const ref = lote.referente || "pagamento de salário";
       const cidade = empL?.cidade || "____________";
       const hoje = new Date().toLocaleDateString("pt-BR");
-      const secoes = prontos.map((fu: any) => {
+      type Linha = { nome: string; total: number; composicao: string; ref: string; cidade: string; hoje: string };
+      const linhas: Linha[] = prontos.map((fu: any) => {
         const sal = +lote.salarios[fu.id] || 0, d = dsrLoteDe(sal);
         const composicao = lote.usarDSR ? ` (sendo ${brl(sal)} de salário e ${brl(d)} de DSR)` : "";
-        return reciboSecaoHTML({ empN: empL.nome, cidade, nome: fu.nome, total: sal + d, composicao, ref, hoje });
-      }).join("\n");
-      if (abrirJanelaRecibos(`Recibos ${empL.nome}`, secoes)) setAvisoRecibo("");
+        return { nome: fu.nome, total: sal + d, composicao, ref, cidade, hoje };
+      });
+      return {
+        titulo: `Recibos ${empL.nome}`,
+        html: linhas.map((l) => reciboSecaoHTML({ empN: empL.nome, ...l })).join("\n"),
+        pdf: linhas.map((l): ReciboDados => ({
+          empN: empL.nome, cidade: l.cidade, nome: l.nome,
+          valorFmt: brl(l.total), composicao: l.composicao, ref: l.ref, hoje: l.hoje,
+        })),
+      };
+    };
+    const gerarLote = () => {
+      const r = montarLote();
+      if (baixarReciboPDF(r.pdf, `${r.titulo}.pdf`)) setAvisoRecibo("");
+      else setAvisoRecibo("Não consegui gerar o PDF neste navegador. Use “Abrir para imprimir”.");
+    };
+    const abrirLoteParaImprimir = () => {
+      const r = montarLote();
+      if (abrirJanelaRecibos(r.titulo, r.html)) setAvisoRecibo("");
     };
     const tipo: "diaria" | "salario" | "livre" =
       recibo.modoDiaria ? "diaria" : recibo.modoLivre ? "livre" : "salario";
@@ -2584,7 +2616,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
           <div className="rec-sticky">
             <div className="fld"><span className="lbl">Referente a</span>
               <input value={recibo.referente} onChange={(e) => setRecibo({ ...recibo, referente: e.target.value })} placeholder={tipo === "diaria" ? "Ex.: diárias de serviço avulso" : "Ex.: pagamento de salário de junho/2026"} /></div>
-            <button className="btn" disabled={!!motivoDisabled} onClick={gerarPDF} title={motivoDisabled || "Gerar recibo"}><FileText size={14} /> Gerar recibo em PDF (2 vias)</button>
+            <button className="btn" disabled={!!motivoDisabled} onClick={gerarPDF} title={motivoDisabled || "Baixar o arquivo PDF"}><FileText size={14} /> Baixar recibo em PDF (2 vias)</button>
+            <button className="btn ghost" disabled={!!motivoDisabled} onClick={abrirParaImprimir} title={motivoDisabled || "Abre a janela de impressão do navegador"}>Abrir para imprimir</button>
             {motivoDisabled && <span className="reason">{motivoDisabled}</span>}
           </div>
         </div>
@@ -2643,7 +2676,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 <span className="lbl">Total do lote ({prontos.length} recibo{prontos.length === 1 ? "" : "s"})</span>
                 <div className="hero-num" style={{ fontSize: 24, marginTop: 2 }}>{brl(totalLote)}</div>
               </div>
-              <button className="btn" disabled={!prontos.length} onClick={gerarLote}><FileText size={14} /> Gerar {prontos.length || ""} recibo{prontos.length === 1 ? "" : "s"} em PDF</button>
+              <button className="btn" disabled={!prontos.length} onClick={gerarLote}><FileText size={14} /> Baixar {prontos.length || ""} recibo{prontos.length === 1 ? "" : "s"} em PDF</button>
+              <button className="btn ghost" disabled={!prontos.length} onClick={abrirLoteParaImprimir} title="Abre a janela de impressão do navegador">Abrir para imprimir</button>
               {pulados.length > 0 && <span className="reason">Sem salário: {pulados.map((f: any) => f.nome).join(", ")}</span>}
             </div>
           </>) : <p className="lbl" style={{ marginTop: 14, textTransform: "none", letterSpacing: 0 }}>Esta empresa ainda não tem funcionários no gaveteiro.</p>)}
