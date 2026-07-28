@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 const inputSchema = z.object({
   fotos: z.array(z.string().min(100)).min(1).max(6),
@@ -214,7 +215,12 @@ function reconciliar(leituras: any[], mes: number, ano: number) {
 }
 
 /* --------- server fn --------- */
+// Exige sessão, como já fazem as funções de gestão de usuários. Sem isto a rota
+// aceita requisição anônima e qualquer um consome a LOVABLE_API_KEY do workspace
+// — que é crédito pago. Todas as telas que chamam esta função já são atrás de
+// login, então nada no fluxo do app muda.
 export const lerCartaoIA = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data }) => {
     const apiKey = process.env.LOVABLE_API_KEY;
