@@ -238,7 +238,9 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 /* ---- Thumbs / foto do cartão ---- */
 .thumb{width:92px;height:66px;object-fit:cover;border:1px solid var(--line);border-radius:10px;cursor:pointer;transition:transform .14s,box-shadow .14s}
 .thumb:hover{transform:scale(1.04);box-shadow:var(--shadow)}
-.fotos-view img{width:100%;border:1px solid var(--line);border-radius:11px;margin-top:10px}
+.fotos-view{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:14px;max-height:520px;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface2)}
+.fotos-view img{display:block;width:100%;max-height:440px;object-fit:contain;background:var(--surface);border:1px solid var(--line);border-radius:11px;margin:0}
+@media (max-width:720px){.fotos-view{grid-template-columns:1fr;max-height:60vh}}
 
 /* ---- Steps ---- */
 .steps{display:flex;gap:8px;margin-top:20px}
