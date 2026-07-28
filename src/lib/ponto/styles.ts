@@ -200,20 +200,76 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 .ledger td.neg-cell{background:var(--red-tint) !important;text-align:right}
 
 /* Separadores verticais entre blocos manhã / tarde / extra
-   Colunas: 1 Dia · 2 Sem · 3 Ocorr · 4-5 Manhã E/S · 6-7 Tarde E/S · 8-9 Extra E/S · 10 Trab · 11 Prev · 12 Saldo · 13 Conf. */
+   Colunas: 1 Dia · 2-3 Manhã E/S · 4-5 Tarde E/S · 6-7 Extra E/S · 8 Trab · 9 Prev · 10 Saldo · 11 Conf. */
+.ledger td:nth-child(2),
 .ledger td:nth-child(4),
 .ledger td:nth-child(6),
-.ledger td:nth-child(8),
-.ledger td:nth-child(10){border-left:1px solid var(--sep)}
-.ledger th:nth-child(4),
-.ledger th:nth-child(6),
-.ledger th:nth-child(8){border-left:1px solid var(--sep)}
+.ledger td:nth-child(8){border-left:1px solid var(--sep)}
+.ledger th:nth-child(2),
+.ledger th:nth-child(3),
+.ledger th:nth-child(4){border-left:1px solid var(--sep)}
 
 /* Inputs de horário — 13px, altura de clique mínima 32px */
 .tin{width:60px;min-height:32px;border:1px solid var(--line);background:var(--surface);border-radius:7px;padding:6px 6px;font-size:13px;text-align:center;color:var(--ink);transition:border-color .14s,box-shadow .14s;font-family:var(--mono);font-variant-numeric:tabular-nums}
 .tin:hover{border-color:var(--line-strong)}
 .tin:focus{border-color:var(--gold-bright);box-shadow:0 0 0 3px var(--gold-soft);outline:none}
 .tin:disabled{background:var(--surface2);color:var(--ink-faint)}
+
+/* Na grade, o campo de hora perde a caixa em repouso: eram 180 retângulos brancos
+   sobre fundo branco num mês. A borda volta no hover e no foco, que é quando ela
+   informa alguma coisa. Fora da grade o .tin continua como era. */
+.ledger .tin{border-color:transparent;background:transparent}
+.ledger .tin::placeholder{color:var(--line-strong)}
+.ledger .tin:hover{border-color:var(--line)}
+.ledger .tin:focus{border-color:var(--gold-bright);background:var(--surface)}
+.ledger .tin:disabled{background:transparent;border-color:transparent}
+/* O dark preenche todo .tin com --surface2 (regra logo abaixo, mais específica
+   que .ledger .tin). Sem estas linhas o campo continuaria com caixa no escuro,
+   que é exatamente o que se quer tirar. */
+.cp-app.dark .ledger .tin{background:transparent}
+.cp-app.dark .ledger .tin:focus{background:var(--surface2)}
+.cp-app.dark .ledger .tin:disabled{background:transparent}
+
+/* A linha em edição ganha uma marca à esquerda: numa conferência de 31 dias é o
+   que impede de perder o lugar. */
+.ledger tbody tr:focus-within td:first-child{box-shadow:inset 3px 0 0 var(--gold-bright)}
+.ledger tbody tr.inc td:first-child{box-shadow:inset 3px 0 0 var(--red)}
+
+/* ---- Célula do dia: dia + semana + ocorrência, sem coluna própria ---- */
+.cel-dia{display:flex;align-items:center;gap:8px;white-space:nowrap;position:relative}
+.cel-dia .d-num{font-family:var(--mono);font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
+.cel-dia .d-sem{font-family:var(--mono);font-size:11.5px;color:var(--ink-soft)}
+
+/* A ocorrência perde a caixa: um ponto de cor e a palavra em minúscula. O nome
+   completo fica no title. */
+.oc{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;line-height:1;color:var(--ink-soft);cursor:help}
+.oc > i{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.oc.desconta{color:var(--red)}
+.oc.fer{color:var(--hol-ink)}
+.oc.nota{color:var(--amber)}
+
+.oc-anexo{position:relative;display:inline-flex}
+.oc-add{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;padding:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--ink-faint);cursor:pointer;opacity:0;transition:opacity .14s,color .14s}
+.ledger tbody tr:hover .oc-add,.oc-add:focus-visible,.oc-add[aria-expanded="true"]{opacity:1}
+.oc-add:hover{color:var(--ink)}
+.oc-add:focus-visible{outline:2px solid var(--gold-bright);outline-offset:1px}
+
+.menu-oc{position:absolute;top:calc(100% + 5px);left:0;z-index:30;min-width:236px;padding:6px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);display:flex;flex-direction:column;animation:oc-surgir .13s cubic-bezier(.16,1,.3,1)}
+@keyframes oc-surgir{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.menu-oc-grupo{font-family:var(--mono);font-size:9.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--ink-faint);padding:9px 10px 5px}
+.menu-oc > div:first-child .menu-oc-grupo{padding-top:5px}
+.menu-oc-item{display:flex;align-items:center;gap:9px;width:100%;text-align:left;border:none;background:none;padding:7px 10px;border-radius:7px;font-family:var(--body);font-size:13.5px;color:var(--ink);cursor:pointer;transition:background-color .1s}
+.menu-oc-item > i{width:7px;height:7px;border-radius:50%;background:var(--ink-faint);flex:none}
+.menu-oc-item.desconta > i{background:var(--red)}
+.menu-oc-item:hover{background:var(--surface2)}
+.menu-oc-item:focus-visible{outline:2px solid var(--gold-bright);outline-offset:-2px}
+.menu-oc-item.limpar{color:var(--ink-soft);font-size:13px}
+.menu-oc-item.limpar > i{background:none;border:1px solid var(--line-strong)}
+.menu-oc-sep{height:1px;background:var(--line);margin:6px 4px}
+
+/* ---- Coluna Conf.: o sinal de atenção e o botão de conferido ---- */
+.cel-conf{white-space:nowrap}
+.cel-conf .sinal{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:6px;border-radius:50%;background:var(--red-tint);color:var(--red);font-size:11px;font-weight:700;cursor:help;vertical-align:middle}
 
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pos{color:var(--green);font-weight:600}

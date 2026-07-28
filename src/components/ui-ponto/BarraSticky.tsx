@@ -14,8 +14,13 @@ type Props = {
 export function BarraSticky({ esquerda, direita, className }: Props) {
   return (
     <div
+      // O fundo e a borda vêm dos tokens, não de cores fixas do Tailwind: com
+      // `bg-white/95` a barra continuava branca no tema escuro enquanto o texto
+      // dentro dela usava a tinta clara, e os rótulos sumiam. `--bg-a` é o
+      // translúcido de fundo que já existe nos dois temas.
+      style={{ background: "var(--bg-a)", borderColor: "var(--line)" }}
       className={cn(
-        "sticky bottom-0 z-20 -mx-4 mt-4 border-t border-neutral-200 bg-white/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-white/80 sm:-mx-6 sm:px-6",
+        "sticky bottom-0 z-20 -mx-4 mt-4 border-t px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6",
         className,
       )}
     >

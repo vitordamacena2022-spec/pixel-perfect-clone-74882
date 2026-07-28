@@ -7,6 +7,16 @@
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 
+// O mcpPlugin não inicia no Windows (verificado nas versões 0.23.0 e 0.24.0).
+// Ele faz assertContains(projectRoot, resolve(projectRoot, "src/routes")): no
+// Windows o projectRoot chega normalizado com barra normal e o resolve() do Node
+// devolve barra invertida, então o startsWith nunca casa e o Vite aborta antes de
+// subir. Não é questão de configuração — falha por construção nessa plataforma.
+//
+// Como o MCP só é servido pela infra do Lovable (Linux), desligá-lo no Windows
+// permite rodar e testar o projeto localmente sem afetar em nada o publicado.
+const ehWindows = process.platform === "win32";
+
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
@@ -14,6 +24,6 @@ export default defineConfig({
     server: { entry: "server" },
   },
   vite: {
-    plugins: [mcpPlugin()],
+    plugins: ehWindows ? [] : [mcpPlugin()],
   },
 });
