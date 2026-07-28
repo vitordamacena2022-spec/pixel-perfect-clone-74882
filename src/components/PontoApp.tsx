@@ -1455,8 +1455,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 {Object.keys(av.out.dias || {}).length} dia(s) com marcação · total trabalhado <span className="mono">{fmtHM(totalAvulsa)}</span>
               </p>
               {(av.out.obs || []).length > 0 && <div className="banner"><AlertTriangle size={16} color="var(--red)" /><div><strong>Observações da leitura:</strong><br />{av.out.obs.map((o: string, i: number) => <span key={i}>• {o}<br /></span>)}</div></div>}
-              <div style={{ overflowX: "auto", marginTop: 12 }}>
-                <table className="tbl">
+              <div className="tblwrap" style={{ maxHeight: "none" }}>
+                <table className="ledger">
                   <thead><tr><th>Dia</th><th>Manhã</th><th>Tarde</th><th>Extra</th><th>Observações</th></tr></thead>
                   <tbody>
                     {Object.keys(av.out.dias || {}).map(Number).sort((a, b) => a - b).map((d) => {
