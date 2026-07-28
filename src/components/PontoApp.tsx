@@ -233,6 +233,49 @@ function redimensionar(file: File): Promise<{dataUrl: string; b64: string; name:
   });
 }
 
+/* PDF → imagens (uma por página), mesmo pré-processamento das fotos */
+async function pdfParaFotos(file: File, max: number): Promise<{dataUrl: string; b64: string; name: string}[]> {
+  const pdfjs: any = await import("pdfjs-dist");
+  try {
+    const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+    pdfjs.GlobalWorkerOptions.workerSrc = (worker as any).default;
+  } catch { /* usa worker padrão */ }
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  const out: {dataUrl: string; b64: string; name: string}[] = [];
+  const n = Math.min(doc.numPages, Math.max(1, max));
+  for (let p = 1; p <= n; p++) {
+    const page = await doc.getPage(p);
+    const base = page.getViewport({ scale: 1 });
+    const scale = Math.min(3, 2400 / Math.max(base.width, base.height));
+    const vp = page.getViewport({ scale });
+    const c = document.createElement("canvas");
+    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
+    await page.render({ canvas: c, canvasContext: ctx, viewport: vp } as any).promise;
+    try { autoContraste(ctx, c.width, c.height); } catch { /* imagem sem contraste utilizável */ }
+    const dataUrl = c.toDataURL("image/jpeg", 0.9);
+    out.push({ dataUrl, b64: dataUrl.split(",")[1], name: `${file.name} — p.${p}` });
+  }
+  if (!out.length) throw new Error(`O PDF "${file.name}" não tem páginas legíveis.`);
+  return out;
+}
+const ehPDF = (f: File) => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+async function arquivoParaFotos(file: File, max: number) {
+  if (ehPDF(file)) return await pdfParaFotos(file, max);
+  return [await redimensionar(file)];
+}
+/* lê vários arquivos (imagem ou PDF) respeitando o limite de páginas/fotos */
+async function arquivosParaFotos(files: File[], restante: number) {
+  const out: any[] = [];
+  for (const file of files) {
+    if (out.length >= restante) break;
+    const novos = await arquivoParaFotos(file, restante - out.length);
+    out.push(...novos.slice(0, restante - out.length));
+  }
+  return out;
+}
+
 /* ================= FICHA VAZIA ================= */
 const novaFicha = (emp: any): any => {
   const fu = emp?.funcionarios?.[0];
