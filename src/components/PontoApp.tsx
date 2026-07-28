@@ -387,6 +387,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [fichas, setFichas] = useState<any[] | null>(null);
   const [draft, setDraft] = useState<any>(null);
   const [fotos, setFotos] = useState<any[]>([]);
+  // leitura avulsa: lê o cartão sem criar ficha nem gravar nada
+  const [avulsa, setAvulsa] = useState<any>(null);
   const [lendo, setLendo] = useState(false);
   const [erroIA, setErroIA] = useState("");
   const [editEmp, setEditEmp] = useState<any>(null);
