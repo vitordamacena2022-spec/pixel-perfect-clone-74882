@@ -1,0 +1,164 @@
+import type { Page, Route } from "@playwright/test";
+
+/*
+ * Harness de sessão para os testes de ponta a ponta.
+ *
+ * O sistema inteiro fica atrás de login (`src/routes/index.tsx` redireciona para
+ * /login no `beforeLoad`), e não existe credencial de teste. Em vez de forjar o
+ * localStorage — cujo formato interno muda entre versões do supabase-js — nós
+ * interceptamos a resposta do endpoint de login: o app percorre o fluxo real, a
+ * própria biblioteca guarda a sessão do jeito dela, e o redirect acontece igual.
+ *
+ * Nada aqui toca o Supabase de produção. As respostas são fixas, o que também
+ * torna os screenshots de referência determinísticos.
+ */
+
+const EMAIL = "teste@barthribeiro.local";
+const SENHA = "harness-de-teste";
+
+const USUARIO = {
+  id: "00000000-0000-4000-8000-000000000001",
+  aud: "authenticated",
+  role: "authenticated",
+  email: EMAIL,
+  email_confirmed_at: "2026-01-01T00:00:00Z",
+  phone: "",
+  confirmed_at: "2026-01-01T00:00:00Z",
+  last_sign_in_at: "2026-01-01T00:00:00Z",
+  app_metadata: { provider: "email", providers: ["email"] },
+  user_metadata: { nome: "Conta de teste" },
+  identities: [],
+  created_at: "2026-01-01T00:00:00Z",
+  updated_at: "2026-01-01T00:00:00Z",
+  is_anonymous: false,
+};
+
+// JWT bem-formado (3 partes base64url), não assinado — nenhuma verificação
+// acontece no cliente. `exp` distante para a biblioteca não tentar renovar.
+function jwtFalso(): string {
+  const b64 = (o: unknown) =>
+    Buffer.from(JSON.stringify(o))
+      .toString("base64")
+      .replace(/\+/g, "-")
+      .replace(/\//g, "_")
+      .replace(/=+$/, "");
+  const exp = Math.floor(Date.parse("2099-01-01T00:00:00Z") / 1000);
+  return [
+    b64({ alg: "HS256", typ: "JWT" }),
+    b64({ sub: USUARIO.id, email: EMAIL, role: "authenticated", aud: "authenticated", exp, iat: 1_700_000_000 }),
+    "assinatura-falsa-de-teste",
+  ].join(".");
+}
+
+const sessaoFalsa = () => ({
+  access_token: jwtFalso(),
+  token_type: "bearer",
+  expires_in: 3_600_000_000,
+  expires_at: Math.floor(Date.parse("2099-01-01T00:00:00Z") / 1000),
+  refresh_token: "refresh-falso-de-teste",
+  user: USUARIO,
+});
+
+/* --------------------------------------------------------------- fixtures --- */
+
+export const EMPRESA_ID = "10000000-0000-4000-8000-000000000001";
+export const FUNC_ID = "20000000-0000-4000-8000-000000000001";
+
+const EMPRESAS = [
+  {
+    id: EMPRESA_ID,
+    nome: "Aurora Alimentos",
+    cidade: "Cuiabá",
+    uf: "MT",
+    j_sem: 8, j_sex: 8, j_sab: 4, tol: 10,
+    corpus: true, carnaval: false,
+    feriados_extras: [], setores: ["Produção", "Administrativo"],
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+];
+
+const FUNCIONARIOS = [
+  {
+    id: FUNC_ID, empresa_id: EMPRESA_ID, nome: "Alzira Nogueira",
+    j_sem: 8, j_sex: 8, j_sab: 4, tol: 10, salario: 2400,
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+  {
+    id: "20000000-0000-4000-8000-000000000002", empresa_id: EMPRESA_ID, nome: "Benedito Rocha",
+    j_sem: 8, j_sex: 8, j_sab: 0, tol: 10, salario: 3100,
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+];
+
+// O usuário de teste é admin_geral, para as telas de Sistema aparecerem.
+const PERFIS = [
+  { user_id: USUARIO.id, nome: "Conta de teste", admin_geral: true, created_at: "2026-01-01T00:00:00Z" },
+];
+const PERMISSOES = ["rh", "fiscal", "contabil", "arquivos", "sistema"].map((modulo) => ({
+  user_id: USUARIO.id, modulo, papel: "admin_setor",
+}));
+
+const TABELAS: Record<string, unknown[]> = {
+  empresas: EMPRESAS,
+  funcionarios: FUNCIONARIOS,
+  fichas: [],
+  perfis: PERFIS,
+  permissoes: PERMISSOES,
+};
+
+const tabelaDaUrl = (url: string) => url.match(/\/rest\/v1\/([a-z_]+)/i)?.[1] ?? "";
+
+/* ----------------------------------------------------------------- setup --- */
+
+/** Instala as interceptações. Chame ANTES do primeiro `page.goto`. */
+export async function instalarInterceptacoes(page: Page) {
+  await page.route("**/auth/v1/**", async (route: Route) => {
+    const url = route.request().url();
+    const json = (corpo: unknown) =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(corpo) });
+    if (url.includes("/token")) return json(sessaoFalsa());
+    if (url.includes("/user")) return json(USUARIO);
+    if (url.includes("/logout")) return route.fulfill({ status: 204, body: "" });
+    return json({});
+  });
+
+  await page.route("**/rest/v1/**", async (route: Route) => {
+    const req = route.request();
+    const tabela = tabelaDaUrl(req.url());
+    const json = (corpo: unknown, status = 200) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(corpo) });
+
+    if (req.method() === "GET") return json(TABELAS[tabela] ?? []);
+    if (req.method() === "DELETE") return json([], 204);
+
+    // upsert: ecoa o payload com id, que é o que `.select().single()` espera
+    let enviado: Record<string, unknown> = {};
+    try {
+      const bruto = JSON.parse(req.postData() || "{}");
+      enviado = Array.isArray(bruto) ? (bruto[0] ?? {}) : bruto;
+    } catch { /* corpo não-JSON */ }
+    return json({ id: enviado.id ?? "30000000-0000-4000-8000-000000000001", ...enviado });
+  });
+
+  // As server functions de admin e de IA não são alvo destes testes.
+  await page.route("**/_serverFn/**", (route: Route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
+  await page.route("**/storage/v1/**", (route: Route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
+  );
+}
+
+/**
+ * Instala as interceptações e entra pelo formulário real de /login.
+ * Ao voltar, o PontoApp está montado e os dados já carregaram.
+ */
+export async function entrar(page: Page) {
+  await instalarInterceptacoes(page);
+  await page.goto("/login");
+  await page.getByPlaceholder("E-mail").fill(EMAIL);
+  await page.getByPlaceholder("Senha").fill(SENHA);
+  await page.getByRole("button").filter({ hasText: /entrar|acessar/i }).first().click();
+  await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20_000 });
+  await page.getByRole("heading", { level: 2 }).first().waitFor({ timeout: 20_000 });
+}
