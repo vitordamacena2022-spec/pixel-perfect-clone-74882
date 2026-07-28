@@ -1378,9 +1378,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
 
   /* ---------- LANÇAR ---------- */
-  const renderLancar = () => {
-    if (!draft) {
-      const av = avulsa;
+  const abrirAvulsa = () => setAvulsa({ mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(), ano: new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear(), fotos: [], lendo: false, erro: "", out: null });
+  const renderAvulsa = () => {
+    const av = avulsa;
+    if (!av) return null;
       const totalAvulsa = (() => {
         if (!av?.out?.dias) return 0;
         let tot = 0;
@@ -1401,20 +1402,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           setAvulsa((s: any) => ({ ...s, lendo: false, erro: e.message || String(e) }));
         }
       };
-      return (<>
-      <div className="card">
-        <h2>Nova ficha de ponto</h2>
-        <p style={{ color: "var(--ink-soft)", margin: "6px 0 0" }}>Fluxo: identificar → <strong>confirmar jornada</strong> (obrigatório em toda ficha nova) → foto do cartão → leitura por IA → conferência humana → fechar e exportar.</p>
-        <hr className="hr" />
-        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-          {!empresas.length
-            ? <div className="empty"><Building2 size={22} /><p>Cadastre a primeira empresa cliente para começar.</p><button className="btn" onClick={() => setView("empresas")}>Ir para o cadastro</button></div>
-            : <button className="btn" onClick={() => { setDraft(novaFicha(empresas[0])); setFotos([]); setErroIA(""); setFechadaAgora(false); }}><Plus size={14} /> Criar ficha</button>}
-          {!av && <button className="btn ghost" onClick={() => setAvulsa({ mes: new Date().getMonth() === 0 ? 12 : new Date().getMonth(), ano: new Date().getMonth() === 0 ? new Date().getFullYear() - 1 : new Date().getFullYear(), fotos: [], lendo: false, erro: "", out: null })}><Wand2 size={14} /> Leitura avulsa (sem registro)</button>}
-        </div>
-      </div>
-
-      {av && (
+    return (
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h2>Leitura avulsa — sem registro</h2>
@@ -1477,7 +1465,25 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </div>
           )}
         </div>
-      )}
+    );
+  };
+
+
+  const renderLancar = () => {
+    if (!draft) {
+      return (<>
+      <div className="card">
+        <h2>Nova ficha de ponto</h2>
+        <p style={{ color: "var(--ink-soft)", margin: "6px 0 0" }}>Fluxo: identificar → <strong>confirmar jornada</strong> (obrigatório em toda ficha nova) → foto do cartão → leitura por IA → conferência humana → fechar e exportar.</p>
+        <hr className="hr" />
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+          {!empresas.length
+            ? <div className="empty"><Building2 size={22} /><p>Cadastre a primeira empresa cliente para começar.</p><button className="btn" onClick={() => setView("empresas")}>Ir para o cadastro</button></div>
+            : <button className="btn" onClick={() => { setDraft(novaFicha(empresas[0])); setFotos([]); setErroIA(""); setFechadaAgora(false); }}><Plus size={14} /> Criar ficha</button>}
+          {!avulsa && <button className="btn ghost" onClick={abrirAvulsa}><Wand2 size={14} /> Leitura avulsa (sem registro)</button>}
+        </div>
+      </div>
+      {renderAvulsa()}
       </>);
     }
 
@@ -1594,8 +1600,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
     return (<>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, flexWrap: "wrap", gap: 10 }}>
         <button className="btn ghost sm" onClick={() => { setDraft(null); setFotos([]); }}><ChevronLeft size={14} /> Fichas / nova</button>
-        {fechada ? <span className="stamp green">Ponto fechado</span> : pend.length > 0 && temLeitura ? <span className="stamp">Aguardando conferência</span> : null}
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          {!avulsa && <button className="btn ghost sm" onClick={abrirAvulsa}><Wand2 size={14} /> Leitura avulsa</button>}
+          {fechada ? <span className="stamp green">Ponto fechado</span> : pend.length > 0 && temLeitura ? <span className="stamp">Aguardando conferência</span> : null}
+        </div>
+
       </div>
+      {renderAvulsa()}
       <div className="steps" role="list">
         {["Identificação", "Jornada", "Foto + IA", "Conferência", "Fechado"].map((s, i) => (
           <div key={s} role="listitem" className={`step ${passo === i + 1 ? "on" : passo > i + 1 ? "done" : ""}`}><span className="stepn">{i + 1}</span>{s}</div>
