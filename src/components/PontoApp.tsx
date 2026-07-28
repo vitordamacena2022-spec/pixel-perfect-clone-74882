@@ -1464,9 +1464,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
               </div>
               <p className="lbl" style={{ marginTop: 10, textTransform: "none", letterSpacing: 0 }}>Leitura não registrada — para apurar horas, extras e fechar o mês, crie uma ficha.</p>
             </div>
-            </div>
-      )}
-    </>);
+          )}
+        </div>
+
   };
 
 
