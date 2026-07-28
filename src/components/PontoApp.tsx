@@ -9,6 +9,10 @@ import {
   LayoutDashboard, Search, CalendarCheck, Database, FileSpreadsheet, Upload, Download, Wand2, CalendarX, History, Landmark, Percent, Tractor, Key, FolderOpen
 } from "lucide-react";
 import { PONTO_CSS } from "@/lib/ponto/styles";
+// A lista de ocorrências e o conjunto que zera o dia moram em calculo.ts, junto
+// com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
+// fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
+import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia } from "@/lib/ponto/calculo";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
@@ -69,8 +73,6 @@ function holidaysFor(mes: number, ano: number, emp: any) {
   return map;
 }
 const diasNoMes = (m: number, a: number) => new Date(a, m, 0).getDate();
-const OCORRENCIAS = ["", "FALTA (injustificada)", "ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"];
-const OC_ZERA = new Set(["ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"]);
 
 // Minutos da interseção do intervalo [e, s] (em minutos desde 00:00 do dia da entrada,
 // s pode ser > 1440 quando vira a meia-noite) com a faixa noturna 22h–05h.
@@ -363,6 +365,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [buscaFicha, setBuscaFicha] = useState("");
   const [painelVerTodas, setPainelVerTodas] = useState(false);
   const [menuFicha, setMenuFicha] = useState<string | null>(null);
+  // Dia com o menu de ocorrência aberto na grade de conferência.
+  const [menuOc, setMenuOc] = useState<number | null>(null);
+  useEffect(() => {
+    if (menuOc == null) return;
+    const fechar = () => setMenuOc(null);
+    const porTecla = (ev: KeyboardEvent) => { if (ev.key === "Escape") setMenuOc(null); };
+    document.addEventListener("click", fechar);
+    document.addEventListener("keydown", porTecla);
+    return () => {
+      document.removeEventListener("click", fechar);
+      document.removeEventListener("keydown", porTecla);
+    };
+  }, [menuOc]);
   const [fichasEmpAberto, setFichasEmpAberto] = useState<string | null>(null);
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
@@ -1687,7 +1702,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           <div className="tblwrap">
             <table className="ledger">
               <thead><tr>
-                <th>Dia</th><th>Sem</th><th>Ocorrência</th>
+                <th>Dia</th>
                 <th colSpan={2}>Manhã E / S</th><th colSpan={2}>Tarde E / S</th><th colSpan={2}>Extra E / S</th>
                 <th>Trab.</th><th>Prev.</th><th>Saldo</th><th>Conf.</th>
               </tr></thead>
@@ -1698,20 +1713,54 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias);
                   const isPend = ((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito);
                   const cls = fer[d] ? "hol" : wd === 0 ? "dom" : isPend && !dia.ok ? "inc" : isPend && dia.ok ? "okc" : "";
+                  // Os avisos saíram da coluna de ocorrência, onde empilhavam blocos e
+                  // faziam a altura da linha variar. Viram um único sinal na coluna Conf.
+                  const avisos = [
+                    ...(dia.inc || []).map((m: any) => `IA: ${m}`),
+                    ...(c.incompleto ? ["par incompleto — não soma"] : []),
+                    ...(c.suspeito ? ["horário suspeito — confira"] : []),
+                  ];
+                  const nota = c.virada && !c.suspeito ? "vira a meia-noite — saída no dia seguinte" : "";
                   return (
                     <tr key={d} className={cls}>
-                      <td className="num" style={{ fontWeight: 700 }}>{pad2(d)}</td>
-                      <td className="num">{SEM[wd]}</td>
-                      <td style={{ minWidth: 140 }}>
+                      <td className="cel-dia">
+                        <span className="d-num">{pad2(d)}</span>
+                        <span className="d-sem">{SEM[wd]}</span>
                         {fer[d]
-                          ? <span className="chip">FERIADO · {fer[d]}</span>
-                          : <select disabled={fechada} value={dia.oc} onChange={(e) => setDia(d, { oc: e.target.value })} style={{ border: "1px solid var(--line)", borderRadius: 6, padding: "4px 5px", fontSize: 12, background: "var(--surface)", maxWidth: 160 }}>
-                              {OCORRENCIAS.map((o) => <option key={o} value={o}>{o || "—"}</option>)}
-                            </select>}
-                        {dia.inc?.map((m: any, i: number) => <div key={i} className="chip red" style={{ marginTop: 4, display: "block" }}>IA: {m}</div>)}
-                        {c.incompleto && <div className="chip red" style={{ marginTop: 4, display: "block" }}>par incompleto — não soma</div>}
-                        {c.suspeito && <div className="chip red" style={{ marginTop: 4, display: "block" }}>horário suspeito — confira</div>}
-                        {c.virada && !c.suspeito && <div className="chip" style={{ marginTop: 4, display: "block" }}>vira a meia-noite — saída no dia seguinte</div>}
+                          ? <span className="oc fer" title={`Feriado · ${fer[d]}`}><i />feriado</span>
+                          : dia.oc
+                            ? <span className={`oc ${OC_ZERA.has(dia.oc) ? "" : "desconta"}`} title={dia.oc}><i />{rotuloOcorrencia(dia.oc)}</span>
+                            : null}
+                        {nota && <span className="oc nota" title={nota}><i />vira o dia</span>}
+                        {!fechada && !fer[d] && (
+                          <span className="oc-anexo">
+                            <button className="oc-add" aria-label={`Marcar ocorrência no dia ${pad2(d)}`}
+                              aria-expanded={menuOc === d}
+                              onClick={(ev) => { ev.stopPropagation(); setMenuOc(menuOc === d ? null : d); }}>
+                              {dia.oc ? <Pencil size={11} /> : <Plus size={11} />}
+                            </button>
+                            {menuOc === d && (
+                              <div className="menu-oc" onClick={(ev) => ev.stopPropagation()}>
+                                {GRUPOS_OCORRENCIA.map((g) => (
+                                  <div key={g.titulo}>
+                                    <div className="menu-oc-grupo">{g.titulo} · {g.dica}</div>
+                                    {g.itens.map((o) => (
+                                      <button key={o} className={`menu-oc-item ${OC_ZERA.has(o) ? "" : "desconta"}`}
+                                        onClick={() => { setDia(d, { oc: o }); setMenuOc(null); }}>
+                                        <i />{rotuloOcorrencia(o)}
+                                      </button>
+                                    ))}
+                                  </div>
+                                ))}
+                                <div className="menu-oc-sep" />
+                                <button className="menu-oc-item limpar"
+                                  onClick={() => { setDia(d, { oc: "" }); setMenuOc(null); }}>
+                                  <i />Sem ocorrência
+                                </button>
+                              </div>
+                            )}
+                          </span>
+                        )}
                       </td>
                       {["m", "t", "e"].map((k) => [0, 1].map((i) => (
                         <td key={k + i}>
@@ -1725,11 +1774,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       <td className="num">{c.worked ? fmtHM(c.worked) : "—"}</td>
                       <td className="num">{c.prev ? fmtHM(c.prev) : "0:00"}</td>
                       <td className={`num ${c.saldo > 0 ? "pos" : c.saldo < 0 ? "neg" : ""}`}>{fmtHM(c.saldo, true)}</td>
-                      <td>{isPend && !fechada && (
-                        dia.ok
-                          ? <span className="chip grn">✓ ok</span>
-                          : <button className="btn red sm" onClick={() => setDia(d, { ok: true })}>✓ Conferido</button>
-                      )}</td>
+                      <td className="cel-conf">
+                        {avisos.length > 0 && <span className="sinal" title={avisos.join(" · ")}>!</span>}
+                        {isPend && !fechada && (
+                          dia.ok
+                            ? <span className="chip grn">✓ ok</span>
+                            : <button className="btn red sm" onClick={() => setDia(d, { ok: true })}>✓ Conferido</button>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}

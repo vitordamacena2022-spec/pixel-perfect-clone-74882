@@ -10,6 +10,27 @@ export const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS",
 export const OCORRENCIAS = ["", "FALTA (injustificada)", "ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"];
 export const OC_ZERA = new Set(["ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO", "NÃO ADMITIDO", "DESLIGADO"]);
 
+/**
+ * Agrupamento das ocorrências para o menu da grade. Os grupos não são escolha de
+ * layout: saem do efeito real na apuração — quem está em OC_ZERA abona o dia (as
+ * horas previstas vão a zero), quem não está mantém o dia devido e ele vira falta.
+ *
+ * "Fora do contrato" abona igual, mas fica à parte porque a leitura é outra: não
+ * é que o dia foi abonado, é que não havia contrato naquele dia.
+ */
+export const GRUPOS_OCORRENCIA: { titulo: string; dica: string; itens: string[] }[] = [
+  { titulo: "Abona o dia", dica: "não conta como hora devida", itens: ["ATESTADO", "FÉRIAS", "FOLGA", "AFASTADO"] },
+  { titulo: "Desconta o dia", dica: "o dia continua devido", itens: ["FALTA (injustificada)"] },
+  { titulo: "Fora do contrato", dica: "também abona", itens: ["NÃO ADMITIDO", "DESLIGADO"] },
+];
+
+/** "FALTA (injustificada)" → "Falta injustificada", para caber na linha da grade. */
+export function rotuloOcorrencia(oc: string): string {
+  if (!oc) return "";
+  const limpo = oc.replace(/\s*\((.*)\)\s*/, " $1").trim();
+  return limpo.charAt(0) + limpo.slice(1).toLowerCase();
+}
+
 export function parseTime(v: string | null | undefined): number | null {
   if (!v) return null;
   const s = String(v).trim().replace(".", ":").replace("h", ":");
