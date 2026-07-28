@@ -1402,8 +1402,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           setAvulsa((s: any) => ({ ...s, lendo: false, erro: e.message || String(e) }));
         }
       };
-    return (<>
-      
+    return (
         <div className="card">
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
             <h2>Leitura avulsa — sem registro</h2>
@@ -1466,7 +1465,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </div>
           )}
         </div>
-
+    );
   };
 
 
