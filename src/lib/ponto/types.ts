@@ -1,5 +1,17 @@
 export type FeriadoLocal = { dia: number; mes: number; nome: string };
 
+/**
+ * Ocorrência criada pelo escritório para uma empresa específica — o descanso
+ * obrigatório de um caminhoneiro, por exemplo, que não é categoria da CLT mas
+ * também não é falta.
+ *
+ * O efeito é obrigatório porque entra na apuração: "abona" zera as horas
+ * previstas do dia, "desconta" mantém o dia devido e ele vira falta. As
+ * ocorrências da CLT (OCORRENCIAS / OC_ZERA) continuam fixas e valem para todas
+ * as empresas.
+ */
+export type OcorrenciaEmpresa = { nome: string; efeito: "abona" | "desconta" };
+
 export type Funcionario = {
   id: string;
   nome: string;
@@ -23,6 +35,7 @@ export type Empresa = {
   carnaval: boolean;
   feriadosExtras: FeriadoLocal[];
   setores?: string[];
+  ocorrencias?: OcorrenciaEmpresa[];
   funcionarios: Funcionario[];
 };
 

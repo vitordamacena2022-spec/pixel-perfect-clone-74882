@@ -12,7 +12,8 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 // A lista de ocorrências e o conjunto que zera o dia moram em calculo.ts, junto
 // com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
 // fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
-import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia } from "@/lib/ponto/calculo";
+import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona } from "@/lib/ponto/calculo";
+import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
@@ -87,7 +88,7 @@ function noturnoMin(e: number, s: number) {
   return acc;
 }
 
-function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number, diariasMode?: boolean) {
+function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number, diariasMode?: boolean, ocorrenciasEmpresa?: OcorrenciaEmpresa[] | null) {
   let worked = 0, noturno = 0, incompleto = false, virada = false, suspeito = false;
   ["m", "t", "e"].forEach((k) => {
     const p = dia?.[k] || ["", ""];
@@ -101,7 +102,7 @@ function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: numbe
   });
   let prev = 0;
   const oc = dia?.oc || "";
-  if (feriado || OC_ZERA.has(oc)) prev = 0;
+  if (feriado || ocorrenciaAbona(oc, ocorrenciasEmpresa)) prev = 0;
   else if (wd === 0) prev = 0;
   else if (wd === 6) prev = Math.round((jor.sab || 0) * 60);
   else if (wd === 5) prev = Math.round((jor.sex ?? jor.sem) * 60);
@@ -398,15 +399,17 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [cfgAberto, setCfgAberto] = useState(false);
   const [cfgKey, setCfgKey] = useState("");
 
-  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[], setores: [] as string[] });
+  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[], setores: [] as string[], ocorrencias: [] as OcorrenciaEmpresa[] });
   const [empForm, setEmpForm] = useState<any>(empFormVazio());
   const [efDia, setEfDia] = useState(""); const [efMes, setEfMes] = useState(""); const [efNome, setEfNome] = useState("");
   const [novoSetor, setNovoSetor] = useState("");
+  const [novaOc, setNovaOc] = useState<OcorrenciaEmpresa>({ nome: "", efeito: "abona" });
+  const [erroOc, setErroOc] = useState("");
   const [buscaEmp, setBuscaEmp] = useState("");
   const [novaEmpAberta, setNovaEmpAberta] = useState(false);
   const [excluirEmp, setExcluirEmp] = useState<any>(null);
   const [excluirEmpTxt, setExcluirEmpTxt] = useState("");
-  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); }, [editEmp]);
+  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [], ocorrencias: editEmp.ocorrencias || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); setNovaOc({ nome: "", efeito: "abona" }); setErroOc(""); }, [editEmp]);
 
   const prevEmpRef = useRef<any[]>([]);
   const prevFxRef = useRef<any[]>([]);
@@ -521,7 +524,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     for (let d = 1; d <= diasNoMes(fx.mes, fx.ano); d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
       const feriado = !!fer[d];
-      const c = calcDia(fx.dias?.[d] || {}, wd, feriado, fx.jornada, fx.jornada.tol, !!fx.diarias);
+      const c = calcDia(fx.dias?.[d] || {}, wd, feriado, fx.jornada, fx.jornada.tol, !!fx.diarias, emp?.ocorrencias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
       if (c.worked > 0) diasTrab++;
       if (c.saldo > 0) { ex += c.saldo; if (wd === 0 || feriado) ex100 += c.saldo; else ex50 += c.saldo; }
@@ -543,7 +546,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     for (let d = 1; d <= nDias; d++) {
       const wd = new Date(fx.ano, fx.mes - 1, d).getDay();
       const feriado = !!fer[d];
-      const c = calcDia(fx.dias?.[d] || {}, wd, feriado, jor, jor.tol, !!fx.diarias);
+      const c = calcDia(fx.dias?.[d] || {}, wd, feriado, jor, jor.tol, !!fx.diarias, emp?.ocorrencias);
       const isDescanso = wd === 0 || feriado;
       if (isDescanso) diasDescanso++; else diasUteis++;
       if (c.worked > 0) {
@@ -1013,6 +1016,24 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const drawerAberto = novaEmpAberta || !!editEmp;
     const fecharDrawer = () => { setNovaEmpAberta(false); setEditEmp(null); setEmpForm(empFormVazio()); };
     const abrirNova = () => { setEditEmp(null); setEmpForm(empFormVazio()); setNovaEmpAberta(true); };
+    const incluirOcorrencia = () => {
+      const nome = novaOc.nome.trim();
+      if (!nome) return;
+      const igual = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      // Nome da CLT não pode ser recriado: OC_ZERA decide primeiro, então o
+      // cadastro seria ignorado pela apuração e a tela mentiria.
+      if (OCORRENCIAS.some((o) => o && igual(o, nome))) {
+        setErroOc(`"${nome}" já é uma ocorrência da CLT e vale para todas as empresas.`);
+        return;
+      }
+      if ((form.ocorrencias || []).some((o: OcorrenciaEmpresa) => igual(o.nome, nome))) {
+        setErroOc(`Esta empresa já tem uma ocorrência chamada "${nome}".`);
+        return;
+      }
+      setErroOc("");
+      setForm({ ...form, ocorrencias: [...(form.ocorrencias || []), { nome, efeito: novaOc.efeito }] });
+      setNovaOc({ nome: "", efeito: "abona" });
+    };
     const salvar = () => {
       if (!form.nome.trim()) return;
       const e = { ...form, id: form.id || uuid(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
@@ -1257,6 +1278,47 @@ export default function PontoApp(_props: { userEmail?: string }) {
               ))}
             </div>
           </CardRecolhivel>
+
+          <CardRecolhivel
+            titulo={`Ocorrências desta empresa (${(form.ocorrencias || []).length})`}
+            resumo={(form.ocorrencias || []).length
+              ? (form.ocorrencias || []).map((o: OcorrenciaEmpresa) => o.nome).join(" · ")
+              : "Só as da CLT. Crie aqui o que for específico desta empresa."}>
+            <p className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginBottom: 12 }}>
+              As oito ocorrências da CLT valem para todas as empresas e não mudam. Aqui entram as
+              desta empresa — o descanso obrigatório de um caminhoneiro, por exemplo.
+              <strong> O efeito é obrigatório porque entra na apuração.</strong>
+            </p>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "flex-end" }}>
+              <div className="fld" style={{ flex: 1, minWidth: 200 }}>
+                <span className="lbl">Nome da ocorrência</span>
+                <input value={novaOc.nome}
+                  onChange={(e) => setNovaOc({ ...novaOc, nome: e.target.value })}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); incluirOcorrencia(); } }}
+                  placeholder="Ex.: Descanso obrigatório" />
+              </div>
+              <div className="fld" style={{ minWidth: 190 }}>
+                <span className="lbl">Efeito no cálculo</span>
+                <select value={novaOc.efeito}
+                  onChange={(e) => setNovaOc({ ...novaOc, efeito: e.target.value as "abona" | "desconta" })}>
+                  <option value="abona">Abona o dia — não conta como devido</option>
+                  <option value="desconta">Desconta o dia — vira falta</option>
+                </select>
+              </div>
+              <button className="btn ghost sm" onClick={incluirOcorrencia}><Plus size={13} /> Incluir</button>
+            </div>
+            {erroOc && <p className="reason" style={{ marginTop: 8 }}>{erroOc}</p>}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
+              {(form.ocorrencias || []).map((o: OcorrenciaEmpresa, i: number) => (
+                <span key={`${o.nome}-${i}`} className="fer-tag" title={o.efeito === "abona" ? "Abona o dia" : "Desconta o dia"}>
+                  <span className={`oc ${o.efeito === "desconta" ? "desconta" : ""}`} style={{ cursor: "inherit" }}><i /></span>
+                  {o.nome}
+                  <button className="mini-x" aria-label={`Remover ocorrência ${o.nome}`}
+                    onClick={() => setForm({ ...form, ocorrencias: (form.ocorrencias || []).filter((_: OcorrenciaEmpresa, j: number) => j !== i) })}><X size={13} /></button>
+                </span>
+              ))}
+            </div>
+          </CardRecolhivel>
         </div>
       </DrawerLateral>
 
@@ -1453,7 +1515,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       const wd = new Date(f.ano, f.mes - 1, d).getDay();
       const dia = f.dias[d] || {};
       const feriado = !!fer[d];
-      const c = calcDia(dia, wd, feriado, f.jornada, f.jornada.tol, !!f.diarias);
+      const c = calcDia(dia, wd, feriado, f.jornada, f.jornada.tol, !!f.diarias, emp?.ocorrencias);
       tw += c.worked; tp += c.prev; nt += c.noturno;
       if (c.worked > 0) diasTrab++;
       if (c.saldo > 0) { ex += c.saldo; if (wd === 0 || feriado) ex100 += c.saldo; else ex50 += c.saldo; }
@@ -1710,7 +1772,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 {Array.from({ length: nDias }, (_, i) => i + 1).map((d) => {
                   const wd = new Date(f.ano, f.mes - 1, d).getDay();
                   const dia = f.dias[d] || { m: ["", ""], t: ["", ""], e: ["", ""], oc: "", inc: [], ok: false };
-                  const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias);
+                  const c = calcDia(dia, wd, !!fer[d], f.jornada, f.jornada.tol, !!f.diarias, emp?.ocorrencias);
                   const isPend = ((dia.inc?.length || 0) > 0 || c.incompleto || c.suspeito);
                   const cls = fer[d] ? "hol" : wd === 0 ? "dom" : isPend && !dia.ok ? "inc" : isPend && dia.ok ? "okc" : "";
                   // Os avisos saíram da coluna de ocorrência, onde empilhavam blocos e
@@ -1729,7 +1791,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         {fer[d]
                           ? <span className="oc fer" title={`Feriado · ${fer[d]}`}><i />feriado</span>
                           : dia.oc
-                            ? <span className={`oc ${OC_ZERA.has(dia.oc) ? "" : "desconta"}`} title={dia.oc}><i />{rotuloOcorrencia(dia.oc)}</span>
+                            ? <span className={`oc ${ocorrenciaAbona(dia.oc, emp?.ocorrencias) ? "" : "desconta"}`} title={dia.oc}><i />{rotuloOcorrencia(dia.oc)}</span>
                             : null}
                         {nota && <span className="oc nota" title={nota}><i />vira o dia</span>}
                         {!fechada && !fer[d] && (
@@ -1752,6 +1814,18 @@ export default function PontoApp(_props: { userEmail?: string }) {
                                     ))}
                                   </div>
                                 ))}
+                                {(emp?.ocorrencias || []).length > 0 && (
+                                  <div>
+                                    <div className="menu-oc-grupo">Desta empresa</div>
+                                    {(emp?.ocorrencias || []).map((o: OcorrenciaEmpresa) => (
+                                      <button key={o.nome} className={`menu-oc-item ${o.efeito === "desconta" ? "desconta" : ""}`}
+                                        title={o.efeito === "abona" ? "Abona o dia" : "Desconta o dia"}
+                                        onClick={() => { setDia(d, { oc: o.nome }); setMenuOc(null); }}>
+                                        <i />{o.nome}
+                                      </button>
+                                    ))}
+                                  </div>
+                                )}
                                 <div className="menu-oc-sep" />
                                 <button className="menu-oc-item limpar"
                                   onClick={() => { setDia(d, { oc: "" }); setMenuOc(null); }}>

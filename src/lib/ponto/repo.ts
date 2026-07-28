@@ -45,6 +45,9 @@ function empresaFromRow(e: any, funcs: any[] = []): Empresa {
     carnaval: !!e.carnaval,
     feriadosExtras: Array.isArray(e.feriados_extras) ? e.feriados_extras : [],
     setores: Array.isArray(e.setores) ? e.setores : [],
+    // Enquanto a coluna não existir no banco, `e.ocorrencias` vem undefined e a
+    // empresa fica só com as ocorrências da CLT — sem quebrar nada.
+    ocorrencias: Array.isArray(e.ocorrencias) ? e.ocorrencias : [],
     funcionarios: funcs
       .filter((f) => f.empresa_id === e.id)
       .map(funcFromRow)
@@ -76,6 +79,7 @@ export async function upsertEmpresa(e: Empresa): Promise<Empresa> {
     corpus: e.corpus, carnaval: e.carnaval,
     feriados_extras: e.feriadosExtras,
     setores: e.setores || [],
+    ocorrencias: e.ocorrencias || [],
   };
   if (isUuid(e.id)) payload.id = e.id;
   const { data, error } = await supabase.from("empresas").upsert(payload).select().single();

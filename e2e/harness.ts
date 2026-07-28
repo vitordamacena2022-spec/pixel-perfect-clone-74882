@@ -73,6 +73,8 @@ const EMPRESAS = [
     j_sem: 8, j_sex: 8, j_sab: 4, tol: 10,
     corpus: true, carnaval: false,
     feriados_extras: [], setores: ["Produção", "Administrativo"],
+    // Ocorrência própria desta empresa, além das oito da CLT.
+    ocorrencias: [{ nome: "Descanso obrigatório", efeito: "abona" }],
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   },
 ];

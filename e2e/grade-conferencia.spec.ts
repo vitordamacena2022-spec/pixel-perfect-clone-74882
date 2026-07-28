@@ -59,9 +59,10 @@ test("o menu de ocorrência agrupa pelo efeito e marca o dia", async ({ page }) 
 
   const menu = page.locator(".menu-oc");
   await expect(menu).toBeVisible();
-  await expect(menu.locator(".menu-oc-grupo")).toHaveCount(3);
+  // Os três grupos da CLT. A empresa da fixture acrescenta o dela, testado à parte.
   await expect(menu).toContainText("Abona o dia");
   await expect(menu).toContainText("Desconta o dia");
+  await expect(menu).toContainText("Fora do contrato");
 
   await menu.getByRole("button", { name: "Férias", exact: true }).click();
   await expect(menu).toBeHidden();
@@ -141,6 +142,50 @@ test("a barra de totais continua legível no tema escuro", async ({ page }) => {
 
   expect(r, "a barra sticky precisa existir na tela").not.toBeNull();
   expect(r!.razao, `contraste do rótulo na barra: ${r!.razao.toFixed(2)}:1`).toBeGreaterThan(4.5);
+});
+
+test("a ocorrência da empresa aparece no menu e abona o dia", async ({ page }) => {
+  await entrar(page);
+  await abrirGrade(page);
+
+  const primeira = page.locator("table.ledger tbody tr").first();
+  await primeira.hover();
+  await primeira.locator(".oc-add").click();
+
+  const menu = page.locator(".menu-oc");
+  await expect(menu).toContainText("Desta empresa");
+  await menu.getByRole("button", { name: "Descanso obrigatório" }).click();
+
+  await expect(primeira.locator(".oc")).toHaveText("Descanso obrigatório");
+  // efeito "abona": as horas previstas do dia vão a zero
+  await expect(primeira.locator("td").nth(8)).toHaveText("0:00");
+});
+
+test("cadastrar ocorrência na empresa recusa nome da CLT e nome repetido", async ({ page }) => {
+  await entrar(page);
+  await page.getByRole("navigation").getByRole("button", { name: "Empresas", exact: true }).first().click();
+  // O card da empresa é recolhível; o editor abre pelo botão "Editar empresa".
+  await page.getByRole("button", { name: /aurora alimentos/i }).first().click();
+  await page.getByRole("button", { name: /editar empresa/i }).first().click();
+
+  await page.getByRole("button", { name: /ocorrências desta empresa/i }).click();
+  const nome = page.getByPlaceholder("Ex.: Descanso obrigatório");
+
+  // nome da CLT é recusado: OC_ZERA decide primeiro e o cadastro seria ignorado
+  await nome.fill("FÉRIAS");
+  await page.getByRole("button", { name: "Incluir" }).last().click();
+  await expect(page.getByText(/já é uma ocorrência da CLT/i)).toBeVisible();
+
+  // nome já cadastrado nesta empresa também
+  await nome.fill("Descanso obrigatório");
+  await page.getByRole("button", { name: "Incluir" }).last().click();
+  await expect(page.getByText(/já tem uma ocorrência chamada/i)).toBeVisible();
+
+  // nome novo entra
+  await nome.fill("Sobreaviso");
+  await page.getByRole("button", { name: "Incluir" }).last().click();
+  await expect(page.getByText(/já tem uma ocorrência chamada/i)).toBeHidden();
+  await expect(page.getByTitle("Abona o dia").filter({ hasText: "Sobreaviso" })).toBeVisible();
 });
 
 test("Esc fecha o menu sem marcar nada", async ({ page }) => {

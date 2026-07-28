@@ -25,7 +25,8 @@ const empEq = (a: Empresa, b: Empresa) =>
   a.jSem === b.jSem && a.jSex === b.jSex && a.jSab === b.jSab && a.tol === b.tol &&
   a.corpus === b.corpus && a.carnaval === b.carnaval &&
   JSON.stringify(a.feriadosExtras) === JSON.stringify(b.feriadosExtras) &&
-  JSON.stringify(a.setores || []) === JSON.stringify(b.setores || []);
+  JSON.stringify(a.setores || []) === JSON.stringify(b.setores || []) &&
+  JSON.stringify(a.ocorrencias || []) === JSON.stringify(b.ocorrencias || []);
 
 const funcEq = (a: Funcionario, b: Funcionario) =>
   a.nome === b.nome && a.jSem === b.jSem && a.jSex === b.jSex && a.jSab === b.jSab && a.tol === b.tol &&

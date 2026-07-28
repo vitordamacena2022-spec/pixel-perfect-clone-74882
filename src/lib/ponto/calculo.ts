@@ -1,4 +1,4 @@
-import type { Dia, Empresa, Jornada } from "./types";
+import type { Dia, Empresa, Jornada, OcorrenciaEmpresa } from "./types";
 
 export const pad2 = (n: number) => String(n).padStart(2, "0");
 export const MESES = [
@@ -29,6 +29,25 @@ export function rotuloOcorrencia(oc: string): string {
   if (!oc) return "";
   const limpo = oc.replace(/\s*\((.*)\)\s*/, " $1").trim();
   return limpo.charAt(0) + limpo.slice(1).toLowerCase();
+}
+
+/**
+ * A ocorrência abona o dia (zera as horas previstas)?
+ *
+ * As da CLT decidem primeiro e não podem ser sobrescritas por cadastro da
+ * empresa: se alguém criar uma ocorrência chamada "FÉRIAS" com efeito
+ * "desconta", FÉRIAS continua abonando. Sem essa precedência, um cadastro
+ * errado mudaria a apuração de todas as fichas antigas que usam o nome.
+ *
+ * Ocorrência desconhecida (nome que não é da CLT nem está no cadastro da
+ * empresa — típico de ficha antiga cuja ocorrência foi removida depois) não
+ * abona: o dia continua devido, que é o comportamento conservador.
+ */
+export function ocorrenciaAbona(oc: string, ocorrenciasEmpresa?: OcorrenciaEmpresa[] | null): boolean {
+  if (!oc) return false;
+  if (OC_ZERA.has(oc)) return true;
+  if (OCORRENCIAS.includes(oc)) return false; // CLT que não abona, como FALTA
+  return (ocorrenciasEmpresa || []).find((o) => o.nome === oc)?.efeito === "abona";
 }
 
 export function parseTime(v: string | null | undefined): number | null {
@@ -92,7 +111,14 @@ export function noturnoMin(e: number, s: number): number {
   return acc;
 }
 
-export function calcDia(dia: Dia, wd: number, feriado: boolean, jor: Jornada, tolMin: number) {
+/**
+ * `ocorrenciasEmpresa` é opcional de propósito: omitir mantém exatamente o
+ * comportamento anterior, quando só existiam as ocorrências da CLT.
+ */
+export function calcDia(
+  dia: Dia, wd: number, feriado: boolean, jor: Jornada, tolMin: number,
+  ocorrenciasEmpresa?: OcorrenciaEmpresa[] | null,
+) {
   let worked = 0, incompleto = false;
   (["m", "t", "e"] as const).forEach((k) => {
     const p = dia?.[k] || ["", ""];
@@ -102,7 +128,7 @@ export function calcDia(dia: Dia, wd: number, feriado: boolean, jor: Jornada, to
   });
   let prev = 0;
   const oc = dia?.oc || "";
-  if (feriado || OC_ZERA.has(oc)) prev = 0;
+  if (feriado || ocorrenciaAbona(oc, ocorrenciasEmpresa)) prev = 0;
   else if (wd === 0) prev = 0;
   else if (wd === 6) prev = Math.round((jor.sab || 0) * 60);
   else if (wd === 5) prev = Math.round((jor.sex ?? jor.sem) * 60);
