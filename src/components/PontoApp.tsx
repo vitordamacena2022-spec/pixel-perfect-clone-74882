@@ -441,7 +441,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
   const [avisoBackup, setAvisoBackup] = useState("");
-  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios">("geral");
+  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios" | "folha">("usuarios");
+  const [rubricas, setRubricas] = useState<Rubrica[]>(() => rubricasPadrao());
+  const [novaRub, setNovaRub] = useState<{ nome: string; efeito: "abona" | "desconta" }>({ nome: "", efeito: "abona" });
+  const [erroRub, setErroRub] = useState("");
+  useEffect(() => { const l = carregarRubricas(); aplicarRubricas(l); setRubricas(l); }, []);
+  const gravarRubricas = (l: Rubrica[]) => { setRubricas(l); salvarRubricas(l); };
 
   const [rapido, setRapido] = useState<any>(null);
   const [msgRapido, setMsgRapido] = useState("");
