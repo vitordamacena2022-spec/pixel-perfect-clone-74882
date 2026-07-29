@@ -13,6 +13,7 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 // com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
 // fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
 import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona } from "@/lib/ponto/calculo";
+import { carregarRubricas, salvarRubricas, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
@@ -441,7 +442,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
   const [avisoBackup, setAvisoBackup] = useState("");
-  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios">("geral");
+  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios" | "folha">("usuarios");
+  const [rubricas, setRubricas] = useState<Rubrica[]>(() => rubricasPadrao());
+  const [novaRub, setNovaRub] = useState<{ nome: string; efeito: "abona" | "desconta" }>({ nome: "", efeito: "abona" });
+  const [erroRub, setErroRub] = useState("");
+  useEffect(() => { const l = carregarRubricas(); aplicarRubricas(l); setRubricas(l); }, []);
+  const gravarRubricas = (l: Rubrica[]) => { setRubricas(l); salvarRubricas(l); };
 
   const [rapido, setRapido] = useState<any>(null);
   const [msgRapido, setMsgRapido] = useState("");
@@ -1909,7 +1915,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="grid g3" style={{ marginTop: 12, alignItems: "end" }}>
                 <div className="fld"><span className="lbl">Ocorrência</span>
                   <select value={ocorLote.oc} onChange={(ev) => setOcorLote({ ...ocorLote, oc: ev.target.value })}>
-                    {OCORRENCIAS.filter(Boolean).map((o) => <option key={o}>{o}</option>)}
+                    {rubricas.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
                   </select></div>
                 <div className="fld"><span className="lbl">Do dia</span><input className="tin" style={{ width: 90 }} type="number" min={1} max={nDias} value={ocorLote.de} onChange={(ev) => setOcorLote({ ...ocorLote, de: ev.target.value })} /></div>
                 <div className="fld"><span className="lbl">Até o dia</span><input className="tin" style={{ width: 90 }} type="number" min={1} max={nDias} value={ocorLote.ate} onChange={(ev) => setOcorLote({ ...ocorLote, ate: ev.target.value })} /></div>
@@ -1964,17 +1970,21 @@ export default function PontoApp(_props: { userEmail?: string }) {
                             </button>
                             {menuOc === d && (
                               <div className="menu-oc" onClick={(ev) => ev.stopPropagation()}>
-                                {GRUPOS_OCORRENCIA.map((g) => (
+                                {[
+                                  { titulo: "Abona o dia", dica: "não conta como hora devida", itens: rubricas.filter((r) => r.efeito === "abona") },
+                                  { titulo: "Desconta o dia", dica: "o dia continua devido", itens: rubricas.filter((r) => r.efeito === "desconta") },
+                                ].filter((g) => g.itens.length > 0).map((g) => (
                                   <div key={g.titulo}>
                                     <div className="menu-oc-grupo">{g.titulo} · {g.dica}</div>
-                                    {g.itens.map((o) => (
-                                      <button key={o} className={`menu-oc-item ${OC_ZERA.has(o) ? "" : "desconta"}`}
-                                        onClick={() => { setDia(d, { oc: o }); setMenuOc(null); }}>
-                                        <i />{rotuloOcorrencia(o)}
+                                    {g.itens.map((r) => (
+                                      <button key={r.id} className={`menu-oc-item ${r.efeito === "abona" ? "" : "desconta"}`}
+                                        onClick={() => { setDia(d, { oc: r.id }); setMenuOc(null); }}>
+                                        <i />{rotuloOcorrencia(r.id)}
                                       </button>
                                     ))}
                                   </div>
                                 ))}
+
                                 {(emp?.ocorrencias || []).length > 0 && (
                                   <div>
                                     <div className="menu-oc-grupo">Desta empresa</div>
@@ -3000,44 +3010,113 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const renderConfig = () => {
     const salvarChave = () => { stSet("cp_ak", cfgKey.trim()); setCfgAberto(true); setTimeout(() => setCfgAberto(false), 2000); };
     const limparChave = () => { setCfgKey(""); stSet("cp_ak", ""); };
-    const tabs: { key: "geral" | "backup" | "usuarios"; label: string }[] = [
-      { key: "geral", label: "Geral" },
-      { key: "backup", label: "Backup e dados" },
+    const tabs: { key: "geral" | "backup" | "usuarios" | "folha"; label: string }[] = [
       ...(isAdminGeral ? [{ key: "usuarios" as const, label: "Usuários" }] : []),
+      { key: "folha", label: "Folha · rubricas" },
+      { key: "backup", label: "Backup e dados" },
+      { key: "geral", label: "Avançado" },
     ];
+    const abaAtual = tabs.some((t) => t.key === cfgTab) ? cfgTab : tabs[0].key;
+
+    const incluirRubrica = () => {
+      const nome = novaRub.nome.trim();
+      if (!nome) return;
+      if (rubricas.some((r) => r.nome.toLowerCase() === nome.toLowerCase())) {
+        setErroRub(`Já existe uma rubrica chamada "${nome}".`); return;
+      }
+      setErroRub("");
+      gravarRubricas([...rubricas, { id: novaRubricaId(), nome, efeito: novaRub.efeito, clt: false }]);
+      setNovaRub({ nome: "", efeito: "abona" });
+    };
+
     return (
       <div>
         <div className="tabs" role="tablist" style={{ display: "flex", gap: 6, marginBottom: 14, borderBottom: "1px solid var(--line)" }}>
           {tabs.map((t) => (
-            <button key={t.key} role="tab" aria-selected={cfgTab === t.key}
-              className={`btn ghost ${cfgTab === t.key ? "primary" : ""}`}
-              style={{ borderRadius: 0, borderBottom: cfgTab === t.key ? "2px solid var(--accent)" : "2px solid transparent" }}
+            <button key={t.key} role="tab" aria-selected={abaAtual === t.key}
+              className={`btn ghost ${abaAtual === t.key ? "primary" : ""}`}
+              style={{ borderRadius: 0, borderBottom: abaAtual === t.key ? "2px solid var(--accent)" : "2px solid transparent" }}
               onClick={() => setCfgTab(t.key)}>{t.label}</button>
           ))}
         </div>
-        {cfgTab === "geral" && (
+        {abaAtual === "folha" && (
           <div className="card">
-            <h2>Chave da API Anthropic</h2>
-            <p className="lbl" style={{ marginTop: 4 }}>Necessária para a leitura de cartão por IA · guardada apenas neste navegador</p>
+            <h2>Rubricas de justificativa</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>Valem para todas as empresas · renomeie, inclua ou remova · quem <strong>abona</strong> zera as horas previstas do dia, quem <strong>desconta</strong> mantém o dia devido</p>
             <hr className="hr" />
-            <div className="fld">
-              <span className="lbl">Chave (sk-ant-...)</span>
-              <input type="password" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} placeholder="sk-ant-api03-..." autoComplete="off" />
+            <div className="tblwrap">
+              <table className="ledger">
+                <thead><tr><th style={{ width: "55%" }}>Rubrica</th><th>Efeito na apuração</th><th style={{ width: 60 }}></th></tr></thead>
+                <tbody>
+                  {rubricas.map((r, i) => (
+                    <tr key={r.id}>
+                      <td>
+                        <input value={r.nome}
+                          onChange={(e) => gravarRubricas(rubricas.map((x, j) => j === i ? { ...x, nome: e.target.value } : x))} />
+                      </td>
+                      <td>
+                        <select value={r.efeito}
+                          onChange={(e) => gravarRubricas(rubricas.map((x, j) => j === i ? { ...x, efeito: e.target.value as "abona" | "desconta" } : x))}>
+                          <option value="abona">Abona o dia</option>
+                          <option value="desconta">Desconta o dia</option>
+                        </select>
+                      </td>
+                      <td style={{ textAlign: "right" }}>
+                        <button className="btn ghost" title={`Remover ${r.nome}`}
+                          onClick={() => gravarRubricas(rubricas.filter((_, j) => j !== i))}><Trash2 size={13} /></button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
-              <button className="btn" onClick={salvarChave}><CheckCircle2 size={14} /> Salvar chave</button>
-              <button className="btn ghost" onClick={limparChave}><Trash2 size={14} /> Remover</button>
-              {cfgAberto && <span className="chip grn">salva</span>}
+            <hr className="hr" />
+            <div className="grid g3" style={{ alignItems: "end" }}>
+              <div className="fld"><span className="lbl">Nova rubrica</span>
+                <input value={novaRub.nome} placeholder="ex.: LICENÇA NOJO"
+                  onChange={(e) => { setNovaRub({ ...novaRub, nome: e.target.value }); setErroRub(""); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") incluirRubrica(); }} /></div>
+              <div className="fld"><span className="lbl">Efeito</span>
+                <select value={novaRub.efeito} onChange={(e) => setNovaRub({ ...novaRub, efeito: e.target.value as any })}>
+                  <option value="abona">Abona o dia</option>
+                  <option value="desconta">Desconta o dia</option>
+                </select></div>
+              <div><button className="btn" onClick={incluirRubrica}><Plus size={14} /> Incluir</button></div>
             </div>
-            <div className="banner info" style={{ marginTop: 18 }}>
+            {erroRub && <div className="banner warn" style={{ marginTop: 12 }}><div>{erroRub}</div></div>}
+            <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+              <button className="btn ghost" onClick={() => { const p = rubricasPadrao(); gravarRubricas(p); setErroRub(""); }}>Restaurar padrão CLT</button>
+            </div>
+            <div className="banner info" style={{ marginTop: 16 }}>
               <Key size={16} color="var(--accent-ink)" />
-              <div>A chave fica apenas em <strong>localStorage</strong> deste navegador — nunca sai daqui a não ser nas requisições diretas ao endpoint da Anthropic. Para produção, mova para um servidor seguro.</div>
+              <div>Fichas já lançadas continuam apontando para a mesma rubrica — renomear muda só o rótulo. Remover uma rubrica usada em fichas antigas faz o dia voltar a ser devido.</div>
             </div>
           </div>
         )}
-        {cfgTab === "backup" && renderBackup()}
-        {cfgTab === "usuarios" && isAdminGeral && <UsuariosAdmin />}
+        {abaAtual === "geral" && (
+          <div className="card">
+            <h2>Avançado</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>Configurações técnicas · raramente usadas</p>
+            <hr className="hr" />
+            <details>
+              <summary style={{ cursor: "pointer", fontWeight: 600 }}>Chave da API Anthropic (opcional)</summary>
+              <p className="lbl" style={{ marginTop: 8 }}>Só necessária para leitura de cartão pela API direta da Anthropic · guardada apenas neste navegador</p>
+              <div className="fld" style={{ marginTop: 10 }}>
+                <span className="lbl">Chave (sk-ant-...)</span>
+                <input type="password" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} placeholder="sk-ant-api03-..." autoComplete="off" />
+              </div>
+              <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
+                <button className="btn ghost" onClick={salvarChave}><CheckCircle2 size={14} /> Salvar chave</button>
+                <button className="btn ghost" onClick={limparChave}><Trash2 size={14} /> Remover</button>
+                {cfgAberto && <span className="chip grn">salva</span>}
+              </div>
+            </details>
+          </div>
+        )}
+        {abaAtual === "backup" && renderBackup()}
+        {abaAtual === "usuarios" && isAdminGeral && <UsuariosAdmin />}
       </div>
+
     );
   };
 
