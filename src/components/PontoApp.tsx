@@ -964,7 +964,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ]},
     ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
-      ["fechamento", "Fechamento do mês", CalendarCheck],
+      
       ["recibos", "Recibos", Receipt],
       ["empresas", "Empresas", Building2],
       ["arquivos", "Arquivos", FolderOpen],
@@ -1582,6 +1582,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
       </div>
       {renderAvulsa()}
+      {renderFechamento()}
       </>);
     }
 
@@ -2292,7 +2293,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       <div className="card">
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h2>Situação por empresa</h2>
+            <h2>Fechamento do mês</h2>
             <p className="lbl" style={{ marginTop: 4 }}>{empresas.length ? `${completas} de ${linhas.length} empresa(s) completa(s) em ${MESES[mes - 1]}/${ano}` : "Cadastre empresas para acompanhar o fechamento"}</p>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
@@ -2328,7 +2329,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 {aberto && (
                   <div className="gav-body">
                     <div className="lbl">{fech.length} de {fs.length} ficha(s) fechada(s){rasc > 0 ? ` · ${rasc} rascunho(s)` : ""}</div>
-                    <div className="prog"><div className="prog-fill" style={{ width: fs.length ? `${Math.min(100, (fech.length / fs.length) * 100)}%` : "0%" }} /></div>
+                    
                     {pend.length > 0 && (
                       <>
                         <div className="lbl" style={{ marginTop: 12 }}>Funcionários pendentes ({pend.length})</div>
@@ -2481,7 +2482,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button className="btn" onClick={() => setView("lancar")}><Camera size={14} /> Lançar ponto</button>
             <button className="btn ghost" onClick={() => setView("recibos")}><Receipt size={14} /> Emitir recibo</button>
-            <button className="btn ghost" onClick={() => setView("fechamento")}><CalendarCheck size={14} /> Fechar mês</button>
+            <button className="btn ghost" onClick={() => setView("lancar")}><CalendarCheck size={14} /> Fechar mês</button>
           </div>
         </div>
         <div className="searchbar" style={{ marginTop: 14 }}>
@@ -3153,7 +3154,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {(view === "painel" || view === "fichas") && renderPainel()}
           {view === "empresas" && renderEmpresas()}
           {view === "lancar" && renderLancar()}
-          {view === "fechamento" && renderFechamento()}
+          {view === "fechamento" && renderLancar()}
           {view === "extrato" && renderExtrato()}
           {view === "recibos" && renderRecibos()}
           {view === "dsr" && renderDSR()}
