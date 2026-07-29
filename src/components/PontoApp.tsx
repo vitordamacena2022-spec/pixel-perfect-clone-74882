@@ -2491,10 +2491,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
         <hr className="hr" />
         <div className="grid g4">
-          <div className="stat"><span className="lbl">Empresas</span><div className="hero-num">{empresas.length}</div><div className="sub">{nFunc} funcionário(s) no gaveteiro</div></div>
-          <div className="stat"><span className="lbl">Fichas fechadas</span><div className="hero-num">{fechadas.length}</div><div className="sub">{fechadasMes} na competência atual</div></div>
-          <div className="stat"><span className="lbl">Extras no mês</span><div className={`hero-num ${(() => { let ex = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => ex += totaisDe(f).ex); return ex > 0 ? "pos" : ""; })()}`}>{(() => { let ex = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => ex += totaisDe(f).ex); return fmtHM(ex); })()}</div><div className="sub">fichas fechadas do mês</div></div>
-          <div className="stat"><span className="lbl">Faltas no mês</span><div className={`hero-num ${(() => { let fa = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => fa += totaisDe(f).fa); return fa > 0 ? "neg" : ""; })()}`}>{(() => { let fa = 0; fechadas.filter((f: any) => f.mes === mesAtu && f.ano === anoAtu).forEach((f: any) => fa += totaisDe(f).fa); return fmtHM(fa); })()}</div><div className="sub">sem compensar com extras</div></div>
+          <div className="stat"><span className="lbl">Empresas</span><div className="hero-num">{empresas.length}</div><div className="sub">cadastradas no sistema</div></div>
+          <div className="stat"><span className="lbl">Funcionários</span><div className="hero-num">{nFunc}</div><div className="sub">no gaveteiro geral</div></div>
+          <div className="stat"><span className="lbl">Fichas abertas</span><div className={`hero-num ${abertasMes > 0 ? "pos" : ""}`}>{abertasMes}</div><div className="sub">{MESES[mesAtu - 1]}/{anoAtu}</div></div>
+          <div className="stat"><span className="lbl">Fichas fechadas</span><div className="hero-num">{fechadasMes}</div><div className="sub">{fechadas.length} no arquivo total</div></div>
         </div>
       </div>
 
