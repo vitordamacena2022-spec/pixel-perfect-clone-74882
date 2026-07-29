@@ -26,6 +26,7 @@ export type Database = {
           j_sem: number
           j_sex: number
           nome: string
+          ocorrencias: Json
           setores: Json
           tol: number
           uf: string
@@ -42,6 +43,7 @@ export type Database = {
           j_sem?: number
           j_sex?: number
           nome: string
+          ocorrencias?: Json
           setores?: Json
           tol?: number
           uf?: string
@@ -58,6 +60,7 @@ export type Database = {
           j_sem?: number
           j_sex?: number
           nome?: string
+          ocorrencias?: Json
           setores?: Json
           tol?: number
           uf?: string

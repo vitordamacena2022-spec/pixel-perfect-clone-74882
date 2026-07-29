@@ -968,8 +968,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["rural", "Rural", Tractor, { travado: true }],
     ]},
     { setor: "Sistema", itens: [
-      ["usuarios", "Usuários", UserCog, { cfgTab: "usuarios" }],
-      ["backup", "Backup e dados", Database, { cfgTab: "backup" }],
       ["config", "Configurações", Key],
     ]},
 
@@ -1007,11 +1005,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </span>
         <ChevronDown size={15} className="brand-txt acct-caret" aria-hidden="true" />
       </button>
-      <nav className="nav-list" aria-label="Módulos">
+      <nav className="nav-list" aria-label="Módulos" style={{ display: "flex", flexDirection: "column" }}>
         {NAV.map(({ setor, itens, collapsible }: any, si: number) => {
           const aberto = collapsible ? emBreveAberto : true;
+          const noRodape = setor === "Sistema";
           return (
-            <div key={setor || `s${si}`} className="nav-sector" role="group" aria-label={setor || undefined}>
+            <div key={setor || `s${si}`} className="nav-sector" role="group" aria-label={setor || undefined} style={noRodape ? { marginTop: "auto" } : undefined}>
               {setor ? (
                 collapsible ? (
                   <button
