@@ -2302,32 +2302,54 @@ export default function PontoApp(_props: { userEmail?: string }) {
           </div>
         </div>
         {!empresas.length && <div className="empty"><Building2 size={22} /><p>Nenhuma empresa no gaveteiro ainda.</p></div>}
-        {linhas.map(({ e, fs, fech, pend, rasc }: any) => (
-          <div key={e.id} className="gav">
-            <div className="gav-head" style={{ cursor: "default", alignItems: "flex-start" }}>
-              <div style={{ flex: 1, minWidth: 230 }}>
-                <strong>{e.nome}</strong>
-                <div className="lbl" style={{ marginTop: 3 }}>{fech.length} de {fs.length} ficha(s) fechada(s){rasc > 0 ? ` · ${rasc} rascunho(s)` : ""}</div>
-                <div className="prog"><div className="prog-fill" style={{ width: fs.length ? `${Math.min(100, (fech.length / fs.length) * 100)}%` : "0%" }} /></div>
-                {pend.length > 0 && (
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
-                    {pend.map((fu: any) => (
-                      <button key={fu.id} className="chip red" style={{ cursor: "pointer" }} title={`Lançar o ponto de ${fu.nome} em ${MESES[mes - 1]}/${ano}`}
-                        onClick={() => abrirLancamento(e, fu, mes, ano)}>+ {fu.nome}</button>
-                    ))}
+        <div style={{ display: "grid", gap: 10, marginTop: 14 }}>
+          {linhas.map(({ e, fs, fech, pend, rasc }: any) => {
+            const aberto = !!fechExp[e.id];
+            return (
+              <div key={e.id} className="gav" style={{ marginTop: 0, borderColor: aberto ? "var(--line-strong)" : "var(--line)" }}>
+                <div
+                  className="gav-head"
+                  role="button"
+                  tabIndex={0}
+                  aria-expanded={aberto}
+                  onClick={() => setFechExp((s: any) => ({ ...s, [e.id]: !s[e.id] }))}
+                  onKeyDown={(ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); setFechExp((s: any) => ({ ...s, [e.id]: !s[e.id] })); } }}
+                >
+                  <div style={{ flex: 1, minWidth: 200 }}><strong>{e.nome}</strong></div>
+                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+                    {fs.length === 0 ? <span className="chip">sem funcionários</span>
+                      : pend.length === 0 ? <span className="stamp green" style={{ fontSize: 10, padding: "5px 11px" }}>Completo</span>
+                      : fech.length > 0 ? <span className="chip">parcial</span>
+                      : <span className="chip red">não iniciado</span>}
+                    <ChevronDown size={16} style={{ transform: aberto ? "rotate(180deg)" : "none", transition: "transform .15s", opacity: .7 }} aria-hidden="true" />
+                  </div>
+                </div>
+                {aberto && (
+                  <div className="gav-body">
+                    <div className="lbl">{fech.length} de {fs.length} ficha(s) fechada(s){rasc > 0 ? ` · ${rasc} rascunho(s)` : ""}</div>
+                    <div className="prog"><div className="prog-fill" style={{ width: fs.length ? `${Math.min(100, (fech.length / fs.length) * 100)}%` : "0%" }} /></div>
+                    {pend.length > 0 && (
+                      <>
+                        <div className="lbl" style={{ marginTop: 12 }}>Funcionários pendentes ({pend.length})</div>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                          {pend.map((fu: any) => (
+                            <button key={fu.id} className="chip red" style={{ cursor: "pointer" }} title={`Lançar o ponto de ${fu.nome} em ${MESES[mes - 1]}/${ano}`}
+                              onClick={() => abrirLancamento(e, fu, mes, ano)}>+ {fu.nome}</button>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {fech.length > 0 && (
+                      <div style={{ marginTop: 14 }}>
+                        <button className="btn ghost sm" title="Planilha única" onClick={() => exportResumoMes(e, fech, mes, ano)}><FileSpreadsheet size={13} /> Resumo</button>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
-              <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                {fs.length === 0 ? <span className="chip">sem funcionários</span>
-                  : pend.length === 0 ? <span className="stamp green" style={{ fontSize: 10, padding: "5px 11px" }}>Completo</span>
-                  : fech.length > 0 ? <span className="chip">parcial</span>
-                  : <span className="chip red">não iniciado</span>}
-                {fech.length > 0 && <button className="btn ghost sm" title="Planilha única" onClick={() => exportResumoMes(e, fech, mes, ano)}><FileSpreadsheet size={13} /> Resumo</button>}
-              </div>
-            </div>
-          </div>
-        ))}
+            );
+          })}
+        </div>
       </div>
     );
   };
