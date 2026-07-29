@@ -2439,16 +2439,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
             <div style={{ width: 34, height: 34, borderRadius: "50%", background: "linear-gradient(135deg,#F3E4B5,#C5A04C)", color: "#3a2c0e", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 12, flexShrink: 0 }}>
               {(fx.funcionario || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((s: string) => s[0]?.toUpperCase()).join("") || "?"}
             </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <div style={{ fontWeight: 600, fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}>{fx.funcionario || "—"}</div>
-              <div className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginTop: 2 }}>{emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}{fx.setor ? ` · ${fx.setor}` : ""}</div>
-              <div style={{ display: "flex", gap: 6, marginTop: 6, flexWrap: "wrap" }}>
-                <span className={`chip ${t.ex > 0 ? "grn" : ""}`}>extras {fmtHM(t.ex)}</span>
-                {(t.nt || 0) > 0 && <span className="chip">noturnas {fmtHM(t.nt || 0)}</span>}
-                <span className={`chip ${t.fa > 0 ? "red" : ""}`}>faltas {fmtHM(t.fa)}</span>
-                <span className={`chip ${t.liq > 0 ? "grn" : t.liq < 0 ? "red" : ""}`}>saldo {fmtHM(t.liq, true)}</span>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontWeight: 600, fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}>{fx.funcionario || "—"}</div>
+                <div className="lbl" style={{ textTransform: "none", letterSpacing: 0, marginTop: 2 }}>{emp?.nome || "?"} · {MESES[fx.mes - 1]}/{fx.ano}{fx.setor ? ` · ${fx.setor}` : ""}</div>
               </div>
-            </div>
           </div>
           <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
             <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
