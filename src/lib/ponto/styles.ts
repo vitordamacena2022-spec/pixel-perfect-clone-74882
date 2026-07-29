@@ -230,6 +230,22 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 .cp-app.dark .ledger .tin:focus{background:var(--surface2)}
 .cp-app.dark .ledger .tin:disabled{background:transparent}
 
+/* Campos soltos dentro da grade (ex.: rubricas em Configurações) não estavam em
+   .fld nem eram .tin: ficavam com o desenho padrão do navegador — fundo branco e
+   texto preto — ilegível no tema escuro. Aqui eles herdam os tokens. */
+.ledger td input:not(.tin),.ledger td select,.ledger td textarea{
+  width:100%;border:1px solid var(--line);background:var(--surface);color:var(--ink);
+  border-radius:8px;padding:7px 10px;font-size:13.5px;font-family:inherit;min-height:34px;
+  transition:border-color .14s,box-shadow .14s;
+}
+.ledger td select option{background:var(--surface);color:var(--ink)}
+.ledger td input:not(.tin):focus,.ledger td select:focus,.ledger td textarea:focus{
+  outline:none;border-color:var(--gold-bright);box-shadow:0 0 0 3px var(--gold-soft);
+}
+.cp-app.dark .ledger td input:not(.tin),.cp-app.dark .ledger td select,
+.cp-app.dark .ledger td textarea{background:var(--surface2);color:var(--ink)}
+.cp-app.dark .ledger td select option{background:var(--surface2);color:var(--ink)}
+
 /* A linha em edição ganha uma marca à esquerda: numa conferência de 31 dias é o
    que impede de perder o lugar. */
 .ledger tbody tr:focus-within td:first-child{box-shadow:inset 3px 0 0 var(--gold-bright)}
