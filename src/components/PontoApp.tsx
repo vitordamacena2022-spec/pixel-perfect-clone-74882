@@ -3010,44 +3010,113 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const renderConfig = () => {
     const salvarChave = () => { stSet("cp_ak", cfgKey.trim()); setCfgAberto(true); setTimeout(() => setCfgAberto(false), 2000); };
     const limparChave = () => { setCfgKey(""); stSet("cp_ak", ""); };
-    const tabs: { key: "geral" | "backup" | "usuarios"; label: string }[] = [
-      { key: "geral", label: "Geral" },
-      { key: "backup", label: "Backup e dados" },
+    const tabs: { key: "geral" | "backup" | "usuarios" | "folha"; label: string }[] = [
       ...(isAdminGeral ? [{ key: "usuarios" as const, label: "Usuários" }] : []),
+      { key: "folha", label: "Folha · rubricas" },
+      { key: "backup", label: "Backup e dados" },
+      { key: "geral", label: "Avançado" },
     ];
+    const abaAtual = tabs.some((t) => t.key === cfgTab) ? cfgTab : tabs[0].key;
+
+    const incluirRubrica = () => {
+      const nome = novaRub.nome.trim();
+      if (!nome) return;
+      if (rubricas.some((r) => r.nome.toLowerCase() === nome.toLowerCase())) {
+        setErroRub(`Já existe uma rubrica chamada "${nome}".`); return;
+      }
+      setErroRub("");
+      gravarRubricas([...rubricas, { id: novaRubricaId(), nome, efeito: novaRub.efeito, clt: false }]);
+      setNovaRub({ nome: "", efeito: "abona" });
+    };
+
     return (
       <div>
         <div className="tabs" role="tablist" style={{ display: "flex", gap: 6, marginBottom: 14, borderBottom: "1px solid var(--line)" }}>
           {tabs.map((t) => (
-            <button key={t.key} role="tab" aria-selected={cfgTab === t.key}
-              className={`btn ghost ${cfgTab === t.key ? "primary" : ""}`}
-              style={{ borderRadius: 0, borderBottom: cfgTab === t.key ? "2px solid var(--accent)" : "2px solid transparent" }}
+            <button key={t.key} role="tab" aria-selected={abaAtual === t.key}
+              className={`btn ghost ${abaAtual === t.key ? "primary" : ""}`}
+              style={{ borderRadius: 0, borderBottom: abaAtual === t.key ? "2px solid var(--accent)" : "2px solid transparent" }}
               onClick={() => setCfgTab(t.key)}>{t.label}</button>
           ))}
         </div>
-        {cfgTab === "geral" && (
+        {abaAtual === "folha" && (
           <div className="card">
-            <h2>Chave da API Anthropic</h2>
-            <p className="lbl" style={{ marginTop: 4 }}>Necessária para a leitura de cartão por IA · guardada apenas neste navegador</p>
+            <h2>Rubricas de justificativa</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>Valem para todas as empresas · renomeie, inclua ou remova · quem <strong>abona</strong> zera as horas previstas do dia, quem <strong>desconta</strong> mantém o dia devido</p>
             <hr className="hr" />
-            <div className="fld">
-              <span className="lbl">Chave (sk-ant-...)</span>
-              <input type="password" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} placeholder="sk-ant-api03-..." autoComplete="off" />
+            <div className="tblwrap">
+              <table className="ledger">
+                <thead><tr><th style={{ width: "55%" }}>Rubrica</th><th>Efeito na apuração</th><th style={{ width: 60 }}></th></tr></thead>
+                <tbody>
+                  {rubricas.map((r, i) => (
+                    <tr key={r.id}>
+                      <td>
+                        <input value={r.nome}
+                          onChange={(e) => gravarRubricas(rubricas.map((x, j) => j === i ? { ...x, nome: e.target.value } : x))} />
+                      </td>
+                      <td>
+                        <select value={r.efeito}
+                          onChange={(e) => gravarRubricas(rubricas.map((x, j) => j === i ? { ...x, efeito: e.target.value as "abona" | "desconta" } : x))}>
+                          <option value="abona">Abona o dia</option>
+                          <option value="desconta">Desconta o dia</option>
+                        </select>
+                      </td>
+                      <td style={{ textAlign: "right" }}>
+                        <button className="btn ghost" title={`Remover ${r.nome}`}
+                          onClick={() => gravarRubricas(rubricas.filter((_, j) => j !== i))}><Trash2 size={13} /></button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
-              <button className="btn" onClick={salvarChave}><CheckCircle2 size={14} /> Salvar chave</button>
-              <button className="btn ghost" onClick={limparChave}><Trash2 size={14} /> Remover</button>
-              {cfgAberto && <span className="chip grn">salva</span>}
+            <hr className="hr" />
+            <div className="grid g3" style={{ alignItems: "end" }}>
+              <div className="fld"><span className="lbl">Nova rubrica</span>
+                <input value={novaRub.nome} placeholder="ex.: LICENÇA NOJO"
+                  onChange={(e) => { setNovaRub({ ...novaRub, nome: e.target.value }); setErroRub(""); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") incluirRubrica(); }} /></div>
+              <div className="fld"><span className="lbl">Efeito</span>
+                <select value={novaRub.efeito} onChange={(e) => setNovaRub({ ...novaRub, efeito: e.target.value as any })}>
+                  <option value="abona">Abona o dia</option>
+                  <option value="desconta">Desconta o dia</option>
+                </select></div>
+              <div><button className="btn" onClick={incluirRubrica}><Plus size={14} /> Incluir</button></div>
             </div>
-            <div className="banner info" style={{ marginTop: 18 }}>
+            {erroRub && <div className="banner warn" style={{ marginTop: 12 }}><div>{erroRub}</div></div>}
+            <div style={{ display: "flex", gap: 10, marginTop: 14 }}>
+              <button className="btn ghost" onClick={() => { const p = rubricasPadrao(); gravarRubricas(p); setErroRub(""); }}>Restaurar padrão CLT</button>
+            </div>
+            <div className="banner info" style={{ marginTop: 16 }}>
               <Key size={16} color="var(--accent-ink)" />
-              <div>A chave fica apenas em <strong>localStorage</strong> deste navegador — nunca sai daqui a não ser nas requisições diretas ao endpoint da Anthropic. Para produção, mova para um servidor seguro.</div>
+              <div>Fichas já lançadas continuam apontando para a mesma rubrica — renomear muda só o rótulo. Remover uma rubrica usada em fichas antigas faz o dia voltar a ser devido.</div>
             </div>
           </div>
         )}
-        {cfgTab === "backup" && renderBackup()}
-        {cfgTab === "usuarios" && isAdminGeral && <UsuariosAdmin />}
+        {abaAtual === "geral" && (
+          <div className="card">
+            <h2>Avançado</h2>
+            <p className="lbl" style={{ marginTop: 4 }}>Configurações técnicas · raramente usadas</p>
+            <hr className="hr" />
+            <details>
+              <summary style={{ cursor: "pointer", fontWeight: 600 }}>Chave da API Anthropic (opcional)</summary>
+              <p className="lbl" style={{ marginTop: 8 }}>Só necessária para leitura de cartão pela API direta da Anthropic · guardada apenas neste navegador</p>
+              <div className="fld" style={{ marginTop: 10 }}>
+                <span className="lbl">Chave (sk-ant-...)</span>
+                <input type="password" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} placeholder="sk-ant-api03-..." autoComplete="off" />
+              </div>
+              <div style={{ display: "flex", gap: 10, marginTop: 14, alignItems: "center" }}>
+                <button className="btn ghost" onClick={salvarChave}><CheckCircle2 size={14} /> Salvar chave</button>
+                <button className="btn ghost" onClick={limparChave}><Trash2 size={14} /> Remover</button>
+                {cfgAberto && <span className="chip grn">salva</span>}
+              </div>
+            </details>
+          </div>
+        )}
+        {abaAtual === "backup" && renderBackup()}
+        {abaAtual === "usuarios" && isAdminGeral && <UsuariosAdmin />}
       </div>
+
     );
   };
 
