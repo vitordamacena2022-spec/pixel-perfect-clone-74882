@@ -2293,7 +2293,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       <div className="card">
         <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <div>
-            <h2>Situação por empresa</h2>
+            <h2>Fechamento do mês</h2>
             <p className="lbl" style={{ marginTop: 4 }}>{empresas.length ? `${completas} de ${linhas.length} empresa(s) completa(s) em ${MESES[mes - 1]}/${ano}` : "Cadastre empresas para acompanhar o fechamento"}</p>
           </div>
           <div style={{ display: "flex", gap: 10 }}>
@@ -2329,7 +2329,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 {aberto && (
                   <div className="gav-body">
                     <div className="lbl">{fech.length} de {fs.length} ficha(s) fechada(s){rasc > 0 ? ` · ${rasc} rascunho(s)` : ""}</div>
-                    <div className="prog"><div className="prog-fill" style={{ width: fs.length ? `${Math.min(100, (fech.length / fs.length) * 100)}%` : "0%" }} /></div>
+                    
                     {pend.length > 0 && (
                       <>
                         <div className="lbl" style={{ marginTop: 12 }}>Funcionários pendentes ({pend.length})</div>
