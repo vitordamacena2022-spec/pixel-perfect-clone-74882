@@ -13,6 +13,7 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 // com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
 // fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
 import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona } from "@/lib/ponto/calculo";
+import { carregarRubricas, salvarRubricas, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
