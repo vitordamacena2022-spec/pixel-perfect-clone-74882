@@ -1970,17 +1970,21 @@ export default function PontoApp(_props: { userEmail?: string }) {
                             </button>
                             {menuOc === d && (
                               <div className="menu-oc" onClick={(ev) => ev.stopPropagation()}>
-                                {GRUPOS_OCORRENCIA.map((g) => (
+                                {[
+                                  { titulo: "Abona o dia", dica: "não conta como hora devida", itens: rubricas.filter((r) => r.efeito === "abona") },
+                                  { titulo: "Desconta o dia", dica: "o dia continua devido", itens: rubricas.filter((r) => r.efeito === "desconta") },
+                                ].filter((g) => g.itens.length > 0).map((g) => (
                                   <div key={g.titulo}>
                                     <div className="menu-oc-grupo">{g.titulo} · {g.dica}</div>
-                                    {g.itens.map((o) => (
-                                      <button key={o} className={`menu-oc-item ${OC_ZERA.has(o) ? "" : "desconta"}`}
-                                        onClick={() => { setDia(d, { oc: o }); setMenuOc(null); }}>
-                                        <i />{rotuloOcorrencia(o)}
+                                    {g.itens.map((r) => (
+                                      <button key={r.id} className={`menu-oc-item ${r.efeito === "abona" ? "" : "desconta"}`}
+                                        onClick={() => { setDia(d, { oc: r.id }); setMenuOc(null); }}>
+                                        <i />{rotuloOcorrencia(r.id)}
                                       </button>
                                     ))}
                                   </div>
                                 ))}
+
                                 {(emp?.ocorrencias || []).length > 0 && (
                                   <div>
                                     <div className="menu-oc-grupo">Desta empresa</div>
