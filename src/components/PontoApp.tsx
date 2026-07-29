@@ -964,7 +964,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     ]},
     ...(canSeeRh ? [{ setor: "Departamento Pessoal", itens: [
       ["lancar", "Lançar ponto", Camera],
-      ["fechamento", "Fechamento do mês", CalendarCheck],
+      
       ["recibos", "Recibos", Receipt],
       ["empresas", "Empresas", Building2],
       ["arquivos", "Arquivos", FolderOpen],
@@ -1582,6 +1582,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
       </div>
       {renderAvulsa()}
+      {renderFechamento()}
       </>);
     }
 
@@ -2481,7 +2482,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button className="btn" onClick={() => setView("lancar")}><Camera size={14} /> Lançar ponto</button>
             <button className="btn ghost" onClick={() => setView("recibos")}><Receipt size={14} /> Emitir recibo</button>
-            <button className="btn ghost" onClick={() => setView("fechamento")}><CalendarCheck size={14} /> Fechar mês</button>
+            <button className="btn ghost" onClick={() => setView("lancar")}><CalendarCheck size={14} /> Fechar mês</button>
           </div>
         </div>
         <div className="searchbar" style={{ marginTop: 14 }}>
@@ -3153,7 +3154,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
           {(view === "painel" || view === "fichas") && renderPainel()}
           {view === "empresas" && renderEmpresas()}
           {view === "lancar" && renderLancar()}
-          {view === "fechamento" && renderFechamento()}
+          {view === "fechamento" && renderLancar()}
           {view === "extrato" && renderExtrato()}
           {view === "recibos" && renderRecibos()}
           {view === "dsr" && renderDSR()}
