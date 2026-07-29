@@ -2431,7 +2431,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
     const abrirFicha = (fx: any) => { setDraft(fx); setFotos([]); setFechadaAgora(false); setMenuFicha(null); setView("lancar"); };
     const linhaFicha = (fx: any) => {
-      const emp = empresaDo(fx); const t = totaisDe(fx);
+      const emp = empresaDo(fx);
       const abertoMenu = menuFicha === fx.id;
       return (
         <div key={fx.id} className="func-row" style={{ position: "relative" }}>
