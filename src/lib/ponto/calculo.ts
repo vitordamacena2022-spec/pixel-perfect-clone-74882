@@ -24,20 +24,31 @@ export const GRUPOS_OCORRENCIA: { titulo: string; dica: string; itens: string[] 
   { titulo: "Fora do contrato", dica: "também abona", itens: ["NÃO ADMITIDO", "DESLIGADO"] },
 ];
 
+/**
+ * Registro global de rubricas (justificativas de falta) configurado em
+ * Configurações → Folha. Quando uma rubrica está registrada, ela decide o
+ * rótulo e o efeito; sem registro, valem os padrões da CLT abaixo.
+ */
+export type RubricaGlobal = { id: string; nome: string; efeito: "abona" | "desconta" };
+let RUBRICAS_GLOBAIS: RubricaGlobal[] = [];
+export function setRubricasGlobais(lista: RubricaGlobal[] | null | undefined) { RUBRICAS_GLOBAIS = lista || []; }
+export function getRubricasGlobais(): RubricaGlobal[] { return RUBRICAS_GLOBAIS; }
+const acharRubrica = (oc: string) => RUBRICAS_GLOBAIS.find((r) => r.id === oc || r.nome === oc);
+
 /** "FALTA (injustificada)" → "Falta injustificada", para caber na linha da grade. */
 export function rotuloOcorrencia(oc: string): string {
   if (!oc) return "";
-  const limpo = oc.replace(/\s*\((.*)\)\s*/, " $1").trim();
+  const base = acharRubrica(oc)?.nome || oc;
+  const limpo = base.replace(/\s*\((.*)\)\s*/, " $1").trim();
   return limpo.charAt(0) + limpo.slice(1).toLowerCase();
 }
 
 /**
  * A ocorrência abona o dia (zera as horas previstas)?
  *
- * As da CLT decidem primeiro e não podem ser sobrescritas por cadastro da
- * empresa: se alguém criar uma ocorrência chamada "FÉRIAS" com efeito
- * "desconta", FÉRIAS continua abonando. Sem essa precedência, um cadastro
- * errado mudaria a apuração de todas as fichas antigas que usam o nome.
+ * Primeiro vale o registro global (o que o usuário configurou em Folha). Sem
+ * registro, as da CLT decidem e não podem ser sobrescritas por cadastro da
+ * empresa.
  *
  * Ocorrência desconhecida (nome que não é da CLT nem está no cadastro da
  * empresa — típico de ficha antiga cuja ocorrência foi removida depois) não
@@ -45,9 +56,12 @@ export function rotuloOcorrencia(oc: string): string {
  */
 export function ocorrenciaAbona(oc: string, ocorrenciasEmpresa?: OcorrenciaEmpresa[] | null): boolean {
   if (!oc) return false;
+  const g = acharRubrica(oc);
+  if (g) return g.efeito === "abona";
   if (OC_ZERA.has(oc)) return true;
   if (OCORRENCIAS.includes(oc)) return false; // CLT que não abona, como FALTA
   return (ocorrenciasEmpresa || []).find((o) => o.nome === oc)?.efeito === "abona";
+
 }
 
 export function parseTime(v: string | null | undefined): number | null {
