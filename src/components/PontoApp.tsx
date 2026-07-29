@@ -968,8 +968,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
       ["rural", "Rural", Tractor, { travado: true }],
     ]},
     { setor: "Sistema", itens: [
-      ["usuarios", "Usuários", UserCog, { cfgTab: "usuarios" }],
-      ["backup", "Backup e dados", Database, { cfgTab: "backup" }],
       ["config", "Configurações", Key],
     ]},
 
