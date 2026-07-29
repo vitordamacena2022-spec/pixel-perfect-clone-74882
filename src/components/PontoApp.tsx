@@ -1915,7 +1915,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="grid g3" style={{ marginTop: 12, alignItems: "end" }}>
                 <div className="fld"><span className="lbl">Ocorrência</span>
                   <select value={ocorLote.oc} onChange={(ev) => setOcorLote({ ...ocorLote, oc: ev.target.value })}>
-                    {OCORRENCIAS.filter(Boolean).map((o) => <option key={o}>{o}</option>)}
+                    {rubricas.map((r) => <option key={r.id} value={r.id}>{r.nome}</option>)}
                   </select></div>
                 <div className="fld"><span className="lbl">Do dia</span><input className="tin" style={{ width: 90 }} type="number" min={1} max={nDias} value={ocorLote.de} onChange={(ev) => setOcorLote({ ...ocorLote, de: ev.target.value })} /></div>
                 <div className="fld"><span className="lbl">Até o dia</span><input className="tin" style={{ width: 90 }} type="number" min={1} max={nDias} value={ocorLote.ate} onChange={(ev) => setOcorLote({ ...ocorLote, ate: ev.target.value })} /></div>
