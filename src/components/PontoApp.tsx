@@ -455,6 +455,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   useEffect(() => { setRapido(null); setMsgRapido(""); setOcorLote(null); }, [draft?.id]);
   const [extr, setExtr] = useState<any>({ empresaId: "", funcionarioId: "" });
   const [compFech, setCompFech] = useState(() => { const h = new Date(); const m = h.getMonth() === 0 ? 12 : h.getMonth(); const a = h.getMonth() === 0 ? h.getFullYear() - 1 : h.getFullYear(); return { mes: m, ano: a }; });
+  const [fechExp, setFechExp] = useState<Record<string, boolean>>({});
   const [etapaAberta, setEtapaAberta] = useState<"id" | "jor" | "foto" | null>(null);
   const [recibo, setRecibo] = useState<any>({ empresaId: "", funcNome: "", funcId: "", salario: "", comissao: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, descManual: false, descDias: "", descHoras: "", jornadaMes: 220, modoDiaria: false, qtdDiarias: "", valorDiaria: "", usarDsrDiaria: false, dsrDiariaValor: "", modoFolha: false, ex50Min: 0, ex100Min: 0, diasUteisMes: 22, diasDescMes: 4, modoLivre: false });
   const [reciboAba, setReciboAba] = useState<"ind" | "lote">("ind");
