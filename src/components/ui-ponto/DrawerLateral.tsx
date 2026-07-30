@@ -28,21 +28,35 @@ export function DrawerLateral({
     largura === "sm" ? "sm:max-w-sm" : largura === "lg" ? "sm:max-w-2xl" : "sm:max-w-lg";
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="right" className={`flex w-full flex-col gap-0 p-0 ${larguraCls}`}>
-        <SheetHeader className="border-b border-neutral-200 px-5 py-4">
+      <SheetContent
+        side="right"
+        style={{
+          background: "var(--bg)",
+          color: "var(--ink)",
+          borderColor: "var(--line)",
+          fontFamily: "var(--body)",
+        }}
+        className={`flex w-full flex-col gap-0 p-0 ${larguraCls}`}
+      >
+        <SheetHeader className="px-5 py-4" style={{ borderBottom: "1px solid var(--line)" }}>
           <SheetTitle
             className="text-lg"
-            style={{ fontFamily: "'Fraunces', ui-serif, Georgia, serif" }}
+            style={{ fontFamily: "var(--disp)", color: "var(--ink)" }}
           >
             {titulo}
           </SheetTitle>
           {descricao ? (
-            <SheetDescription className="text-xs">{descricao}</SheetDescription>
+            <SheetDescription className="text-xs" style={{ color: "var(--ink-soft)" }}>
+              {descricao}
+            </SheetDescription>
           ) : null}
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {rodape ? (
-          <SheetFooter className="border-t border-neutral-200 bg-neutral-50/60 px-5 py-3">
+          <SheetFooter
+            className="px-5 py-3"
+            style={{ borderTop: "1px solid var(--line)", background: "var(--surface2)" }}
+          >
             {rodape}
           </SheetFooter>
         ) : null}
@@ -50,3 +64,4 @@ export function DrawerLateral({
     </Sheet>
   );
 }
+
