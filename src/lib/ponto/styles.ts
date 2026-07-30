@@ -478,6 +478,74 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 .rec-toggle:hover{border-color:var(--line-strong)}
 .rec-toggle.on{border-color:var(--gold-bright);background:var(--gold-soft);color:var(--gold-ink)}
 .rec-toggle input[type=checkbox]{margin:0}
+
+/* ============================================================
+   RECIBOS — Premium monochrome split
+   ============================================================ */
+.rec-card{padding:0;overflow:hidden}
+.rec-split{display:grid;grid-template-columns:minmax(0,42%) minmax(0,58%);min-height:560px}
+.rec-form{display:flex;flex-direction:column;gap:0;padding:26px 28px;background:var(--surface)}
+.rec-form-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.rec-form-label{font-family:var(--mono);font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+.rec-form-title{font-family:var(--disp);font-size:22px;font-weight:600;letter-spacing:-.4px;color:var(--ink);line-height:1.2}
+.rec-form-body{display:flex;flex-direction:column;gap:22px;flex:1;overflow-y:auto}
+.rec-form-section{display:flex;flex-direction:column;gap:12px}
+.rec-section-title{font-family:var(--mono);font-size:10px;letter-spacing:.8px;text-transform:uppercase;color:var(--ink-faint);font-weight:600;border-bottom:1px solid var(--line);padding-bottom:6px}
+.rec-form-foot{display:flex;flex-wrap:wrap;align-items:center;gap:14px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}
+.rec-form-total{display:flex;flex-direction:column;gap:2px;flex:1;min-width:140px}
+.rec-form-total .rec-form-label{margin:0}
+.rec-form-total-val{font-family:var(--disp);font-size:28px;font-weight:600;letter-spacing:-.6px;color:var(--accent-ink);line-height:1}
+.rec-form-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-left:auto}
+.rec-form-reason{font-size:12px;color:var(--amber);flex-basis:100%;font-weight:500}
+
+/* Segmented clean — smaller, monochrome-friendly */
+.rec-seg-clean{display:inline-flex;background:var(--surface2);padding:3px;border-radius:10px;border:1px solid var(--line);gap:1px}
+.rec-seg-clean button{border:none;background:transparent;color:var(--ink-soft);font-family:var(--body);font-size:11px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;padding:8px 12px;border-radius:7px;cursor:pointer;transition:background .14s,color .14s}
+.rec-seg-clean button:hover{color:var(--ink)}
+.rec-seg-clean button.on{background:var(--btn-bg);color:var(--btn-fg)}
+
+/* Custom checkbox row */
+.rec-chk{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px;font-weight:500;color:var(--ink);padding:6px 0}
+.rec-chk input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:var(--btn-bg);cursor:pointer}
+
+/* Right panel — paper on a desk */
+.rec-paper{background:var(--surface2);border-left:1px solid var(--line);padding:32px 34px;display:flex;flex-direction:column;gap:12px;overflow-y:auto}
+.rec-paper-label{font-family:var(--mono);font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:var(--ink-faint);font-weight:600}
+
+/* Document preview — always white paper with dark ink */
+.rec-doc{background:#fff;border:1px solid var(--line-strong);border-radius:4px;padding:34px 32px 40px;color:#111;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:20px;min-height:420px}
+.rec-doc-hd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;border-bottom:2px solid #111;padding-bottom:14px}
+.rec-doc-title{font-family:var(--body);font-size:15px;letter-spacing:2px;font-weight:700;color:#111;text-transform:uppercase}
+.rec-doc-num{font-family:var(--mono);font-size:11px;color:#666;font-weight:600}
+.rec-doc-body{display:flex;flex-direction:column;gap:16px}
+.rec-doc-field{display:flex;flex-direction:column;gap:4px}
+.rec-doc-label{font-family:var(--mono);font-size:9px;letter-spacing:1px;text-transform:uppercase;color:#666;font-weight:600}
+.rec-doc-value{font-family:var(--body);font-size:15px;color:#111;font-weight:500;line-height:1.35}
+.rec-doc-value.big{font-family:var(--disp);font-size:36px;letter-spacing:-.8px;font-weight:600;color:#000;line-height:1.1}
+.rec-doc-ref .rec-doc-value{line-height:1.45}
+.rec-doc-itens{margin-top:8px;display:flex;flex-direction:column;gap:6px}
+.rec-doc-item{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px;color:#333;padding:5px 0;border-bottom:1px dashed #ddd}
+.rec-doc-item:last-child{border-bottom:none}
+.rec-doc-item .val{font-family:var(--mono);font-variant-numeric:tabular-nums;color:#111;white-space:nowrap}
+.rec-doc-item .val.neg{color:var(--red)}
+.rec-doc-foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;padding-top:18px}
+.rec-doc-sign{flex:1;min-width:160px;max-width:260px;text-align:center}
+.rec-doc-sign-line{border-top:1px solid #111;margin-bottom:8px}
+.rec-doc-sign span{font-family:var(--body);font-size:12px;color:#333}
+.rec-doc-meta{display:flex;flex-direction:column;gap:2px;text-align:right;font-size:12px;color:#555}
+.rec-doc-empty{color:#999;font-size:13px;text-align:center;padding:40px 0}
+
+@media(max-width:1100px){
+  .rec-split{grid-template-columns:1fr}
+  .rec-paper{border-left:none;border-top:1px solid var(--line);min-height:auto}
+}
+@media(max-width:640px){
+  .rec-form{padding:18px}
+  .rec-form-head{flex-direction:column;align-items:stretch;gap:12px}
+  .rec-doc{padding:24px 22px}
+  .rec-doc-value.big{font-size:28px}
+}
+
 /* Lote — tabela editável inline */
 .lote-row.sem td{background:var(--amber-tint)}
 .lote-row td .semlabel{color:var(--amber);font-size:11.5px;font-weight:600}
