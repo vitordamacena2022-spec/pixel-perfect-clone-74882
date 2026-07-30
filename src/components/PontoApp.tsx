@@ -2585,7 +2585,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const vDiaria = +recibo.valorDiaria || 0;
     const totalDiarias = qDiarias * vDiaria;
     const rSal = emDiaria ? 0 : (+recibo.salario || 0);
-    const rCom = emDiaria ? 0 : (+recibo.comissao || 0);
+    const rCom = +recibo.comissao || 0;
     const dsr = (!emDiaria && recibo.usarDSR) ? calcularDSR({ base: rCom, diasUteis: recibo.diasUteis, diasDescanso: recibo.diasDescanso }) : null;
     const jMes = +recibo.jornadaMes || 220;
     const valorDia = rSal / 30;
@@ -2620,7 +2620,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const vDsrFolha = emFolha && duMes > 0 ? ((vEx50 + vEx100) / duMes) * ddMes : 0;
 
     const total = emDiaria
-      ? totalDiarias + dsrDiariaV + vEx50 + vEx100 + vDsrFolha
+      ? totalDiarias + rCom + dsrDiariaV + vEx50 + vEx100 + vDsrFolha
       : (rSal + rCom + (dsr ? dsr.valor : 0) - valorDesc + vEx50 + vEx100 + vDsrFolha);
     // Monta uma vez o conteúdo do recibo; quem entrega escolhe o formato.
     const montarRecibo = (): { titulo: string; html: string; pdf: ReciboDados } => {
@@ -2635,6 +2635,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
         const salDia = sal > 0 ? sal / 30 : 0;
         const usaSalDia = salDia > 0 && Math.abs(vDiaria - salDia) < 0.01;
         const partesD = [`${qDiarias} dia(s) × ${brl(vDiaria)}${usaSalDia ? " — salário-dia" : ""} = ${brl(totalDiarias)}`];
+        if (rCom > 0) partesD.push(`comissão = ${brl(rCom)}`);
         if (vEx50 > 0) partesD.push(`${ex50m} min × ${brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%) = ${brl(vEx50)}`);
         if (vEx100 > 0) partesD.push(`${ex100m} min × ${brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) = ${brl(vEx100)}`);
         if (vDsrFolha > 0) partesD.push(`DSR sobre extras = ${brl(vDsrFolha)}`);
