@@ -2724,7 +2724,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
       previewLinhas.push({ l: `${qDiarias} diária(s) × ${brl(vDiaria)}${usaSalDia ? " (salário ÷ 30)" : ""}`, v: brl(totalDiarias) });
     }
     if (!emDiaria && rSal > 0) previewLinhas.push({ l: "Salário", v: brl(rSal) });
-    if (!emDiaria && rCom > 0) previewLinhas.push({ l: "Comissão", v: brl(rCom) });
+    if (rCom > 0) previewLinhas.push({ l: "Comissão", v: brl(rCom) });
     if (dsr && dsr.valor > 0) previewLinhas.push({ l: "DSR sobre comissão", v: brl(dsr.valor) });
     if (vEx50 > 0) previewLinhas.push({ l: `Extras 50%: ${ex50m} min × ${brlPrec(valorMinutoExtra50, 5)}`, v: brl(vEx50) });
     if (vEx100 > 0) previewLinhas.push({ l: `Extras 100%: ${ex100m} min × ${brlPrec(valorMinutoExtra100, 5)}`, v: brl(vEx100) });
@@ -2824,6 +2824,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     </span>
                     <input className="mono" type="number" step="0.01" value={recibo.valorDiaria} onChange={(e) => setRecibo({ ...recibo, valorDiaria: e.target.value })} placeholder="0,00" /></div>
                 </div>
+                <div className="fld" style={{ marginTop: 12 }}><span className="lbl">Comissão (R$)</span>
+                  <input className="mono" type="number" step="0.01" value={recibo.comissao} onChange={(e) => setRecibo({ ...recibo, comissao: e.target.value })} placeholder="0,00" /></div>
                 <label className="rec-toggle" style={{ marginTop: 12 }}>
                   <input type="checkbox" checked={!!recibo.usarDsrDiaria} onChange={(e) => setRecibo({ ...recibo, usarDsrDiaria: e.target.checked, dsrDiariaValor: e.target.checked ? recibo.dsrDiariaValor : "" })} />
                   Incluir DSR (repouso semanal) — total ÷ 6
