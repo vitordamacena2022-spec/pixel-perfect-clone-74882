@@ -226,9 +226,9 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 /* O dark preenche todo .tin com --surface2 (regra logo abaixo, mais específica
    que .ledger .tin). Sem estas linhas o campo continuaria com caixa no escuro,
    que é exatamente o que se quer tirar. */
-.cp-app.dark .ledger .tin{background:transparent}
-.cp-app.dark .ledger .tin:focus{background:var(--surface2)}
-.cp-app.dark .ledger .tin:disabled{background:transparent}
+:is(.cp-app.dark,html.dark) .ledger .tin{background:transparent}
+:is(.cp-app.dark,html.dark) .ledger .tin:focus{background:var(--surface2)}
+:is(.cp-app.dark,html.dark) .ledger .tin:disabled{background:transparent}
 
 /* Campos soltos dentro da grade (ex.: rubricas em Configurações) não estavam em
    .fld nem eram .tin: ficavam com o desenho padrão do navegador — fundo branco e
@@ -242,9 +242,9 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 .ledger td input:not(.tin):focus,.ledger td select:focus,.ledger td textarea:focus{
   outline:none;border-color:var(--gold-bright);box-shadow:0 0 0 3px var(--gold-soft);
 }
-.cp-app.dark .ledger td input:not(.tin),.cp-app.dark .ledger td select,
-.cp-app.dark .ledger td textarea{background:var(--surface2);color:var(--ink)}
-.cp-app.dark .ledger td select option{background:var(--surface2);color:var(--ink)}
+:is(.cp-app.dark,html.dark) .ledger td input:not(.tin),:is(.cp-app.dark,html.dark) .ledger td select,
+:is(.cp-app.dark,html.dark) .ledger td textarea{background:var(--surface2);color:var(--ink)}
+:is(.cp-app.dark,html.dark) .ledger td select option{background:var(--surface2);color:var(--ink)}
 
 /* A linha em edição ganha uma marca à esquerda: numa conferência de 31 dias é o
    que impede de perder o lugar. */
@@ -378,7 +378,7 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ================= DARK — 3 níveis de superfície claros ================= */
-.cp-app.dark{
+:is(.cp-app.dark,html.dark){
   --bg:#0C1119;
   --surface:#131A26;        /* card */
   --surface2:#1B2432;       /* campo/input */
@@ -426,10 +426,10 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
   --bg-a:rgba(12,17,25,.86);
 }
 /* Inputs e superfícies "campo" no dark — nunca iguais ao card */
-.cp-app.dark .fld input,.cp-app.dark .fld select,.cp-app.dark .fld textarea,
-.cp-app.dark .tin,.cp-app.dark .searchbar,.cp-app.dark .mc-tela{background:var(--surface2)}
-.cp-app.dark .fld input:focus,.cp-app.dark .fld select:focus,
-.cp-app.dark .fld textarea:focus,.cp-app.dark .tin:focus{
+:is(.cp-app.dark,html.dark) .fld input,:is(.cp-app.dark,html.dark) .fld select,:is(.cp-app.dark,html.dark) .fld textarea,
+:is(.cp-app.dark,html.dark) .tin,:is(.cp-app.dark,html.dark) .searchbar,:is(.cp-app.dark,html.dark) .mc-tela{background:var(--surface2)}
+:is(.cp-app.dark,html.dark) .fld input:focus,:is(.cp-app.dark,html.dark) .fld select:focus,
+:is(.cp-app.dark,html.dark) .fld textarea:focus,:is(.cp-app.dark,html.dark) .tin:focus{
   border-color:var(--gold-bright);box-shadow:0 0 0 2px rgba(212,185,106,.55)
 }
 /* Cupom / prévia do recibo — nível separado do card */
