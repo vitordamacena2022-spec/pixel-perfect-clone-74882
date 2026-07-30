@@ -2586,41 +2586,26 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const totalDiarias = qDiarias * vDiaria;
     const rSal = emDiaria ? 0 : (+recibo.salario || 0);
     const rCom = +recibo.comissao || 0;
-    const dsr = (!emDiaria && recibo.usarDSR) ? calcularDSR({ base: rCom, diasUteis: recibo.diasUteis, diasDescanso: recibo.diasDescanso }) : null;
+    // DSR sobre comissão — disponível em TODOS os tipos (diária, salário, valor livre)
+    const dsr = recibo.usarDsrComissao
+      ? calcularDSR({ base: rCom, diasUteis: recibo.diasUteis, diasDescanso: recibo.diasDescanso })
+      : null;
     const jMes = +recibo.jornadaMes || 220;
-    const valorDia = rSal / 30;
+    // Base mensal de referência p/ descontos: salário nos modos salário/livre; diária × 30 no modo diária
+    const baseMensalDesc = emDiaria ? (+recibo.salario || vDiaria * 30) : rSal;
+    const valorDia = emDiaria ? (vDiaria || baseMensalDesc / 30) : baseMensalDesc / 30;
     // Base para valor-hora das extras: em diária, usa o campo salário (para calcular extras em dinheiro)
     const salarioBaseExtras = +recibo.salario || 0;
-    const valorHoraDesconto = jMes > 0 ? rSal / jMes : 0;
+    const valorHoraDesconto = jMes > 0 ? baseMensalDesc / jMes : 0;
     const nDiasDesc = +recibo.descDias || 0;
     const nHorasDesc = +recibo.descHoras || 0;
     const descDiasV = valorDia * nDiasDesc;
     const descHorasV = valorHoraDesconto * nHorasDesc;
-    const valorDesc = (!emDiaria && recibo.descManual) ? (descDiasV + descHorasV) : 0;
-
-    // DSR no modo diária (total/6): só quando o usuário liga explicitamente
-    const dsrDiariaSugerido = emDiaria && recibo.usarDsrDiaria ? totalDiarias / 6 : 0;
-    const dsrDiariaV = emDiaria && recibo.usarDsrDiaria
-      ? (recibo.dsrDiariaValor !== "" && recibo.dsrDiariaValor != null ? +recibo.dsrDiariaValor || 0 : dsrDiariaSugerido)
-      : 0;
-
-    // Modo folha: extras 50/100 + DSR sobre extras (funciona também no modo diária vindo da ficha)
-    // Cálculo mantido em minutos — valor do minuto normal = salário ÷ 220 ÷ 60.
-    const emFolha = !!recibo.modoFolha;
-    const ex50m = +recibo.ex50Min || 0;
-    const ex100m = +recibo.ex100Min || 0;
-    const valorMinutoNormal = valorMinutoPorSalario(salarioBaseExtras);
-    const valorMinutoExtra50 = valorMinutoNormal * 1.5;
-    const valorMinutoExtra100 = valorMinutoNormal * 2;
-    const valorHora = valorMinutoNormal * 60;
-    const duMes = +recibo.diasUteisMes || 0;
-    const ddMes = +recibo.diasDescMes || 0;
-    const vEx50 = emFolha ? ex50m * valorMinutoExtra50 : 0;
-    const vEx100 = emFolha ? ex100m * valorMinutoExtra100 : 0;
-    const vDsrFolha = emFolha && duMes > 0 ? ((vEx50 + vEx100) / duMes) * ddMes : 0;
-
+    // Descontos por falta — disponíveis em TODOS os tipos
+    const valorDesc = recibo.descManual ? (descDiasV + descHorasV) : 0;
+...
     const total = emDiaria
-      ? totalDiarias + rCom + dsrDiariaV + vEx50 + vEx100 + vDsrFolha
+      ? totalDiarias + rCom + (dsr ? dsr.valor : 0) + dsrDiariaV + vEx50 + vEx100 + vDsrFolha - valorDesc
       : (rSal + rCom + (dsr ? dsr.valor : 0) - valorDesc + vEx50 + vEx100 + vDsrFolha);
     // Monta uma vez o conteúdo do recibo; quem entrega escolhe o formato.
     const montarRecibo = (): { titulo: string; html: string; pdf: ReciboDados } => {
