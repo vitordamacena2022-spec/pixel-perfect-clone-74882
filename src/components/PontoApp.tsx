@@ -2645,6 +2645,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
         if (vEx100 > 0) partesD.push(`${ex100m} min × ${brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) = ${brl(vEx100)}`);
         if (vDsrFolha > 0) partesD.push(`DSR sobre extras = ${brl(vDsrFolha)}`);
         if (dsrDiariaV > 0) partesD.push(`DSR = ${brl(dsrDiariaV)}`);
+        if (dsr && dsr.valor > 0) partesD.push(`DSR sobre comissão = ${brl(dsr.valor)}`);
+        if (valorDesc > 0) partesD.push(`descontos = − ${brl(valorDesc)}`);
         composicao = ` (${partesD.join("; ")})`;
       } else if (emFolha) {
         const partes: string[] = [];
@@ -2652,6 +2654,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
         if (vEx50 > 0) partes.push(`${ex50m} min × ${brlPrec(valorMinutoExtra50, 5)} (minuto extra 50%) = ${brl(vEx50)}`);
         if (vEx100 > 0) partes.push(`${ex100m} min × ${brlPrec(valorMinutoExtra100, 5)} (minuto extra 100%) = ${brl(vEx100)}`);
         if (vDsrFolha > 0) partes.push(`DSR sobre extras = ${brl(vDsrFolha)}`);
+        if (rCom > 0) partes.push(`comissão = ${brl(rCom)}`);
+        if (dsr && dsr.valor > 0) partes.push(`DSR sobre comissão = ${brl(dsr.valor)}`);
+        if (valorDesc > 0) partes.push(`descontos = − ${brl(valorDesc)}`);
         if (partes.length) composicao = ` (sendo ${partes.join("; ")})`;
       } else if (valorDesc > 0) {
         const dd = [];
