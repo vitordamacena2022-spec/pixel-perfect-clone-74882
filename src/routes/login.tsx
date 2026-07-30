@@ -1,6 +1,7 @@
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { PendingComponent } from "@/router";
 
 export const Route = createFileRoute("/login")({
   ssr: false,
@@ -21,6 +22,9 @@ function LoginPage() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [montado, setMontado] = useState(false);
+
+  useEffect(() => setMontado(true), []);
 
   useEffect(() => {
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
@@ -40,6 +44,8 @@ function LoginPage() {
     if (error) setErr(error.message);
     else router.navigate({ href: next });
   }
+
+  if (!montado) return <PendingComponent />;
 
   return (
     <main className="mx-auto flex min-h-screen max-w-sm items-center px-4">
