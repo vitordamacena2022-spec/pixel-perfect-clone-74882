@@ -30,6 +30,9 @@ const fmtDate = (s?: string) => {
 };
 
 export default function ArquivosView() {
+  const perms = usePermissoes();
+  const podeEnviar = pode(perms, "arquivos.enviar");
+  const podeExcluirArq = pode(perms, "arquivos.excluir");
   const [prefix, setPrefix] = useState("");
   const [items, setItems] = useState<FsEntry[]>([]);
   const [busca, setBusca] = useState("");
