@@ -158,7 +158,7 @@ export default function ArquivosView() {
         const p = prefix ? `${prefix}/${f.name}` : f.name;
         await upload(p, f, f.type || undefined);
       }
-      await carregar();
+      await recarregarTudo();
     } catch (e: any) {
       setErro(e?.message || "Falha ao enviar arquivo.");
     } finally {
@@ -175,7 +175,7 @@ export default function ArquivosView() {
     try {
       await upload(p, new Blob([""]), "text/plain");
       setNovaPasta(false); setNomePasta("");
-      await carregar();
+      await recarregarTudo();
     } catch (e: any) {
       setErro(e?.message || "Falha ao criar pasta.");
     }
@@ -190,7 +190,7 @@ export default function ArquivosView() {
     try {
       await renomear(renomeando.path, dest);
       setRenomeando(null);
-      await carregar();
+      await recarregarTudo();
     } catch (e: any) {
       setErro(e?.message || "Falha ao renomear.");
     }
@@ -216,7 +216,7 @@ export default function ArquivosView() {
             }
             if (alvos.length) await remover(alvos);
           }
-          await carregar();
+          await recarregarTudo();
         } catch (e: any) { setErro(e?.message || "Falha ao excluir."); }
         finally { setConfirmar(null); }
       },
