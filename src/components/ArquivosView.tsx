@@ -3,8 +3,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   FolderOpen, Folder, FileText, FileSpreadsheet, Image as ImageIcon, FileIcon,
   ChevronRight, Home, Search, Upload, Download, Pencil, Trash2, RefreshCw, Plus, X, AlertCircle,
+  SlidersHorizontal, Globe, CornerDownRight,
 } from "lucide-react";
-import { listar, upload, remover, renomear, baixar, type FsEntry, pathFor } from "@/lib/arquivos/storage";
+import {
+  listar, upload, remover, renomear, baixar, type FsEntry, pathFor,
+  indexar, invalidarIndice, pontuar, type IndexEntry,
+} from "@/lib/arquivos/storage";
 import { usePermissoes, pode } from "@/lib/permissions/usePermissoes";
 
 const iconFor = (name: string) => {
