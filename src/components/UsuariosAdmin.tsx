@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listarUsuarios, criarUsuario, atualizarUsuario, removerUsuario, type UsuarioAdmin, type Papel } from "@/lib/permissions/users.functions";
+import { GRUPOS_CAPACIDADES, capacidadePadrao, type Capacidade, type MapaCapacidades } from "@/lib/permissions/capacidades";
 
 const MODULOS: { key: string; nome: string; ativo: boolean }[] = [
   { key: "rh", nome: "Departamento Pessoal (RH)", ativo: true },
@@ -22,8 +23,8 @@ export default function UsuariosAdmin() {
   const [editando, setEditando] = useState<UsuarioAdmin | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState<{ email: string; senha: string; nome: string; admin_geral: boolean; permissoes: Record<string, Papel | ""> }>({
-    email: "", senha: "", nome: "", admin_geral: false, permissoes: {},
+  const [form, setForm] = useState<{ email: string; senha: string; nome: string; admin_geral: boolean; permissoes: Record<string, Papel | "">; capacidades: MapaCapacidades }>({
+    email: "", senha: "", nome: "", admin_geral: false, permissoes: {}, capacidades: {},
   });
 
   async function recarregar() {
@@ -36,7 +37,7 @@ export default function UsuariosAdmin() {
   useEffect(() => { void recarregar(); }, []);
 
   function limpar() {
-    setForm({ email: "", senha: "", nome: "", admin_geral: false, permissoes: {} });
+    setForm({ email: "", senha: "", nome: "", admin_geral: false, permissoes: {}, capacidades: {} });
     setCriando(false); setEditando(null);
   }
 
@@ -45,7 +46,7 @@ export default function UsuariosAdmin() {
     try {
       const perms: Record<string, Papel> = {};
       for (const [m, p] of Object.entries(form.permissoes)) if (p) perms[m] = p as Papel;
-      await criarUsuario({ data: { email: form.email, senha: form.senha, nome: form.nome, admin_geral: form.admin_geral, permissoes: perms } });
+      await criarUsuario({ data: { email: form.email, senha: form.senha, nome: form.nome, admin_geral: form.admin_geral, permissoes: perms, capacidades: form.capacidades } });
       limpar(); await recarregar();
     } catch (e: any) { setErro(e?.message || String(e)); }
     finally { setBusy(false); }
@@ -60,6 +61,7 @@ export default function UsuariosAdmin() {
         nome: form.nome,
         admin_geral: form.admin_geral,
         permissoes: form.permissoes,
+        capacidades: form.capacidades,
         senha: form.senha || undefined,
       } });
       limpar(); await recarregar();
@@ -80,6 +82,7 @@ export default function UsuariosAdmin() {
     setForm({
       email: u.email, senha: "", nome: u.nome, admin_geral: u.admin_geral,
       permissoes: { ...u.permissoes },
+      capacidades: { ...(u.capacidades ?? {}) },
     });
   }
 
@@ -158,7 +161,55 @@ export default function UsuariosAdmin() {
                   ))}
                 </div>
               </div>
+
+              <div className="usr-sec">
+                <div className="usr-sec-h">
+                  <span>Ações permitidas</span>
+                  <span>Padrão / Permitir / Bloquear</span>
+                </div>
+                {form.admin_geral ? (
+                  <div className="usr-sec-b" style={{ color: "var(--ink-faint)", fontSize: 13.5 }}>
+                    Administrador geral tem todas as ações liberadas.
+                  </div>
+                ) : (
+                  <div>
+                    {GRUPOS_CAPACIDADES.map((g) => (
+                      <div key={g.grupo}>
+                        <div style={{
+                          padding: "8px 14px", fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase",
+                          color: "var(--ink-faint)", background: "var(--surface-2, transparent)",
+                          borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)",
+                        }}>{g.grupo}</div>
+                        {g.itens.map((it) => {
+                          const papel = (form.permissoes["rh"] || undefined) as Papel | undefined;
+                          const padrao = capacidadePadrao(papel, it.key as Capacidade);
+                          const atual = form.capacidades[it.key];
+                          const valor = atual === true ? "sim" : atual === false ? "nao" : "";
+                          return (
+                            <div className="usr-mod" key={it.key}>
+                              <div className="nm">{it.nome}</div>
+                              <select className="inp" value={valor}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  const caps = { ...form.capacidades };
+                                  if (v === "") delete caps[it.key];
+                                  else caps[it.key] = v === "sim";
+                                  setForm({ ...form, capacidades: caps });
+                                }}>
+                                <option value="">Padrão do papel ({padrao ? "permitido" : "bloqueado"})</option>
+                                <option value="sim">Permitir</option>
+                                <option value="nao">Bloquear</option>
+                              </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </>
+
           ) : (
             <div className="usr-sec">
               <div className="usr-sec-h"><span>Perfil de acesso</span></div>

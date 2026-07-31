@@ -5,6 +5,7 @@ import {
   ChevronRight, Home, Search, Upload, Download, Pencil, Trash2, RefreshCw, Plus, X, AlertCircle,
 } from "lucide-react";
 import { listar, upload, remover, renomear, baixar, type FsEntry, pathFor } from "@/lib/arquivos/storage";
+import { usePermissoes, pode } from "@/lib/permissions/usePermissoes";
 
 const iconFor = (name: string) => {
   const ext = name.split(".").pop()?.toLowerCase() || "";
@@ -29,6 +30,9 @@ const fmtDate = (s?: string) => {
 };
 
 export default function ArquivosView() {
+  const perms = usePermissoes();
+  const podeEnviar = pode(perms, "arquivos.enviar");
+  const podeExcluirArq = pode(perms, "arquivos.excluir");
   const [prefix, setPrefix] = useState("");
   const [items, setItems] = useState<FsEntry[]>([]);
   const [busca, setBusca] = useState("");
@@ -163,8 +167,8 @@ export default function ArquivosView() {
               {busca && <button className="mini-x" onClick={() => setBusca("")} aria-label="Limpar"><X size={14} /></button>}
             </div>
             <button className="btn ghost" onClick={carregar} title="Atualizar"><RefreshCw size={14} /> Atualizar</button>
-            <button className="btn ghost" onClick={() => setNovaPasta(true)}><Plus size={14} /> Nova pasta</button>
-            <button className="btn" onClick={() => inputFile.current?.click()}><Upload size={14} /> Enviar</button>
+            {podeEnviar && <button className="btn ghost" onClick={() => setNovaPasta(true)}><Plus size={14} /> Nova pasta</button>}
+            {podeEnviar && <button className="btn" onClick={() => inputFile.current?.click()}><Upload size={14} /> Enviar</button>}
             <input ref={inputFile} type="file" multiple hidden onChange={(e) => enviarArquivos(e.target.files)} />
           </div>
         </div>
@@ -241,8 +245,8 @@ export default function ArquivosView() {
                         {i.kind === "file" && (
                           <button className="btn ghost sm" title="Baixar" onClick={() => baixar(i.path)}><Download size={13} /></button>
                         )}
-                        <button className="btn ghost sm" title="Renomear" onClick={() => { setRenomeando(i); setNovoNome(i.name); }}><Pencil size={13} /></button>
-                        <button className="btn ghost sm" title="Excluir" onClick={() => excluir(i)}><Trash2 size={13} /></button>
+                        {podeEnviar && <button className="btn ghost sm" title="Renomear" onClick={() => { setRenomeando(i); setNovoNome(i.name); }}><Pencil size={13} /></button>}
+                        {podeExcluirArq && <button className="btn ghost sm" title="Excluir" onClick={() => excluir(i)}><Trash2 size={13} /></button>}
                       </div>
                     </td>
                   </tr>

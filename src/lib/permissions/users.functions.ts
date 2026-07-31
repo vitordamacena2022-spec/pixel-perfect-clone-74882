@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { MapaCapacidades } from "./capacidades";
 
 export type Papel = "admin_setor" | "editor" | "leitor";
 export type UsuarioAdmin = {
@@ -8,6 +9,7 @@ export type UsuarioAdmin = {
   nome: string;
   admin_geral: boolean;
   permissoes: Record<string, Papel>;
+  capacidades: MapaCapacidades;
   created_at: string | null;
 };
 
@@ -23,7 +25,7 @@ export const listarUsuarios = createServerFn({ method: "GET" })
     await ensureAdminGeral(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: perfis, error: e1 } = await supabaseAdmin.from("perfis").select("user_id, nome, admin_geral, created_at");
+    const { data: perfis, error: e1 } = await supabaseAdmin.from("perfis").select("*");
     if (e1) throw new Error(e1.message);
     const { data: perms, error: e2 } = await supabaseAdmin.from("permissoes").select("user_id, modulo, papel");
     if (e2) throw new Error(e2.message);
@@ -43,6 +45,7 @@ export const listarUsuarios = createServerFn({ method: "GET" })
         nome: p.nome || "",
         admin_geral: !!p.admin_geral,
         permissoes: permMap,
+        capacidades: (p.capacidades ?? {}) as MapaCapacidades,
         created_at: info.created_at,
       };
     });
@@ -60,6 +63,7 @@ export const criarUsuario = createServerFn({ method: "POST" })
       nome: String(d.nome ?? "").trim(),
       admin_geral: !!d.admin_geral,
       permissoes: (d.permissoes ?? {}) as Record<string, Papel>,
+      capacidades: (d.capacidades ?? {}) as MapaCapacidades,
     };
   })
   .handler(async ({ context, data }) => {
@@ -74,7 +78,7 @@ export const criarUsuario = createServerFn({ method: "POST" })
     if (error || !created.user) throw new Error(error?.message || "Falha ao criar usuário.");
     const uid = created.user.id;
     // Trigger cria o perfil; garantimos nome/admin_geral corretos
-    await supabaseAdmin.from("perfis").upsert({ user_id: uid, nome: data.nome || data.email.split("@")[0], admin_geral: data.admin_geral });
+    await supabaseAdmin.from("perfis").upsert({ user_id: uid, nome: data.nome || data.email.split("@")[0], admin_geral: data.admin_geral, capacidades: data.capacidades } as any);
     const perms = Object.entries(data.permissoes).filter(([, papel]) => !!papel).map(([modulo, papel]) => ({ user_id: uid, modulo, papel }));
     if (perms.length) await supabaseAdmin.from("permissoes").upsert(perms);
     return { user_id: uid };
@@ -90,6 +94,7 @@ export const atualizarUsuario = createServerFn({ method: "POST" })
       nome: d.nome != null ? String(d.nome) : undefined,
       admin_geral: typeof d.admin_geral === "boolean" ? d.admin_geral : undefined,
       permissoes: d.permissoes as Record<string, Papel | ""> | undefined,
+      capacidades: d.capacidades ? (d.capacidades as MapaCapacidades) : undefined,
       senha: d.senha ? String(d.senha) : undefined,
     };
   })
@@ -97,10 +102,11 @@ export const atualizarUsuario = createServerFn({ method: "POST" })
     await ensureAdminGeral(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    if (data.nome !== undefined || data.admin_geral !== undefined) {
+    if (data.nome !== undefined || data.admin_geral !== undefined || data.capacidades !== undefined) {
       const patch: any = {};
       if (data.nome !== undefined) patch.nome = data.nome;
       if (data.admin_geral !== undefined) patch.admin_geral = data.admin_geral;
+      if (data.capacidades !== undefined) patch.capacidades = data.capacidades;
       await supabaseAdmin.from("perfis").update(patch).eq("user_id", data.user_id);
     }
     if (data.senha) {
