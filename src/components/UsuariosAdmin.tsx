@@ -161,7 +161,55 @@ export default function UsuariosAdmin() {
                   ))}
                 </div>
               </div>
+
+              <div className="usr-sec">
+                <div className="usr-sec-h">
+                  <span>Ações permitidas</span>
+                  <span>Padrão / Permitir / Bloquear</span>
+                </div>
+                {form.admin_geral ? (
+                  <div className="usr-sec-b" style={{ color: "var(--ink-faint)", fontSize: 13.5 }}>
+                    Administrador geral tem todas as ações liberadas.
+                  </div>
+                ) : (
+                  <div>
+                    {GRUPOS_CAPACIDADES.map((g) => (
+                      <div key={g.grupo}>
+                        <div style={{
+                          padding: "8px 14px", fontSize: 11, letterSpacing: ".08em", textTransform: "uppercase",
+                          color: "var(--ink-faint)", background: "var(--surface-2, transparent)",
+                          borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)",
+                        }}>{g.grupo}</div>
+                        {g.itens.map((it) => {
+                          const papel = (form.permissoes["rh"] || undefined) as Papel | undefined;
+                          const padrao = capacidadePadrao(papel, it.key as Capacidade);
+                          const atual = form.capacidades[it.key];
+                          const valor = atual === true ? "sim" : atual === false ? "nao" : "";
+                          return (
+                            <div className="usr-mod" key={it.key}>
+                              <div className="nm">{it.nome}</div>
+                              <select className="inp" value={valor}
+                                onChange={(e) => {
+                                  const v = e.target.value;
+                                  const caps = { ...form.capacidades };
+                                  if (v === "") delete caps[it.key];
+                                  else caps[it.key] = v === "sim";
+                                  setForm({ ...form, capacidades: caps });
+                                }}>
+                                <option value="">Padrão do papel ({padrao ? "permitido" : "bloqueado"})</option>
+                                <option value="sim">Permitir</option>
+                                <option value="nao">Bloquear</option>
+                              </select>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </>
+
           ) : (
             <div className="usr-sec">
               <div className="usr-sec-h"><span>Perfil de acesso</span></div>
