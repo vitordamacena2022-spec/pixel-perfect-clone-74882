@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { listarUsuarios, criarUsuario, atualizarUsuario, removerUsuario, type UsuarioAdmin, type Papel } from "@/lib/permissions/users.functions";
+import { GRUPOS_CAPACIDADES, capacidadePadrao, type Capacidade, type MapaCapacidades } from "@/lib/permissions/capacidades";
 
 const MODULOS: { key: string; nome: string; ativo: boolean }[] = [
   { key: "rh", nome: "Departamento Pessoal (RH)", ativo: true },
