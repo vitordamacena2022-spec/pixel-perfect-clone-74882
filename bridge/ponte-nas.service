@@ -1,0 +1,21 @@
+[Unit]
+Description=Ponte NAS - Barth Ribeiro RH
+After=network-online.target tailscaled.service remote-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ponte
+WorkingDirectory=/opt/ponte-nas
+EnvironmentFile=/opt/ponte-nas/.env
+ExecStart=/usr/bin/node /opt/ponte-nas/server.mjs
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/mnt/NAS/BarthRibeiro/Arquivos
+
+[Install]
+WantedBy=multi-user.target
