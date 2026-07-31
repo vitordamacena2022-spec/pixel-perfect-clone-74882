@@ -71,6 +71,12 @@ export default function ArquivosView() {
     }
   };
 
+  const recarregarTudo = async () => {
+    invalidarIndice();
+    setIndice([]);
+    await carregar();
+  };
+
   useEffect(() => { carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [prefix]);
 
   // debounce do termo digitado
