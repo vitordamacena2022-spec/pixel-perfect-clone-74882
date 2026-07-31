@@ -63,6 +63,7 @@ export const criarUsuario = createServerFn({ method: "POST" })
       nome: String(d.nome ?? "").trim(),
       admin_geral: !!d.admin_geral,
       permissoes: (d.permissoes ?? {}) as Record<string, Papel>,
+      capacidades: (d.capacidades ?? {}) as MapaCapacidades,
     };
   })
   .handler(async ({ context, data }) => {
@@ -77,7 +78,7 @@ export const criarUsuario = createServerFn({ method: "POST" })
     if (error || !created.user) throw new Error(error?.message || "Falha ao criar usuário.");
     const uid = created.user.id;
     // Trigger cria o perfil; garantimos nome/admin_geral corretos
-    await supabaseAdmin.from("perfis").upsert({ user_id: uid, nome: data.nome || data.email.split("@")[0], admin_geral: data.admin_geral });
+    await supabaseAdmin.from("perfis").upsert({ user_id: uid, nome: data.nome || data.email.split("@")[0], admin_geral: data.admin_geral, capacidades: data.capacidades } as any);
     const perms = Object.entries(data.permissoes).filter(([, papel]) => !!papel).map(([modulo, papel]) => ({ user_id: uid, modulo, papel }));
     if (perms.length) await supabaseAdmin.from("permissoes").upsert(perms);
     return { user_id: uid };
@@ -93,6 +94,7 @@ export const atualizarUsuario = createServerFn({ method: "POST" })
       nome: d.nome != null ? String(d.nome) : undefined,
       admin_geral: typeof d.admin_geral === "boolean" ? d.admin_geral : undefined,
       permissoes: d.permissoes as Record<string, Papel | ""> | undefined,
+      capacidades: d.capacidades ? (d.capacidades as MapaCapacidades) : undefined,
       senha: d.senha ? String(d.senha) : undefined,
     };
   })
