@@ -74,3 +74,80 @@ export function xlsxBlob(wb: any, XLSX: any): Blob {
   const buf = XLSX.write(wb, { type: "array", bookType: "xlsx" });
   return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
+
+/* ─────────────── Índice recursivo + busca global ─────────────── */
+
+export type IndexEntry = FsEntry & { parent: string; depth: number };
+
+type Cache = { at: number; raiz: string; itens: IndexEntry[] };
+let cache: Cache | null = null;
+const TTL = 60_000;
+
+/** Percorre recursivamente o bucket a partir de `raiz` (BFS com paralelismo). */
+export async function indexar(raiz = "", opts?: { force?: boolean; maxDepth?: number }): Promise<IndexEntry[]> {
+  const clean = raiz.replace(/^\/+|\/+$/g, "");
+  if (!opts?.force && cache && cache.raiz === clean && Date.now() - cache.at < TTL) return cache.itens;
+
+  const maxDepth = opts?.maxDepth ?? 8;
+  const out: IndexEntry[] = [];
+  let nivel = [clean];
+  let depth = 0;
+
+  while (nivel.length && depth < maxDepth) {
+    const lotes: string[] = [];
+    // 8 listagens simultâneas por vez
+    for (let i = 0; i < nivel.length; i += 8) {
+      const fatia = nivel.slice(i, i + 8);
+      const res = await Promise.all(fatia.map((p) => listar(p).catch(() => [] as FsEntry[])));
+      res.forEach((entries, idx) => {
+        const parent = fatia[idx];
+        for (const e of entries) {
+          if (e.name === ".keep") continue;
+          out.push({ ...e, parent, depth });
+          if (e.kind === "folder") lotes.push(e.path);
+        }
+      });
+    }
+    nivel = lotes;
+    depth++;
+  }
+
+  cache = { at: Date.now(), raiz: clean, itens: out };
+  return out;
+}
+
+export function invalidarIndice() { cache = null; }
+
+const norm = (s: string) =>
+  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/**
+ * Pontua o quanto `texto` combina com `termo`.
+ * Retorna 0 quando não há relação. Quanto maior, melhor.
+ */
+export function pontuar(termo: string, nome: string, caminho: string): number {
+  const q = norm(termo.trim());
+  if (!q) return 1;
+  const n = norm(nome);
+  const c = norm(caminho);
+
+  // cada palavra do termo precisa aparecer no nome OU no caminho
+  const palavras = q.split(/\s+/).filter(Boolean);
+  let score = 0;
+  for (const w of palavras) {
+    if (n === w) score += 100;
+    else if (n.startsWith(w)) score += 60;
+    else if (n.includes(w)) score += 40;
+    else if (c.includes(w)) score += 15;
+    else if (subsequencia(w, n)) score += 8;
+    else return 0;
+  }
+  // caminhos mais curtos primeiro
+  return score - caminho.split("/").length;
+}
+
+function subsequencia(q: string, alvo: string) {
+  let i = 0;
+  for (const ch of alvo) if (ch === q[i]) i++;
+  return i === q.length;
+}
