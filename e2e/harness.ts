@@ -100,12 +100,26 @@ const PERMISSOES = ["rh", "fiscal", "contabil", "arquivos", "sistema"].map((modu
   user_id: USUARIO.id, modulo, papel: "admin_setor",
 }));
 
+// As rubricas da CLT, como a migration semeia. "Acordo de compensação" é a
+// rubrica própria do escritório, para testar o que não vem da CLT.
+const RUBRICAS = [
+  { id: "FALTA (injustificada)", nome: "FALTA (injustificada)", efeito: "desconta", clt: true, ordem: 1 },
+  { id: "ATESTADO", nome: "ATESTADO", efeito: "abona", clt: true, ordem: 2 },
+  { id: "FÉRIAS", nome: "FÉRIAS", efeito: "abona", clt: true, ordem: 3 },
+  { id: "FOLGA", nome: "FOLGA", efeito: "abona", clt: true, ordem: 4 },
+  { id: "AFASTADO", nome: "AFASTADO", efeito: "abona", clt: true, ordem: 5 },
+  { id: "NÃO ADMITIDO", nome: "NÃO ADMITIDO", efeito: "abona", clt: true, ordem: 6 },
+  { id: "DESLIGADO", nome: "DESLIGADO", efeito: "abona", clt: true, ordem: 7 },
+  { id: "rb_acordo01", nome: "Acordo de compensação", efeito: "abona", clt: false, ordem: 8 },
+];
+
 const TABELAS: Record<string, unknown[]> = {
   empresas: EMPRESAS,
   funcionarios: FUNCIONARIOS,
   fichas: [],
   perfis: PERFIS,
   permissoes: PERMISSOES,
+  rubricas: RUBRICAS,
 };
 
 const tabelaDaUrl = (url: string) => url.match(/\/rest\/v1\/([a-z_]+)/i)?.[1] ?? "";

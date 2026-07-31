@@ -13,7 +13,7 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 // com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
 // fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
 import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona } from "@/lib/ponto/calculo";
-import { carregarRubricas, salvarRubricas, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
+import { carregarRubricas, carregarRubricasDoBanco, salvarRubricas, salvarRubricasNoBanco, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
@@ -451,8 +451,42 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [rubricas, setRubricas] = useState<Rubrica[]>(() => rubricasPadrao());
   const [novaRub, setNovaRub] = useState<{ nome: string; efeito: "abona" | "desconta" }>({ nome: "", efeito: "abona" });
   const [erroRub, setErroRub] = useState("");
-  useEffect(() => { const l = carregarRubricas(); aplicarRubricas(l); setRubricas(l); }, []);
-  const gravarRubricas = (l: Rubrica[]) => { setRubricas(l); salvarRubricas(l); };
+  const [erroRubBanco, setErroRubBanco] = useState("");
+  const rubTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Cache primeiro para a tela pintar, banco em seguida — mesmo padrão de
+  // empresas e fichas. O banco é a fonte da verdade.
+  useEffect(() => {
+    const l = carregarRubricas();
+    aplicarRubricas(l);
+    setRubricas(l);
+    (async () => {
+      try {
+        const doBanco = await carregarRubricasDoBanco();
+        setRubricas(doBanco);
+      } catch (e: any) {
+        setErroRubBanco(`Não consegui ler as rubricas do banco: ${e?.message || e}. Usando a cópia local deste navegador.`);
+      }
+    })();
+  }, []);
+
+  /*
+   * A tela chama isto a cada tecla digitada no nome da rubrica. No localStorage
+   * isso era inofensivo; no banco seria uma requisição por tecla. O estado e o
+   * cache mudam na hora — o que mantém a digitação fluida e a apuração correta
+   * mesmo antes de gravar — e a ida ao banco espera parar de digitar.
+   */
+  const gravarRubricas = (l: Rubrica[]) => {
+    setRubricas(l);
+    salvarRubricas(l);
+    if (rubTimer.current) clearTimeout(rubTimer.current);
+    rubTimer.current = setTimeout(() => {
+      salvarRubricasNoBanco(l)
+        .then(() => setErroRubBanco(""))
+        .catch((e: any) => setErroRubBanco(`Não consegui gravar as rubricas no banco: ${e?.message || e}. A alteração vale só neste navegador.`));
+    }, 800);
+  };
+  useEffect(() => () => { if (rubTimer.current) clearTimeout(rubTimer.current); }, []);
 
   const [rapido, setRapido] = useState<any>(null);
   const [msgRapido, setMsgRapido] = useState("");
@@ -3142,7 +3176,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
         {abaAtual === "folha" && (
           <div className="card">
             <h2>Rubricas de justificativa</h2>
-            <p className="lbl" style={{ marginTop: 4 }}>Valem para todas as empresas · renomeie, inclua ou remova · quem <strong>abona</strong> zera as horas previstas do dia, quem <strong>desconta</strong> mantém o dia devido</p>
+            <p className="lbl" style={{ marginTop: 4 }}>Valem para todas as empresas e para todo o escritório · renomeie, inclua ou remova · quem <strong>abona</strong> zera as horas previstas do dia, quem <strong>desconta</strong> mantém o dia devido</p>
+            {erroRubBanco && <p className="reason" style={{ marginTop: 8 }}>{erroRubBanco}</p>}
             <hr className="hr" />
             <div className="tblwrap">
               <table className="ledger">
