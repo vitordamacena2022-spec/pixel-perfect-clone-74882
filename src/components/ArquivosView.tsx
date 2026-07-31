@@ -185,7 +185,8 @@ export default function ArquivosView() {
     if (!renomeando) return;
     const nome = novoNome.trim();
     if (!nome || nome === renomeando.name) { setRenomeando(null); return; }
-    const dest = prefix ? `${prefix}/${nome}` : nome;
+    const dir = renomeando.path.split("/").slice(0, -1).join("/");
+    const dest = dir ? `${dir}/${nome}` : nome;
     try {
       await renomear(renomeando.path, dest);
       setRenomeando(null);
