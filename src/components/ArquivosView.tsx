@@ -223,7 +223,7 @@ export default function ArquivosView() {
     });
   };
 
-  const vazio = !carregando && filtrados.length === 0;
+  const vazio = !carregando && !indexando && lista.length === 0;
 
   return (
     <>
