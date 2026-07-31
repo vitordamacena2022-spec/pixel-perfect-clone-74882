@@ -40,6 +40,7 @@ export default function ArquivosView() {
   const [prefix, setPrefix] = useState("");
   const [items, setItems] = useState<FsEntry[]>([]);
   const [busca, setBusca] = useState("");
+  const [termo, setTermo] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [renomeando, setRenomeando] = useState<FsEntry | null>(null);
@@ -48,6 +49,15 @@ export default function ArquivosView() {
   const [novaPasta, setNovaPasta] = useState(false);
   const [nomePasta, setNomePasta] = useState("");
   const inputFile = useRef<HTMLInputElement | null>(null);
+
+  // busca global
+  const [global, setGlobal] = useState(true);
+  const [filtrosAbertos, setFiltrosAbertos] = useState(false);
+  const [tipo, setTipo] = useState<"todos" | "folder" | "file">("todos");
+  const [ext, setExt] = useState("");
+  const [periodo, setPeriodo] = useState<"todos" | "7" | "30" | "365">("todos");
+  const [indice, setIndice] = useState<IndexEntry[]>([]);
+  const [indexando, setIndexando] = useState(false);
 
   const carregar = async () => {
     setCarregando(true); setErro(null);
@@ -63,17 +73,77 @@ export default function ArquivosView() {
 
   useEffect(() => { carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [prefix]);
 
+  // debounce do termo digitado
+  useEffect(() => {
+    const t = setTimeout(() => setTermo(busca), 220);
+    return () => clearTimeout(t);
+  }, [busca]);
+
+  const buscaGlobalAtiva = global && termo.trim().length >= 2;
+
+  // constrói/atualiza o índice recursivo quando a busca global é usada
+  useEffect(() => {
+    if (!buscaGlobalAtiva || indice.length) return;
+    let vivo = true;
+    setIndexando(true);
+    indexar("")
+      .then((r) => { if (vivo) setIndice(r); })
+      .catch((e: any) => setErro(e?.message || "Falha ao indexar."))
+      .finally(() => { if (vivo) setIndexando(false); });
+    return () => { vivo = false; };
+  }, [buscaGlobalAtiva, indice.length]);
+
+  const reindexar = async () => {
+    invalidarIndice();
+    setIndexando(true);
+    try { setIndice(await indexar("", { force: true })); }
+    catch (e: any) { setErro(e?.message || "Falha ao indexar."); }
+    finally { setIndexando(false); }
+  };
+
   const partes = prefix ? prefix.split("/") : [];
 
+  const aplicaFiltros = (i: FsEntry) => {
+    if (tipo !== "todos" && i.kind !== tipo) return false;
+    if (ext.trim()) {
+      if (i.kind === "folder") return false;
+      const lista = ext.toLowerCase().split(/[,\s]+/).filter(Boolean).map((e) => e.replace(/^\./, ""));
+      const e = i.name.split(".").pop()?.toLowerCase() || "";
+      if (!lista.includes(e)) return false;
+    }
+    if (periodo !== "todos") {
+      const dias = Number(periodo);
+      if (!i.updated_at) return false;
+      if (Date.now() - new Date(i.updated_at).getTime() > dias * 86400000) return false;
+    }
+    return true;
+  };
+
+  const resultados = useMemo<IndexEntry[]>(() => {
+    if (!buscaGlobalAtiva) return [];
+    return indice
+      .filter(aplicaFiltros)
+      .map((i) => ({ i, s: pontuar(termo, i.name, i.path) }))
+      .filter((r) => r.s > 0)
+      .sort((a, b) => b.s - a.s || a.i.path.localeCompare(b.i.path))
+      .slice(0, 300)
+      .map((r) => r.i);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [buscaGlobalAtiva, indice, termo, tipo, ext, periodo]);
+
   const filtrados = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    const arr = [...items].sort((a, b) => {
+    const q = termo.trim().toLowerCase();
+    const arr = items.filter(aplicaFiltros).sort((a, b) => {
       if (a.kind !== b.kind) return a.kind === "folder" ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
     if (!q) return arr;
-    return arr.filter((i) => i.name.toLowerCase().includes(q));
-  }, [items, busca]);
+    return arr.filter((i) => pontuar(q, i.name, i.path) > 0);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [items, termo, tipo, ext, periodo]);
+
+  const lista: FsEntry[] = buscaGlobalAtiva ? resultados : filtrados;
+  const filtrosAtivos = (tipo !== "todos" ? 1 : 0) + (ext.trim() ? 1 : 0) + (periodo !== "todos" ? 1 : 0);
 
   const abrir = (i: FsEntry) => {
     if (i.kind === "folder") setPrefix(i.path);
