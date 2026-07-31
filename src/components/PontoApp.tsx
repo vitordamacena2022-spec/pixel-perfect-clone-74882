@@ -19,7 +19,7 @@ import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
-import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee, pode } from "@/lib/permissions/usePermissoes";
+import { usePermissoes, podeVer as canSee, pode } from "@/lib/permissions/usePermissoes";
 import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
@@ -389,8 +389,6 @@ function MiniCalc({ calc, setCalc }: any) {
 /* ================= APP ================= */
 export default function PontoApp(_props: { userEmail?: string }) {
   const perms = usePermissoes();
-  const canEditRh = canEdit(perms, "rh");
-  const canDelRh = canDel(perms, "rh");
   const canSeeRh = canSee(perms, "rh");
   const isAdminGeral = perms.adminGeral;
   const canEmpCriar = pode(perms, "empresa.criar");
