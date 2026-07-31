@@ -23,8 +23,8 @@ export default function UsuariosAdmin() {
   const [editando, setEditando] = useState<UsuarioAdmin | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [form, setForm] = useState<{ email: string; senha: string; nome: string; admin_geral: boolean; permissoes: Record<string, Papel | ""> }>({
-    email: "", senha: "", nome: "", admin_geral: false, permissoes: {},
+  const [form, setForm] = useState<{ email: string; senha: string; nome: string; admin_geral: boolean; permissoes: Record<string, Papel | "">; capacidades: MapaCapacidades }>({
+    email: "", senha: "", nome: "", admin_geral: false, permissoes: {}, capacidades: {},
   });
 
   async function recarregar() {
@@ -37,7 +37,7 @@ export default function UsuariosAdmin() {
   useEffect(() => { void recarregar(); }, []);
 
   function limpar() {
-    setForm({ email: "", senha: "", nome: "", admin_geral: false, permissoes: {} });
+    setForm({ email: "", senha: "", nome: "", admin_geral: false, permissoes: {}, capacidades: {} });
     setCriando(false); setEditando(null);
   }
 
@@ -46,7 +46,7 @@ export default function UsuariosAdmin() {
     try {
       const perms: Record<string, Papel> = {};
       for (const [m, p] of Object.entries(form.permissoes)) if (p) perms[m] = p as Papel;
-      await criarUsuario({ data: { email: form.email, senha: form.senha, nome: form.nome, admin_geral: form.admin_geral, permissoes: perms } });
+      await criarUsuario({ data: { email: form.email, senha: form.senha, nome: form.nome, admin_geral: form.admin_geral, permissoes: perms, capacidades: form.capacidades } });
       limpar(); await recarregar();
     } catch (e: any) { setErro(e?.message || String(e)); }
     finally { setBusy(false); }
@@ -61,6 +61,7 @@ export default function UsuariosAdmin() {
         nome: form.nome,
         admin_geral: form.admin_geral,
         permissoes: form.permissoes,
+        capacidades: form.capacidades,
         senha: form.senha || undefined,
       } });
       limpar(); await recarregar();
