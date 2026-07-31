@@ -1133,7 +1133,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const drawerRodape = (
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", width: "100%" }}>
         <button className="btn ghost" onClick={fecharDrawer}>Cancelar</button>
-        {canEditRh && <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>}
+        {canEmpEditar && <button className="btn" onClick={salvar}><CheckCircle2 size={14} /> Salvar empresa</button>}
       </div>
     );
 
@@ -1150,7 +1150,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <input value={buscaEmp} onChange={(e) => setBuscaEmp(e.target.value)} placeholder="Buscar empresa ou funcionário…" />
               {buscaEmp && <button className="mini-x" aria-label="Limpar busca" onClick={() => setBuscaEmp("")}><X size={14} /></button>}
             </div>
-            {canEditRh && <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button>}
+            {canEmpCriar && <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button>}
           </div>
         </div>
       </div>
@@ -1161,7 +1161,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             icone={Building2}
             titulo="Nenhuma empresa ainda"
             descricao="Cadastre a primeira empresa cliente para começar a lançar pontos e emitir recibos."
-            acao={canEditRh ? <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button> : undefined}
+            acao={canEmpCriar ? <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button> : undefined}
           />
         </div>
       ) : !empresasFiltradas.length ? (
@@ -1193,8 +1193,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     <div
                       key={fu.id}
                       className="group"
-                      onClick={() => canEditRh && setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}
-                      style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 8px", borderRadius: 8, cursor: canEditRh ? "pointer" : "default" }}
+                      onClick={() => canFuncEditar && setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}
+                      style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 8px", borderRadius: 8, cursor: canFuncEditar ? "pointer" : "default" }}
                       onMouseEnter={(ev) => (ev.currentTarget.style.background = "rgba(0,0,0,0.03)")}
                       onMouseLeave={(ev) => (ev.currentTarget.style.background = "transparent")}
                     >
@@ -1210,8 +1210,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       </div>
                       <div style={{ display: "flex", gap: 4, opacity: 0.6 }} onClick={(ev) => ev.stopPropagation()}>
                         <button className="btn ghost sm" title="Ver extrato" onClick={() => { setExtr({ empresaId: e.id, funcionarioId: fu.id }); setView("extrato"); }}><History size={13} /></button>
-                        {canEditRh && <button className="btn ghost sm" title="Editar" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
-                        {canDelRh && <button className="btn ghost sm" title="Remover" onClick={() => pedirConfirmacao(`Remover ${fu.nome}?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
+                        {canFuncEditar && <button className="btn ghost sm" title="Editar" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
+                        {canFuncExcluir && <button className="btn ghost sm" title="Remover" onClick={() => pedirConfirmacao(`Remover ${fu.nome}?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
                       </div>
                     </div>
                   )) : (
@@ -1220,11 +1220,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         icone={Users}
                         titulo="Nenhum funcionário ainda"
                         descricao="Cadastre o primeiro funcionário para começar a lançar pontos."
-                        acao={canEditRh ? <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Plus size={13} /> Adicionar funcionário</button> : undefined}
+                        acao={canFuncCriar ? <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Plus size={13} /> Adicionar funcionário</button> : undefined}
                       />
                     </div>
                   )}
-                  {fsFiltrados.length > 0 && canEditRh && (
+                  {fsFiltrados.length > 0 && canFuncCriar && (
                     <button className="btn ghost sm" style={{ alignSelf: "flex-start", marginTop: 6 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}>
                       <Plus size={13} /> Adicionar funcionário
                     </button>
@@ -1278,8 +1278,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 })()}
                 <hr className="hr" />
                 <div style={{ display: "flex", justifyContent: "flex-end", gap: 6 }}>
-                  {canEditRh && <button className="btn ghost sm" onClick={() => setEditEmp(e)}><Pencil size={13} /> Editar empresa</button>}
-                  {canDelRh && <button className="btn ghost sm" title="Excluir empresa" onClick={() => { setExcluirEmp(e); setExcluirEmpTxt(""); }}><Trash2 size={13} /></button>}
+                  {canEmpEditar && <button className="btn ghost sm" onClick={() => setEditEmp(e)}><Pencil size={13} /> Editar empresa</button>}
+                  {canEmpExcluir && <button className="btn ghost sm" title="Excluir empresa" onClick={() => { setExcluirEmp(e); setExcluirEmpTxt(""); }}><Trash2 size={13} /></button>}
                 </div>
               </CardRecolhivel>
             );
@@ -1407,7 +1407,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </div>
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn ghost" onClick={() => setFuncForm(null)}>Cancelar</button>
-              {canEditRh && <button className="btn" onClick={() => {
+              {(canFuncEditar || canFuncCriar) && <button className="btn" onClick={() => {
                 if (!funcForm.nome.trim()) return;
                 const salVal = parseSalario(funcForm.salario);
                 salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
@@ -2171,7 +2171,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                                 <span className={`stamp ${fx.status === "fechada" ? "green" : ""}`} style={{ fontSize: 9, padding: "4px 8px" }}>{fx.status === "fechada" ? "Fechada" : "Rascunho"}</span>
                                 <button className="btn ghost sm" title="Exportar Excel" onClick={() => exportXLSX(fx)}><FileDown size={13} /></button>
                                 <button className="btn ghost sm" title="Abrir ficha" onClick={() => { setDraft(fx); setFotos([]); setFechadaAgora(false); setView("lancar"); }}><Pencil size={13} /></button>
-                                {canDelRh && <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => salvarFichas(fichas.filter((x: any) => x.id !== fx.id)))}><Trash2 size={13} /></button>}
+                                {canFichaExcluir && <button className="btn ghost sm" title="Excluir" onClick={() => pedirConfirmacao(`Excluir a ficha de ${fx.funcionario || "?"} (${MESES[fx.mes - 1]}/${fx.ano})?`, () => salvarFichas(fichas.filter((x: any) => x.id !== fx.id)))}><Trash2 size={13} /></button>}
                               </div>
                             </div>
                           );
