@@ -333,16 +333,22 @@ export default function ArquivosView() {
       )}
 
       <div className="card" style={{ padding: 0, overflow: "hidden" }}>
-        {carregando ? (
+        {buscaGlobalAtiva && (
+          <div style={{ padding: "8px 14px", borderBottom: "1px solid var(--line)", fontSize: 12, color: "var(--ink-soft)", display: "flex", gap: 8, alignItems: "center" }}>
+            <Globe size={13} />
+            {indexando ? "Procurando em todas as pastas…" : `${lista.length} resultado(s) em todo o acervo para “${termo}”.`}
+          </div>
+        )}
+        {(carregando && !buscaGlobalAtiva) || (indexando && !lista.length) ? (
           <div style={{ padding: 40, textAlign: "center", color: "var(--ink-soft)" }}>Carregando…</div>
         ) : vazio ? (
           <div style={{ padding: 48, textAlign: "center" }}>
             <FolderOpen size={40} style={{ opacity: .35, margin: "0 auto 12px" }} />
             <h3 style={{ margin: 0, fontFamily: "'Fraunces', ui-serif, Georgia, serif", fontWeight: 600 }}>
-              {busca ? `Nada encontrado para "${busca}".` : "Pasta vazia"}
+              {termo || filtrosAtivos ? `Nada encontrado${termo ? ` para "${termo}"` : ""}.` : "Pasta vazia"}
             </h3>
             <p className="lbl" style={{ marginTop: 6, textTransform: "none", letterSpacing: 0 }}>
-              {busca ? "Tente outro termo." : "Envie arquivos ou aguarde as exportações do app aparecerem aqui."}
+              {termo || filtrosAtivos ? "Tente outro termo ou limpe os filtros." : "Envie arquivos ou aguarde as exportações do app aparecerem aqui."}
             </p>
           </div>
         ) : (
@@ -356,17 +362,23 @@ export default function ArquivosView() {
               </tr>
             </thead>
             <tbody>
-              {filtrados.filter((i) => i.name !== ".keep").map((i) => {
+              {lista.filter((i) => i.name !== ".keep").map((i) => {
                 const Icon = i.kind === "folder" ? Folder : iconFor(i.name);
+                const dir = i.path.split("/").slice(0, -1).join("/");
                 return (
                   <tr key={i.path} style={{ borderBottom: "1px solid var(--line)" }}>
                     <td style={{ padding: "10px 14px" }}>
                       <button
                         onClick={() => abrir(i)}
-                        style={{ display: "flex", alignItems: "center", gap: 10, background: "transparent", border: 0, padding: 0, cursor: "pointer", color: "var(--ink)", fontWeight: i.kind === "folder" ? 600 : 400 }}
+                        style={{ display: "flex", alignItems: "center", gap: 10, background: "transparent", border: 0, padding: 0, cursor: "pointer", color: "var(--ink)", fontWeight: i.kind === "folder" ? 600 : 400, textAlign: "left" }}
                       >
                         <Icon size={18} style={{ color: i.kind === "folder" ? "var(--accent)" : "var(--ink-soft)", flexShrink: 0 }} />
-                        <span style={{ textAlign: "left" }}>{i.name}</span>
+                        <span style={{ display: "grid", gap: 2 }}>
+                          <span>{i.name}</span>
+                          {buscaGlobalAtiva && dir && (
+                            <span className="mono" style={{ fontSize: 11, color: "var(--ink-soft)", fontWeight: 400 }}>{dir}</span>
+                          )}
+                        </span>
                       </button>
                     </td>
                     <td style={{ padding: "10px 14px", color: "var(--ink-soft)" }}>{fmtDate(i.updated_at)}</td>
@@ -375,6 +387,9 @@ export default function ArquivosView() {
                     </td>
                     <td style={{ padding: "6px 14px", textAlign: "right" }}>
                       <div style={{ display: "inline-flex", gap: 4 }}>
+                        {buscaGlobalAtiva && dir && (
+                          <button className="btn ghost sm" title="Abrir pasta" onClick={() => { setPrefix(dir); setBusca(""); }}><FolderOpen size={13} /></button>
+                        )}
                         {i.kind === "file" && (
                           <button className="btn ghost sm" title="Baixar" onClick={() => baixar(i.path)}><Download size={13} /></button>
                         )}
