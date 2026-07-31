@@ -24,16 +24,27 @@ GRANT ALL ON public.rubricas TO service_role;
 ALTER TABLE public.rubricas ENABLE ROW LEVEL SECURITY;
 
 -- Mesmo controle das outras tabelas do RH (migration 20260717171511).
+-- Os DROP IF EXISTS deixam o script re-executável: CREATE POLICY e CREATE
+-- TRIGGER não aceitam IF NOT EXISTS, e rodar duas vezes é o caso comum quando
+-- se cola no SQL Editor.
+DROP POLICY IF EXISTS "RH ler rubricas" ON public.rubricas;
 CREATE POLICY "RH ler rubricas" ON public.rubricas FOR SELECT TO authenticated
 USING (public.tem_acesso_modulo(auth.uid(), 'rh'));
+
+DROP POLICY IF EXISTS "RH criar rubricas" ON public.rubricas;
 CREATE POLICY "RH criar rubricas" ON public.rubricas FOR INSERT TO authenticated
 WITH CHECK (public.pode_editar_modulo(auth.uid(), 'rh'));
+
+DROP POLICY IF EXISTS "RH editar rubricas" ON public.rubricas;
 CREATE POLICY "RH editar rubricas" ON public.rubricas FOR UPDATE TO authenticated
 USING (public.pode_editar_modulo(auth.uid(), 'rh'))
 WITH CHECK (public.pode_editar_modulo(auth.uid(), 'rh'));
+
+DROP POLICY IF EXISTS "RH excluir rubricas" ON public.rubricas;
 CREATE POLICY "RH excluir rubricas" ON public.rubricas FOR DELETE TO authenticated
 USING (public.pode_excluir_modulo(auth.uid(), 'rh'));
 
+DROP TRIGGER IF EXISTS tg_rubricas_upd ON public.rubricas;
 CREATE TRIGGER tg_rubricas_upd BEFORE UPDATE ON public.rubricas
   FOR EACH ROW EXECUTE FUNCTION public.tg_updated_at();
 
