@@ -59,10 +59,11 @@ test("o menu de ocorrência agrupa pelo efeito e marca o dia", async ({ page }) 
 
   const menu = page.locator(".menu-oc");
   await expect(menu).toBeVisible();
-  // Os três grupos da CLT. A empresa da fixture acrescenta o dela, testado à parte.
+  // Os grupos saem do efeito na apuração, não de ordem alfabética. Desde as
+  // rubricas configuráveis (Configurações → Folha) são estes dois; "Fora do
+  // contrato" deixou de ser grupo fixo e virou rubrica como as outras.
   await expect(menu).toContainText("Abona o dia");
   await expect(menu).toContainText("Desconta o dia");
-  await expect(menu).toContainText("Fora do contrato");
 
   await menu.getByRole("button", { name: "Férias", exact: true }).click();
   await expect(menu).toBeHidden();
@@ -186,6 +187,29 @@ test("cadastrar ocorrência na empresa recusa nome da CLT e nome repetido", asyn
   await page.getByRole("button", { name: "Incluir" }).last().click();
   await expect(page.getByText(/já tem uma ocorrência chamada/i)).toBeHidden();
   await expect(page.getByTitle("Abona o dia").filter({ hasText: "Sobreaviso" })).toBeVisible();
+});
+
+test("a rubrica do escritório vem do banco, não do navegador", async ({ page }) => {
+  // "rb_acordo01" só existe na fixture do banco — o navegador do teste começa
+  // limpo. Se ela aparece, a lista veio do Supabase. Era exatamente isso que
+  // faltava: antes a lista morava no navegador e a mesma ficha apurava
+  // diferente em cada máquina do escritório.
+  await entrar(page);
+  const cache = await page.evaluate(() => localStorage.getItem("cp_rubricas"));
+  expect(cache, "o cache local deve ter sido preenchido pelo banco").toContain("rb_acordo01");
+
+  await abrirGrade(page);
+  const primeira = page.locator("table.ledger tbody tr").first();
+  await primeira.hover();
+  await primeira.locator(".oc-add").click();
+
+  const menu = page.locator(".menu-oc");
+  await expect(menu.getByRole("button", { name: "Acordo de compensação" })).toBeVisible();
+  await menu.getByRole("button", { name: "Acordo de compensação" }).click();
+
+  await expect(primeira.locator(".oc")).toHaveText("Acordo de compensação");
+  // efeito "abona" da rubrica: as horas previstas do dia vão a zero
+  await expect(primeira.locator("td").nth(8)).toHaveText("0:00");
 });
 
 test("Esc fecha o menu sem marcar nada", async ({ page }) => {

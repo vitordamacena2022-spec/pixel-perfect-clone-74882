@@ -208,6 +208,36 @@ export type Database = {
         }
         Relationships: []
       }
+      rubricas: {
+        Row: {
+          clt: boolean
+          created_at: string
+          efeito: string
+          id: string
+          nome: string
+          ordem: number
+          updated_at: string
+        }
+        Insert: {
+          clt?: boolean
+          created_at?: string
+          efeito: string
+          id: string
+          nome: string
+          ordem?: number
+          updated_at?: string
+        }
+        Update: {
+          clt?: boolean
+          created_at?: string
+          efeito?: string
+          id?: string
+          nome?: string
+          ordem?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       permissoes: {
         Row: {
           created_at: string

@@ -7,15 +7,14 @@ import { entrar, instalarInterceptacoes } from "./harness";
  * para escrever teste de comportamento com segurança.
  */
 
+// Espelha o NAV de PontoApp.tsx. Fechamento do mês, Usuários e Backup saíram da
+// barra lateral e viraram abas dentro de Configurações — por isso não estão aqui.
 const VIEWS = [
   "Painel",
   "Lançar ponto",
-  "Fechamento do mês",
   "Recibos",
   "Empresas",
   "Arquivos",
-  "Usuários",
-  "Backup e dados",
   "Configurações",
 ];
 
@@ -33,9 +32,12 @@ test("todas as telas montam sem erro de página", async ({ page }) => {
   expect(erros, `erros de página: ${erros.join(" | ")}`).toEqual([]);
 });
 
-test("as fixtures chegam ao Painel", async ({ page }) => {
+test("as fixtures do Supabase chegam à tela", async ({ page }) => {
   await entrar(page);
-  await expect(page.getByText("2 funcionário(s) no gaveteiro")).toBeVisible();
+  // Afirma sobre o dado, não sobre a redação do painel: o texto do dashboard
+  // muda a cada ajuste de layout, o nome da empresa vindo do banco não.
+  await page.getByRole("navigation").getByRole("button", { name: "Empresas", exact: true }).first().click();
+  await expect(page.getByText("Aurora Alimentos").first()).toBeVisible();
 });
 
 test("sem sessão, a home manda para o login", async ({ page }) => {
