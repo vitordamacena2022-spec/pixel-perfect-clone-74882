@@ -102,10 +102,11 @@ export const atualizarUsuario = createServerFn({ method: "POST" })
     await ensureAdminGeral(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    if (data.nome !== undefined || data.admin_geral !== undefined) {
+    if (data.nome !== undefined || data.admin_geral !== undefined || data.capacidades !== undefined) {
       const patch: any = {};
       if (data.nome !== undefined) patch.nome = data.nome;
       if (data.admin_geral !== undefined) patch.admin_geral = data.admin_geral;
+      if (data.capacidades !== undefined) patch.capacidades = data.capacidades;
       await supabaseAdmin.from("perfis").update(patch).eq("user_id", data.user_id);
     }
     if (data.senha) {
