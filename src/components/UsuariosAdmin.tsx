@@ -82,6 +82,7 @@ export default function UsuariosAdmin() {
     setForm({
       email: u.email, senha: "", nome: u.nome, admin_geral: u.admin_geral,
       permissoes: { ...u.permissoes },
+      capacidades: { ...(u.capacidades ?? {}) },
     });
   }
 
