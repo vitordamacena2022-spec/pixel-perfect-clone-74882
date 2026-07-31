@@ -19,7 +19,7 @@ import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
 import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
-import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee } from "@/lib/permissions/usePermissoes";
+import { usePermissoes, podeEditar as canEdit, podeExcluir as canDel, podeVer as canSee, pode } from "@/lib/permissions/usePermissoes";
 import UsuariosAdmin from "@/components/UsuariosAdmin";
 import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
@@ -393,6 +393,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const canDelRh = canDel(perms, "rh");
   const canSeeRh = canSee(perms, "rh");
   const isAdminGeral = perms.adminGeral;
+  const canEmpCriar = pode(perms, "empresa.criar");
+  const canEmpEditar = pode(perms, "empresa.editar");
+  const canEmpExcluir = pode(perms, "empresa.excluir");
+  const canFuncCriar = pode(perms, "funcionario.criar");
+  const canFuncEditar = pode(perms, "funcionario.editar");
+  const canFuncExcluir = pode(perms, "funcionario.excluir");
+  const canFichaExcluir = pode(perms, "ficha.excluir");
   const [view, setView] = useState<any>(() => {
     if (typeof window !== "undefined") {
       const sp = new URLSearchParams(window.location.search);
