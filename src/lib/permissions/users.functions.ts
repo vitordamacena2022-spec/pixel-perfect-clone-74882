@@ -25,7 +25,7 @@ export const listarUsuarios = createServerFn({ method: "GET" })
     await ensureAdminGeral(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: perfis, error: e1 } = await supabaseAdmin.from("perfis").select("user_id, nome, admin_geral, created_at");
+    const { data: perfis, error: e1 } = await supabaseAdmin.from("perfis").select("*");
     if (e1) throw new Error(e1.message);
     const { data: perms, error: e2 } = await supabaseAdmin.from("permissoes").select("user_id, modulo, papel");
     if (e2) throw new Error(e2.message);
@@ -45,6 +45,7 @@ export const listarUsuarios = createServerFn({ method: "GET" })
         nome: p.nome || "",
         admin_geral: !!p.admin_geral,
         permissoes: permMap,
+        capacidades: (p.capacidades ?? {}) as MapaCapacidades,
         created_at: info.created_at,
       };
     });
