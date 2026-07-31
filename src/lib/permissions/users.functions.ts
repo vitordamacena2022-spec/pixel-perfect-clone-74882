@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { MapaCapacidades } from "./capacidades";
 
 export type Papel = "admin_setor" | "editor" | "leitor";
 export type UsuarioAdmin = {
@@ -8,6 +9,7 @@ export type UsuarioAdmin = {
   nome: string;
   admin_geral: boolean;
   permissoes: Record<string, Papel>;
+  capacidades: MapaCapacidades;
   created_at: string | null;
 };
 
