@@ -236,17 +236,75 @@ export default function ArquivosView() {
             </p>
           </div>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <div className="searchbar" style={{ minWidth: 240 }}>
+            <div className="searchbar" style={{ minWidth: 260 }}>
               <Search size={16} style={{ opacity: .5 }} />
-              <input value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar nesta pasta…" />
+              <input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder={global ? "Buscar em todas as pastas…" : "Buscar nesta pasta…"}
+              />
               {busca && <button className="mini-x" onClick={() => setBusca("")} aria-label="Limpar"><X size={14} /></button>}
             </div>
-            <button className="btn ghost" onClick={carregar} title="Atualizar"><RefreshCw size={14} /> Atualizar</button>
+            <button
+              className={`btn ${global ? "" : "ghost"}`}
+              onClick={() => setGlobal((v) => !v)}
+              title={global ? "Buscando em tudo (clique para limitar à pasta atual)" : "Buscando só na pasta atual"}
+            >
+              {global ? <Globe size={14} /> : <CornerDownRight size={14} />} {global ? "Tudo" : "Pasta atual"}
+            </button>
+            <button className={`btn ${filtrosAtivos ? "" : "ghost"}`} onClick={() => setFiltrosAbertos((v) => !v)}>
+              <SlidersHorizontal size={14} /> Filtros{filtrosAtivos ? ` (${filtrosAtivos})` : ""}
+            </button>
+            <button className="btn ghost" onClick={() => { carregar(); if (indice.length) reindexar(); }} title="Atualizar">
+              <RefreshCw size={14} /> Atualizar
+            </button>
             {podeEnviar && <button className="btn ghost" onClick={() => setNovaPasta(true)}><Plus size={14} /> Nova pasta</button>}
             {podeEnviar && <button className="btn" onClick={() => inputFile.current?.click()}><Upload size={14} /> Enviar</button>}
             <input ref={inputFile} type="file" multiple hidden onChange={(e) => enviarArquivos(e.target.files)} />
           </div>
         </div>
+
+        {filtrosAbertos && (
+          <div
+            style={{
+              marginTop: 12, padding: 12, border: "1px solid var(--line)", borderRadius: 10,
+              background: "var(--surface-2, var(--surface))", display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end",
+            }}
+          >
+            <label style={{ display: "grid", gap: 4 }}>
+              <span className="lbl">Tipo</span>
+              <select value={tipo} onChange={(e) => setTipo(e.target.value as any)}>
+                <option value="todos">Pastas e arquivos</option>
+                <option value="folder">Somente pastas</option>
+                <option value="file">Somente arquivos</option>
+              </select>
+            </label>
+            <label style={{ display: "grid", gap: 4 }}>
+              <span className="lbl">Extensão</span>
+              <input
+                value={ext}
+                onChange={(e) => setExt(e.target.value)}
+                placeholder="pdf, xlsx, jpg"
+                style={{ minWidth: 160 }}
+              />
+            </label>
+            <label style={{ display: "grid", gap: 4 }}>
+              <span className="lbl">Modificado</span>
+              <select value={periodo} onChange={(e) => setPeriodo(e.target.value as any)}>
+                <option value="todos">Qualquer data</option>
+                <option value="7">Últimos 7 dias</option>
+                <option value="30">Últimos 30 dias</option>
+                <option value="365">Último ano</option>
+              </select>
+            </label>
+            <button className="btn ghost sm" onClick={() => { setTipo("todos"); setExt(""); setPeriodo("todos"); }}>
+              Limpar filtros
+            </button>
+            <span className="lbl" style={{ marginLeft: "auto" }}>
+              {indexando ? "Indexando…" : indice.length ? `${indice.length} itens indexados` : "Índice sob demanda"}
+            </span>
+          </div>
+        )}
 
         <nav style={{ marginTop: 12, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 4, fontSize: 13, color: "var(--ink-soft)" }}>
           <button className="btn ghost sm" onClick={() => setPrefix("")} title="Raiz"><Home size={13} /></button>
