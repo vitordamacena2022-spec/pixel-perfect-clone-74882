@@ -1,14 +1,22 @@
-import { supabase } from "@/integrations/supabase/client";
+import {
+  nasListar,
+  nasBaixar,
+  nasEnviar,
+  nasCriarPasta,
+  nasRenomear,
+  nasExcluir,
+  type FsEntry,
+} from "./ponte.functions";
 
-export const BUCKET = "arquivos";
+/**
+ * Backend de arquivos do painel.
+ *
+ * Fala com a Ponte NAS através das server functions de `ponte.functions.ts`
+ * — nunca direto, porque o token da ponte não pode chegar ao navegador.
+ * A interface pública deste módulo não mudou ao trocar de backend.
+ */
 
-export type FsEntry = {
-  name: string;
-  path: string;
-  kind: "folder" | "file";
-  size?: number;
-  updated_at?: string;
-};
+export type { FsEntry };
 
 const sanitize = (s: string) => (s || "").replace(/[\\/]+/g, "_").replace(/\s+/g, " ").trim();
 const joinPath = (...parts: string[]) => parts.filter(Boolean).map((p) => p.replace(/^\/+|\/+$/g, "")).join("/");
@@ -16,52 +24,72 @@ const joinPath = (...parts: string[]) => parts.filter(Boolean).map((p) => p.repl
 export const pathFor = (empresa: string, ano: number, mes: number, filename: string) =>
   joinPath(sanitize(empresa || "sem-empresa"), `${ano}-${String(mes).padStart(2, "0")}`, sanitize(filename));
 
+/** Separa "Empresa/2026-01/a.pdf" em pasta + nome. */
+function partirCaminho(path: string) {
+  const limpo = path.replace(/^\/+|\/+$/g, "");
+  const i = limpo.lastIndexOf("/");
+  return i === -1 ? { pasta: "", nome: limpo } : { pasta: limpo.slice(0, i), nome: limpo.slice(i + 1) };
+}
+
+/* ─────────────── base64 (o transporte até a server function) ─────────────── */
+
+async function paraBase64(data: Blob | ArrayBuffer | Uint8Array): Promise<string> {
+  const bytes =
+    data instanceof Blob ? new Uint8Array(await data.arrayBuffer())
+    : data instanceof Uint8Array ? data
+    : new Uint8Array(data);
+
+  // Em fatias: String.fromCharCode com array grande estoura a pilha.
+  let bin = "";
+  const fatia = 0x8000;
+  for (let i = 0; i < bytes.length; i += fatia) {
+    bin += String.fromCharCode(...bytes.subarray(i, i + fatia));
+  }
+  return btoa(bin);
+}
+
+function deBase64(b64: string): ArrayBuffer {
+  const bin = atob(b64);
+  const buf = new ArrayBuffer(bin.length);
+  const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return buf;
+}
+
+/* ─────────────── operações ─────────────── */
+
 export async function listar(prefix: string): Promise<FsEntry[]> {
-  const clean = prefix.replace(/^\/+|\/+$/g, "");
-  const { data, error } = await supabase.storage.from(BUCKET).list(clean || undefined, {
-    limit: 1000,
-    sortBy: { column: "name", order: "asc" },
-  });
-  if (error) throw error;
-  return (data || []).map((it: any): FsEntry => ({
-    name: it.name,
-    path: joinPath(clean, it.name),
-    kind: it.id ? "file" : "folder",
-    size: it.metadata?.size,
-    updated_at: it.updated_at || it.created_at,
-  }));
+  return nasListar({ data: { pasta: prefix.replace(/^\/+|\/+$/g, "") } });
 }
 
 export async function upload(path: string, data: Blob | ArrayBuffer | Uint8Array, contentType?: string) {
-  const { error } = await supabase.storage.from(BUCKET).upload(path, data as any, {
-    upsert: true,
-    contentType,
-  });
-  if (error) throw error;
+  const { pasta, nome } = partirCaminho(path);
+  await nasEnviar({ data: { pasta, nome, base64: await paraBase64(data), tipo: contentType } });
 }
 
-export async function urlAssinada(path: string, seconds = 300) {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, seconds);
-  if (error) throw error;
-  return data.signedUrl;
+export async function criarPasta(pasta: string) {
+  await nasCriarPasta({ data: { pasta: pasta.replace(/^\/+|\/+$/g, "") } });
 }
 
 export async function baixar(path: string) {
-  const url = await urlAssinada(path, 60);
+  const { nome, tipo, base64 } = await nasBaixar({ data: { arquivo: path } });
+  const url = URL.createObjectURL(new Blob([deBase64(base64)], { type: tipo }));
   const a = document.createElement("a");
-  a.href = url; a.download = path.split("/").pop() || "arquivo";
-  document.body.appendChild(a); a.click(); a.remove();
+  a.href = url;
+  a.download = nome || path.split("/").pop() || "arquivo";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
 export async function remover(paths: string[]) {
   if (!paths.length) return;
-  const { error } = await supabase.storage.from(BUCKET).remove(paths);
-  if (error) throw error;
+  await nasExcluir({ data: { caminhos: paths } });
 }
 
 export async function renomear(from: string, to: string) {
-  const { error } = await supabase.storage.from(BUCKET).move(from, to);
-  if (error) throw error;
+  await nasRenomear({ data: { de: from, para: to } });
 }
 
 /** Fire-and-forget helper para salvar exportações do app na estrutura Empresa/AAAA-MM. */
@@ -83,7 +111,7 @@ type Cache = { at: number; raiz: string; itens: IndexEntry[] };
 let cache: Cache | null = null;
 const TTL = 60_000;
 
-/** Percorre recursivamente o bucket a partir de `raiz` (BFS com paralelismo). */
+/** Percorre recursivamente a partir de `raiz` (BFS com paralelismo). */
 export async function indexar(raiz = "", opts?: { force?: boolean; maxDepth?: number }): Promise<IndexEntry[]> {
   const clean = raiz.replace(/^\/+|\/+$/g, "");
   if (!opts?.force && cache && cache.raiz === clean && Date.now() - cache.at < TTL) return cache.itens;
@@ -119,7 +147,7 @@ export async function indexar(raiz = "", opts?: { force?: boolean; maxDepth?: nu
 export function invalidarIndice() { cache = null; }
 
 const norm = (s: string) =>
-  s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
 /**
  * Pontua o quanto `texto` combina com `termo`.
