@@ -145,14 +145,28 @@ export async function instalarInterceptacoes(page: Page) {
     return json({});
   });
 
+  /*
+   * Armazém por página, não global: cada teste começa limpo.
+   *
+   * As fichas gravadas ficam aqui e voltam no próximo GET. Sem isso não há como
+   * provar que o rascunho sobrevive a um recarregamento — o teste passaria com
+   * ou sem salvamento, e não provaria nada.
+   */
+  const armazem: Record<string, any[]> = { fichas: [] };
+
   await page.route("**/rest/v1/**", async (route: Route) => {
     const req = route.request();
     const tabela = tabelaDaUrl(req.url());
     const json = (corpo: unknown, status = 200) =>
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(corpo) });
 
-    if (req.method() === "GET") return json(TABELAS[tabela] ?? []);
-    if (req.method() === "DELETE") return json([], 204);
+    if (req.method() === "GET") return json(armazem[tabela] ?? TABELAS[tabela] ?? []);
+
+    if (req.method() === "DELETE") {
+      const id = req.url().match(/id=eq\.([^&]+)/)?.[1];
+      if (id && armazem[tabela]) armazem[tabela] = armazem[tabela].filter((r) => r.id !== decodeURIComponent(id));
+      return json([], 204);
+    }
 
     // upsert: ecoa o payload com id, que é o que `.select().single()` espera
     let enviado: Record<string, unknown> = {};
@@ -160,7 +174,12 @@ export async function instalarInterceptacoes(page: Page) {
       const bruto = JSON.parse(req.postData() || "{}");
       enviado = Array.isArray(bruto) ? (bruto[0] ?? {}) : bruto;
     } catch { /* corpo não-JSON */ }
-    return json({ id: enviado.id ?? "30000000-0000-4000-8000-000000000001", ...enviado });
+    const linha = { id: enviado.id ?? "30000000-0000-4000-8000-000000000001", ...enviado };
+
+    if (armazem[tabela]) {
+      armazem[tabela] = [...armazem[tabela].filter((r) => r.id !== linha.id), linha];
+    }
+    return json(linha);
   });
 
   // As server functions de admin e de IA não são alvo destes testes.

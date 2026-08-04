@@ -76,15 +76,46 @@ export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]) {
   }
 }
 
-export async function syncFichasDelta(prev: Ficha[], next: Ficha[]) {
+/**
+ * Resultado da sincronização de fichas.
+ *
+ * Existe porque antes daqui todo erro virava `console.warn` e sumia: a tela
+ * dizia que estava tudo certo enquanto a ficha nunca chegava ao banco. Quem
+ * chama decide o que mostrar, mas agora pode saber.
+ */
+export type ResultadoFichas = {
+  gravadas: number;
+  /** Fichas puladas por não terem empresa sincronizada — não são erro, mas também não foram salvas. */
+  semEmpresa: string[];
+  falhas: { id: string; nome: string; erro: string }[];
+};
+
+export async function syncFichasDelta(prev: Ficha[], next: Ficha[]): Promise<ResultadoFichas> {
   const d = diffById(prev, next, fichaEq);
+  const r: ResultadoFichas = { gravadas: 0, semEmpresa: [], falhas: [] };
+
   for (const f of [...d.adds, ...d.updates]) {
-    if (!isUuid(f.id) || !isUuid(f.empresaId)) continue;
-    try { await upsertFicha(f); } catch (err) { console.warn("[sync] ficha", f.funcionario, err); }
+    if (!isUuid(f.id) || !isUuid(f.empresaId)) {
+      r.semEmpresa.push(f.funcionario || f.id);
+      continue;
+    }
+    try {
+      await upsertFicha(f);
+      r.gravadas++;
+    } catch (err: any) {
+      console.warn("[sync] ficha", f.funcionario, err);
+      r.falhas.push({ id: f.id, nome: f.funcionario || f.id, erro: err?.message || String(err) });
+    }
   }
   for (const id of d.dels) {
-    try { await deleteFicha(id); } catch (err) { console.warn("[sync] del ficha", id, err); }
+    try {
+      await deleteFicha(id);
+    } catch (err: any) {
+      console.warn("[sync] del ficha", id, err);
+      r.falhas.push({ id, nome: id, erro: err?.message || String(err) });
+    }
   }
+  return r;
 }
 
 // Gera um UUID v4. Usa crypto.randomUUID quando disponível.
