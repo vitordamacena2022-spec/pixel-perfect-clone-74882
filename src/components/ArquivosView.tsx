@@ -63,7 +63,10 @@ export default function ArquivosView() {
     setCarregando(true); setErro(null);
     try {
       const data = await listar(prefix);
-      setItems(data);
+      // Guarda de propósito: `items` alimenta um useMemo que chama .filter, e
+      // um retorno vazio da camada de transporte derrubava a tela inteira com
+      // TypeError em vez de mostrar erro. Lista sem resposta é lista vazia.
+      setItems(Array.isArray(data) ? data : []);
     } catch (e: any) {
       setErro(e?.message || "Falha ao ler arquivos.");
     } finally {

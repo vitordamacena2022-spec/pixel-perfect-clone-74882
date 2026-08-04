@@ -28,8 +28,17 @@ test("a grade não tem mais seletor de ocorrência por linha", async ({ page }) 
   await entrar(page);
   await abrirGrade(page);
 
+  // A ficha nasce na competência anterior à de hoje, então o número de linhas
+  // é o número de dias daquele mês. Fixar 30 fazia o teste passar em abril e
+  // quebrar em agosto — o mês vem da tela, não de um número escrito aqui.
+  const rotulo = await page.locator(".passo-resumo, .cel-dia").first().textContent();
+  const hoje = new Date();
+  const mes = hoje.getMonth() === 0 ? 12 : hoje.getMonth();
+  const ano = hoje.getMonth() === 0 ? hoje.getFullYear() - 1 : hoje.getFullYear();
+  const diasDoMes = new Date(ano, mes, 0).getDate();
+
   const linhas = page.locator("table.ledger tbody tr");
-  await expect(linhas).toHaveCount(30);
+  await expect(linhas, `competência com ${diasDoMes} dias (${rotulo?.trim()})`).toHaveCount(diasDoMes);
   await expect(page.locator("table.ledger select")).toHaveCount(0);
   await expect(page.locator("table.ledger thead th")).toHaveCount(8);
 });
