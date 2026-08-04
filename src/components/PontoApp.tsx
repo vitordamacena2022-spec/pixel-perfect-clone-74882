@@ -617,6 +617,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const prevEmpRef = useRef<any[]>([]);
   const prevFxRef = useRef<any[]>([]);
   const bootedRef = useRef(false);
+  const [booted, setBooted] = useState(false);
 
   useEffect(() => {
     const versaoLida = stGet("cp_versao", 1);
@@ -662,6 +663,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
         prevFxRef.current = fxs;
       } finally {
         bootedRef.current = true;
+        // Estado além do ref porque o salvamento automático precisa ACORDAR
+        // quando o boot termina. A tela fica utilizável muito antes disto — as
+        // linhas acima já preencheram tudo do cache local — e um rascunho
+        // digitado nessa janela ficava esperando um efeito que nunca reagia.
+        setBooted(true);
       }
     })();
   }, []);
@@ -718,32 +724,57 @@ export default function PontoApp(_props: { userEmail?: string }) {
     { estado: "ocioso", msg: "", em: null },
   );
   const rascunhoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rascunhoSalvoRef = useRef<string>("");
+  /*
+   * O "já foi salvo assim" é POR FICHA.
+   *
+   * Com um valor só para todas, sair de uma ficha e abrir outra fazia a segunda
+   * parecer editada — e 2s depois ela era gravada sem ninguém ter tocado nela.
+   * Sozinho isso só sujava o `updated_at`; com duas pessoas no sistema, subia
+   * uma cópia velha por cima do que o colega tinha acabado de salvar.
+   */
+  const rascunhoSalvoRef = useRef<Map<string, string>>(new Map());
   const fichasRef = useRef<any[] | null>(null);
-  fichasRef.current = fichas;
+  const draftRef = useRef<any>(null);
+  // Cada gravação leva um número. Só a última pode pintar a tela: com a rede
+  // lenta duas ficam em voo, e a que responde por último não é a mais nova.
+  const geracaoRef = useRef(0);
+
+  useEffect(() => { fichasRef.current = fichas; }, [fichas]);
+  useEffect(() => { draftRef.current = draft; }, [draft]);
 
   const gravarRascunho = async (fx: any, serial: string) => {
+    const geracao = ++geracaoRef.current;
+    const atual = () => geracao === geracaoRef.current;
     setRascunho({ estado: "salvando", msg: "", em: null });
     const arr = (fichasRef.current || []).filter((f: any) => f.id !== fx.id);
     arr.unshift(fx);
     try {
       const r = await salvarFichas(arr);
-      rascunhoSalvoRef.current = serial;
-      if (r && r.falhas.length) {
-        setRascunho({ estado: "erro", msg: r.falhas[0].erro, em: null });
-      } else if (r && r.semEmpresa.length) {
-        setRascunho({ estado: "so-local", msg: "a empresa desta ficha ainda não foi sincronizada", em: Date.now() });
-      } else {
-        setRascunho({ estado: "salvo", msg: "", em: Date.now() });
+      if (!atual()) return;
+      /*
+       * `salvarFichas` devolve `null` enquanto a carga inicial do banco não
+       * terminou — e a tela fica utilizável bem antes disso, porque o cache
+       * local já preencheu tudo. Tratar `null` como sucesso pintava "Salvo às
+       * 14:32" sem uma única requisição: exatamente a mentira que este
+       * salvamento automático existe para acabar.
+       */
+      if (!r || r.gravadas === 0) {
+        if (r && r.falhas.length) setRascunho({ estado: "erro", msg: r.falhas[0].erro, em: null });
+        else if (r && r.semEmpresa.length) setRascunho({ estado: "so-local", msg: "a empresa desta ficha ainda não foi sincronizada", em: null });
+        else setRascunho({ estado: "pendente", msg: "", em: null });
+        return;
       }
+      rascunhoSalvoRef.current.set(fx.id, serial);
+      if (r.falhas.length) setRascunho({ estado: "erro", msg: r.falhas[0].erro, em: null });
+      else setRascunho({ estado: "salvo", msg: "", em: Date.now() });
     } catch (e: any) {
-      setRascunho({ estado: "erro", msg: e?.message || String(e), em: null });
+      if (atual()) setRascunho({ estado: "erro", msg: e?.message || String(e), em: null });
     }
   };
 
   useEffect(() => {
     if (rascunhoTimer.current) { clearTimeout(rascunhoTimer.current); rascunhoTimer.current = null; }
-    if (!draft) { setRascunho({ estado: "ocioso", msg: "", em: null }); rascunhoSalvoRef.current = ""; return; }
+    if (!draft) { setRascunho({ estado: "ocioso", msg: "", em: null }); return; }
 
     // Ficha fechada não é rascunho: quem grava é o fecharPonto, com os totais.
     if (draft.status === "fechada") { setRascunho({ estado: "ocioso", msg: "", em: null }); return; }
@@ -751,9 +782,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const serial = JSON.stringify(draft);
     // Abrir uma ficha existente não é edição — sem isto, todo clique em "Abrir
     // ficha" dispararia uma gravação de dados idênticos.
-    if (serial === rascunhoSalvoRef.current) return;
-    if (!rascunhoSalvoRef.current && (fichas || []).some((f: any) => f.id === draft.id && JSON.stringify(f) === serial)) {
-      rascunhoSalvoRef.current = serial;
+    if (rascunhoSalvoRef.current.get(draft.id) === serial) return;
+    if (!rascunhoSalvoRef.current.has(draft.id) && (fichas || []).some((f: any) => f.id === draft.id && JSON.stringify(f) === serial)) {
+      rascunhoSalvoRef.current.set(draft.id, serial);
       return;
     }
 
@@ -762,11 +793,26 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if (!draft.empresaId) { setRascunho({ estado: "so-local", msg: "escolha a empresa para o rascunho ser guardado", em: null }); return; }
 
     setRascunho((r) => ({ ...r, estado: "pendente" }));
+    // Antes de a carga do banco responder não há como gravar. O efeito reage de
+    // novo quando `booted` vira true, e aí o que foi digitado nessa janela vai.
+    if (!booted) return;
     rascunhoTimer.current = setTimeout(() => { void gravarRascunho(draft, serial); }, 2000);
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, [draft]);
+  }, [draft, booted]);
 
-  useEffect(() => () => { if (rascunhoTimer.current) clearTimeout(rascunhoTimer.current); }, []);
+  useEffect(() => () => {
+    if (rascunhoTimer.current) clearTimeout(rascunhoTimer.current);
+    /*
+     * Desmontar jogava fora os últimos 2 segundos. A barra lateral tem `Link`
+     * do router: trocar de rota desmonta esta tela, e quem acabou de digitar
+     * perdia justamente o que acabou de digitar.
+     */
+    const fx = draftRef.current;
+    if (!fx || fx.status === "fechada" || !fx.empresaId || !bootedRef.current) return;
+    const serial = JSON.stringify(fx);
+    if (rascunhoSalvoRef.current.get(fx.id) !== serial) void gravarRascunho(fx, serial);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, []);
 
   /**
    * O estado da gravação, dito em português na tela. Sem isto o salvamento
@@ -799,7 +845,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if (rascunhoTimer.current) { clearTimeout(rascunhoTimer.current); rascunhoTimer.current = null; }
     if (!draft || draft.status === "fechada" || !draft.empresaId) return;
     const serial = JSON.stringify(draft);
-    if (serial === rascunhoSalvoRef.current) return;
+    if (rascunhoSalvoRef.current.get(draft.id) === serial) return;
     void gravarRascunho(draft, serial);
   };
 
@@ -2837,7 +2883,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
   void _descontoFaltas;
 
   const renderRecibos = () => {
-    const emp = empresas.find((e: any) => e.id === recibo.empresaId) || empresas[0];
+    /*
+     * Sem `|| empresas[0]`.
+     *
+     * Com o fallback, não escolher empresa fazia o recibo assumir a primeira da
+     * lista: os funcionários dela apareciam no seletor, e o nome e a cidade
+     * dela iam para o documento. A guarda "selecione a empresa" nunca disparava,
+     * porque `emp` era sempre verdadeiro havendo ao menos uma cadastrada.
+     *
+     * É a mesma família do vazamento do recibo — dado de outra entidade num
+     * papel assinado — e só não aparecia nos testes porque o harness tinha uma
+     * empresa só, caso em que o fallback acerta sempre.
+     */
+    const emp = empresas.find((e: any) => e.id === recibo.empresaId) || null;
     const funcs = emp?.funcionarios || [];
     const emDiaria = recibo.modoDiaria;
     const qDiarias = +recibo.qtdDiarias || 0;
