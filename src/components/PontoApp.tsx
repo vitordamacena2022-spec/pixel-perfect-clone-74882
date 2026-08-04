@@ -12,7 +12,7 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 // A lista de ocorrências e o conjunto que zera o dia moram em calculo.ts, junto
 // com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
 // fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
-import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona } from "@/lib/ponto/calculo";
+import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona, digitarHora } from "@/lib/ponto/calculo";
 import { carregarRubricas, carregarRubricasDoBanco, salvarRubricas, salvarRubricasNoBanco, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
@@ -2052,19 +2052,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className={`grid ${f.jornada.sab > 0 ? "g3" : "g2"}`} style={{ marginTop: 12 }}>
                 <div className="fld"><span className="lbl">Manhã · entrada / saída</span>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m1} onChange={(ev) => setRapido({ ...rapido, m1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, m1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m2} onChange={(ev) => setRapido({ ...rapido, m2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, m2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m1} onChange={(ev) => setRapido({ ...rapido, m1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, m1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m2} onChange={(ev) => setRapido({ ...rapido, m2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, m2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
                   </div></div>
                 <div className="fld"><span className="lbl">Tarde · entrada / saída</span>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t1} onChange={(ev) => setRapido({ ...rapido, t1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, t1: normTime(ev.target.value) || ev.target.value })} placeholder="14:00" />
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t2} onChange={(ev) => setRapido({ ...rapido, t2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, t2: normTime(ev.target.value) || ev.target.value })} placeholder="18:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t1} onChange={(ev) => setRapido({ ...rapido, t1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, t1: normTime(ev.target.value) || ev.target.value })} placeholder="14:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t2} onChange={(ev) => setRapido({ ...rapido, t2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, t2: normTime(ev.target.value) || ev.target.value })} placeholder="18:00" />
                   </div></div>
                 {f.jornada.sab > 0 && (
                   <div className="fld"><span className="lbl">Sábado · entrada / saída</span>
                     <div style={{ display: "flex", gap: 6 }}>
-                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s1} onChange={(ev) => setRapido({ ...rapido, s1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, s1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
-                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s2} onChange={(ev) => setRapido({ ...rapido, s2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, s2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s1} onChange={(ev) => setRapido({ ...rapido, s1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, s1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s2} onChange={(ev) => setRapido({ ...rapido, s2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, s2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
                     </div></div>
                 )}
               </div>
@@ -2082,8 +2082,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <div className="grid g2" style={{ marginTop: 10, alignItems: "end" }}>
                     <div className="fld"><span className="lbl">Domingo/Feriado · entrada / saída</span>
                       <div style={{ display: "flex", gap: 6 }}>
-                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d1} onChange={(ev) => setRapido({ ...rapido, d1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, d1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
-                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d2} onChange={(ev) => setRapido({ ...rapido, d2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, d2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d1} onChange={(ev) => setRapido({ ...rapido, d1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, d1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d2} onChange={(ev) => setRapido({ ...rapido, d2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, d2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
                       </div></div>
                     <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>As horas nesses dias contam como extra (jornada prevista 0). O percentual — dobro, 100% — é assunto da folha.</span>
                   </div>
@@ -2135,10 +2135,17 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   const cls = fer[d] ? "hol" : wd === 0 ? "dom" : isPend && !dia.ok ? "inc" : isPend && dia.ok ? "okc" : "";
                   // Os avisos saíram da coluna de ocorrência, onde empilhavam blocos e
                   // faziam a altura da linha variar. Viram um único sinal na coluna Conf.
+                  // Com o teto de 4 dígitos, a única forma de a célula ficar inválida é
+                  // uma hora impossível (25:00, 08:70). Ela não parseia, a apuração a
+                  // trata como vazia e o dia some sem dizer nada — daí o aviso.
+                  const horasRuins = (["m", "t", "e"] as const)
+                    .flatMap((k) => [0, 1].map((i) => dia[k]?.[i]))
+                    .filter((v: any) => v && parseTime(v) === null);
                   const avisos = [
                     ...(dia.inc || []).map((m: any) => `IA: ${m}`),
                     ...(c.incompleto ? ["par incompleto — não soma"] : []),
                     ...(c.suspeito ? ["horário suspeito — confira"] : []),
+                    ...(horasRuins.length ? [`hora inválida (${horasRuins.join(", ")}) — não é contada`] : []),
                   ];
                   const nota = c.virada && !c.suspeito ? "vira a meia-noite — saída no dia seguinte" : "";
                   return (
@@ -2201,7 +2208,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       {["m", "t", "e"].map((k) => [0, 1].map((i) => (
                         <td key={k + i}>
                           <input className="tin" disabled={fechada} value={dia[k]?.[i] || ""} placeholder="—"
-                            onChange={(e) => setPar(d, k, i, e.target.value)}
+                            inputMode="numeric" autoComplete="off"
+                            // A célula só aceita dígitos, e no máximo quatro. Com o select()
+                            // do foco logo abaixo, o primeiro dígito digitado substitui o que
+                            // estava lá — que é como se relança um horário errado.
+                            onChange={(e) => setPar(d, k, i, digitarHora(e.target.value))}
                             onFocus={(e) => (e.target as HTMLInputElement).select()}
                             onKeyDown={(e: any) => { if (e.key === "Enter") { e.preventDefault(); const tins = Array.from(e.target.closest("table").querySelectorAll("input.tin:not(:disabled)")); const ix = tins.indexOf(e.target); if (ix > -1 && tins[ix + 1]) (tins[ix + 1] as HTMLInputElement).focus(); } }}
                             onBlur={(e) => setPar(d, k, i, normTime(e.target.value) || e.target.value.trim())} />

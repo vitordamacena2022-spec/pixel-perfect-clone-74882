@@ -78,6 +78,23 @@ export const normTime = (v: string): string => {
   const t = parseTime(v);
   return t === null ? "" : `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
 };
+
+/**
+ * Filtra o que se digita numa célula de hora: só dígitos, no máximo quatro.
+ *
+ * Antes a célula aceitava texto livre — dava para escrever "080000" ou "as 8h",
+ * e só no `blur` se descobria que não virava hora nenhuma. Quatro dígitos é o
+ * teto natural de HH:MM e não há nada além disso para digitar.
+ *
+ * O dois-pontos só entra no quarto dígito. De 1 a 3 dígitos o texto fica cru
+ * porque `parseTime` já entende "800" como 8:00 — quem digita três dígitos e
+ * sai da célula continua sendo atendido. Formatar antes disso mostraria "0:80"
+ * no meio da digitação de "0800", que é pior do que não formatar.
+ */
+export function digitarHora(v: string): string {
+  const d = String(v ?? "").replace(/\D/g, "").slice(0, 4);
+  return d.length === 4 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+}
 export const fmtHM = (min: number, signed?: boolean): string => {
   const a = Math.abs(min);
   const s = `${Math.floor(a / 60)}:${pad2(Math.round(a % 60))}`;
