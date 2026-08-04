@@ -12,7 +12,7 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 // A lista de ocorrências e o conjunto que zera o dia moram em calculo.ts, junto
 // com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
 // fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
-import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona, digitarHora } from "@/lib/ponto/calculo";
+import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona, digitarHora, digitarDuracao, minutosDeDuracao } from "@/lib/ponto/calculo";
 import { carregarRubricas, carregarRubricasDoBanco, salvarRubricas, salvarRubricasNoBanco, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
@@ -51,6 +51,65 @@ const fmtHM = (min: number, signed?: boolean) => {
   if (!signed) return s;
   return min > 0 ? `+${s}` : min < 0 ? `-${s}` : "0:00";
 };
+
+/**
+ * Campo de duração com as duas unidades ao mesmo tempo.
+ *
+ * O recibo calcula por minuto — o valor do minuto é a base de toda a conta de
+ * extras — mas ninguém avisa o escritório em minutos. O aviso chega como "doze
+ * e meia de extra", e a conversão ficava na cabeça de quem digita, com o
+ * salário do outro lado. É um lugar caro para errar por um zero.
+ *
+ * Os dois campos editam o mesmo número: digitar em qualquer um atualiza o
+ * outro. O de minutos continua existindo porque é ele que a ficha preenche
+ * sozinha, e porque é ele que aparece na conta do recibo.
+ */
+function CampoDuracao({ minutos, onChange, id }: { minutos: any; onChange: (min: number) => void; id?: string }) {
+  const min = Math.max(0, Math.round(+minutos || 0));
+  const [txt, setTxt] = useState(() => fmtHM(min));
+  // Espelha o último valor que ESTE campo produziu, para distinguir "mudou por
+  // fora" (a ficha preencheu) de "mudou porque eu digitei" — sem isso o texto
+  // em edição era reescrito a cada tecla.
+  const espelho = useRef(min);
+
+  useEffect(() => {
+    if (min === espelho.current) return;
+    espelho.current = min;
+    setTxt(fmtHM(min));
+  }, [min]);
+
+  const digitouHoras = (v: string) => {
+    const limpo = digitarDuracao(v);
+    setTxt(limpo);
+    const m = minutosDeDuracao(limpo);
+    if (m === null) return; // texto ainda incompleto; o blur resolve
+    espelho.current = m;
+    onChange(m);
+  };
+
+  const digitouMinutos = (v: string) => {
+    const m = Math.max(0, Math.round(+v || 0));
+    espelho.current = m;
+    setTxt(fmtHM(m));
+    onChange(m);
+  };
+
+  return (
+    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+      <input className="mono" style={{ flex: 1, width: "auto" }} value={txt} placeholder="0:00"
+        aria-label="horas e minutos" data-testid={id && `${id}-hm`}
+        onChange={(e) => digitouHoras(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={() => setTxt(fmtHM(espelho.current))} />
+      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>=</span>
+      <input className="mono" style={{ flex: 1, width: "auto" }} type="number" step="1" min={0} value={min}
+        aria-label="minutos" data-testid={id && `${id}-min`}
+        onChange={(e) => digitouMinutos(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()} />
+      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>min</span>
+    </div>
+  );
+}
 function easter(y: number) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
     f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
@@ -3124,10 +3183,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   </label>
                   {recibo.modoFolha && (
                     <>
+                      {/* Horas na frente porque é assim que o extra é informado ao
+                          escritório; o minuto fica junto por ser a base da conta. */}
                       <div className="rec-mini">
-                        <span><strong>{ex50m}</strong> min a 50%</span>
+                        <span><strong>{fmtHM(ex50m)}</strong> a 50% <em style={{ opacity: 0.7 }}>({ex50m} min)</em></span>
                         <span>·</span>
-                        <span><strong>{ex100m}</strong> min a 100%</span>
+                        <span><strong>{fmtHM(ex100m)}</strong> a 100% <em style={{ opacity: 0.7 }}>({ex100m} min)</em></span>
                       </div>
                       <label className="rec-chk">
                         <input type="checkbox" checked={!!recibo.usarDSR} onChange={(e) => setRecibo({ ...recibo, usarDSR: e.target.checked })} />
@@ -3137,10 +3198,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         <summary>Ajustes avançados</summary>
                         <div className="rec-adv-body">
                           <div className="grid g3">
-                            <div className="fld"><span className="lbl">Extras 50% (min)</span>
-                              <input className="mono" type="number" step="1" value={recibo.ex50Min} onChange={(e) => setRecibo({ ...recibo, ex50Min: e.target.value })} /></div>
-                            <div className="fld"><span className="lbl">Extras 100% (min)</span>
-                              <input className="mono" type="number" step="1" value={recibo.ex100Min} onChange={(e) => setRecibo({ ...recibo, ex100Min: e.target.value })} /></div>
+                            <div className="fld"><span className="lbl">Extras 50%</span>
+                              <CampoDuracao id="ex50" minutos={recibo.ex50Min} onChange={(m) => setRecibo({ ...recibo, ex50Min: m })} /></div>
+                            <div className="fld"><span className="lbl">Extras 100%</span>
+                              <CampoDuracao id="ex100" minutos={recibo.ex100Min} onChange={(m) => setRecibo({ ...recibo, ex100Min: m })} /></div>
                             <div className="fld"><span className="lbl">Jornada mensal</span>
                               <input className="mono" value={`${JORNADA_MENSAL_PADRAO}h`} disabled /></div>
                           </div>
