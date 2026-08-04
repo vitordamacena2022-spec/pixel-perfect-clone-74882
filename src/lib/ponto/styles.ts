@@ -1,5 +1,11 @@
 export const PONTO_CSS = `
 :root{
+  /* O navegador precisa saber em que tema está para pintar o que NÃO é nosso:
+     a lista que abre num <select>, a barra de rolagem, o seletor de data. Sem
+     isto ele desenha o popup com as cores do tema claro; o fundo escuro vinha
+     do nosso CSS e o texto continuava escuro — as opções ficavam ilegíveis. */
+  color-scheme:light;
+
   /* ============================================================
      BARTH RIBEIRO RH — DESIGN SYSTEM
      Uso profissional 3h+/dia. Foco na grade de apuração.
@@ -379,6 +385,7 @@ a:hover,.link:hover{color:var(--link-hover);text-decoration:underline;text-under
 
 /* ================= DARK — 3 níveis de superfície claros ================= */
 :is(.cp-app.dark,html.dark){
+  color-scheme:dark;
   --bg:#0C1119;
   --surface:#131A26;        /* card */
   --surface2:#1B2432;       /* campo/input */

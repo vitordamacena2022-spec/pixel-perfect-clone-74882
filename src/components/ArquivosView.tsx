@@ -279,7 +279,7 @@ export default function ArquivosView() {
           >
             <label style={{ display: "grid", gap: 4 }}>
               <span className="lbl">Tipo</span>
-              <select value={tipo} onChange={(e) => setTipo(e.target.value as any)}>
+              <select className="inp" value={tipo} onChange={(e) => setTipo(e.target.value as any)}>
                 <option value="todos">Pastas e arquivos</option>
                 <option value="folder">Somente pastas</option>
                 <option value="file">Somente arquivos</option>
@@ -288,6 +288,7 @@ export default function ArquivosView() {
             <label style={{ display: "grid", gap: 4 }}>
               <span className="lbl">Extensão</span>
               <input
+                className="inp"
                 value={ext}
                 onChange={(e) => setExt(e.target.value)}
                 placeholder="pdf, xlsx, jpg"
@@ -296,7 +297,7 @@ export default function ArquivosView() {
             </label>
             <label style={{ display: "grid", gap: 4 }}>
               <span className="lbl">Modificado</span>
-              <select value={periodo} onChange={(e) => setPeriodo(e.target.value as any)}>
+              <select className="inp" value={periodo} onChange={(e) => setPeriodo(e.target.value as any)}>
                 <option value="todos">Qualquer data</option>
                 <option value="7">Últimos 7 dias</option>
                 <option value="30">Últimos 30 dias</option>
