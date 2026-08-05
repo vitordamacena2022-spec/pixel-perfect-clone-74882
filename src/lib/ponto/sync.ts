@@ -2,6 +2,7 @@ import type { Empresa, Ficha, Funcionario } from "./types";
 import {
   deleteEmpresa, deleteFicha, deleteFuncionario,
   upsertEmpresa, upsertFicha, upsertFuncionario, isUuid, parseSalario,
+  normStatus, normData,
 } from "./repo";
 
 // Compara dois arrays por id e retorna adicionados/alterados/removidos.
@@ -26,11 +27,26 @@ const empEq = (a: Empresa, b: Empresa) =>
   a.corpus === b.corpus && a.carnaval === b.carnaval &&
   JSON.stringify(a.feriadosExtras) === JSON.stringify(b.feriadosExtras) &&
   JSON.stringify(a.setores || []) === JSON.stringify(b.setores || []) &&
-  JSON.stringify(a.ocorrencias || []) === JSON.stringify(b.ocorrencias || []);
+  JSON.stringify(a.ocorrencias || []) === JSON.stringify(b.ocorrencias || []) &&
+  (a.grupoId || null) === (b.grupoId || null);
 
+/*
+ * Toda coluna nova PRECISA entrar aqui.
+ *
+ * `diffById` decide o que gravar comparando com isto. Mapear a coluna em
+ * `funcFromRow` e esquecer o `funcEq` faz o registro parecer inalterado: mudar
+ * o status de alguém simplesmente nunca salva, sem erro nenhum na tela.
+ *
+ * E a comparação usa os MESMOS normalizadores da leitura e da escrita. Com
+ * normalizações diferentes nas duas pontas, o diff acusaria diferença em todo
+ * sync, para todo funcionário, para sempre.
+ */
 const funcEq = (a: Funcionario, b: Funcionario) =>
   a.nome === b.nome && a.jSem === b.jSem && a.jSex === b.jSex && a.jSab === b.jSab && a.tol === b.tol &&
-  parseSalario(a.salario) === parseSalario(b.salario);
+  parseSalario(a.salario) === parseSalario(b.salario) &&
+  normStatus(a.status) === normStatus(b.status) &&
+  normData(a.admissao) === normData(b.admissao) &&
+  normData(a.demissao) === normData(b.demissao);
 
 const fichaEq = (a: Ficha, b: Ficha) =>
   a.empresaId === b.empresaId && a.funcionarioId === b.funcionarioId &&
@@ -41,16 +57,34 @@ const fichaEq = (a: Ficha, b: Ficha) =>
   JSON.stringify(a.obs) === JSON.stringify(b.obs) &&
   JSON.stringify(a.totais || null) === JSON.stringify(b.totais || null);
 
-// Aplica o diff no Supabase. Silencioso em erros individuais (loga no console).
-export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]) {
+/**
+ * Resultado da sincronização de empresas e funcionários.
+ *
+ * Mesma razão do `ResultadoFichas`: aqui todo erro virava `console.warn` e
+ * sumia. Uma coluna que ainda não existe no banco — o caso normal quando a
+ * migration não foi aplicada antes do deploy — faz o PostgREST recusar TODOS os
+ * cadastros, e a tela seguia dizendo que estava tudo certo.
+ */
+export type ResultadoEmpresas = {
+  gravadas: number;
+  falhas: { id: string; nome: string; erro: string }[];
+};
+
+export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]): Promise<ResultadoEmpresas> {
+  const r: ResultadoEmpresas = { gravadas: 0, falhas: [] };
+  const anota = (id: string, nome: string, err: any) =>
+    r.falhas.push({ id, nome, erro: err?.message || String(err) });
+
   // Empresas
   const de = diffById(prev, next, empEq);
   for (const e of [...de.adds, ...de.updates]) {
     if (!isUuid(e.id)) continue;
-    try { await upsertEmpresa(e); } catch (err) { console.warn("[sync] empresa", e.nome, err); }
+    try { await upsertEmpresa(e); r.gravadas++; }
+    catch (err) { console.warn("[sync] empresa", e.nome, err); anota(e.id, e.nome, err); }
   }
   for (const id of de.dels) {
-    try { await deleteEmpresa(id); } catch (err) { console.warn("[sync] del empresa", id, err); }
+    try { await deleteEmpresa(id); }
+    catch (err) { console.warn("[sync] del empresa", id, err); anota(id, id, err); }
   }
 
   // Funcionários por empresa
@@ -61,19 +95,23 @@ export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]) {
     const nf = (nE.funcionarios || []);
     const df = diffById(pf, nf, funcEq);
     for (const f of df.adds) {
-      try { await upsertFuncionario(nE.id, f, { includeSalario: parseSalario(f.salario) !== null }); } catch (err) { console.warn("[sync] func", f.nome, err); }
+      try { await upsertFuncionario(nE.id, f, { includeSalario: parseSalario(f.salario) !== null }); r.gravadas++; }
+      catch (err) { console.warn("[sync] func", f.nome, err); anota(f.id, f.nome, err); }
     }
     for (const f of df.updates) {
       const anterior = pf.find((x) => x.id === f.id);
       const salarioAnterior = parseSalario(anterior?.salario);
       const salarioNovo = parseSalario(f.salario);
       const includeSalario = salarioNovo !== null && salarioNovo !== salarioAnterior;
-      try { await upsertFuncionario(nE.id, f, { includeSalario }); } catch (err) { console.warn("[sync] func", f.nome, err); }
+      try { await upsertFuncionario(nE.id, f, { includeSalario }); r.gravadas++; }
+      catch (err) { console.warn("[sync] func", f.nome, err); anota(f.id, f.nome, err); }
     }
     for (const id of df.dels) {
-      try { await deleteFuncionario(id); } catch (err) { console.warn("[sync] del func", id, err); }
+      try { await deleteFuncionario(id); }
+      catch (err) { console.warn("[sync] del func", id, err); anota(id, id, err); }
     }
   }
+  return r;
 }
 
 /**

@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -21,6 +21,7 @@ export type Database = {
           corpus: boolean
           created_at: string
           feriados_extras: Json
+          grupo_id: string | null
           id: string
           j_sab: number
           j_sem: number
@@ -38,6 +39,7 @@ export type Database = {
           corpus?: boolean
           created_at?: string
           feriados_extras?: Json
+          grupo_id?: string | null
           id?: string
           j_sab?: number
           j_sem?: number
@@ -55,6 +57,7 @@ export type Database = {
           corpus?: boolean
           created_at?: string
           feriados_extras?: Json
+          grupo_id?: string | null
           id?: string
           j_sab?: number
           j_sem?: number
@@ -139,7 +142,9 @@ export type Database = {
       }
       funcionarios: {
         Row: {
+          admissao: string | null
           created_at: string
+          demissao: string | null
           empresa_id: string
           id: string
           j_sab: number
@@ -147,11 +152,14 @@ export type Database = {
           j_sex: number
           nome: string
           salario: number | null
+          status: string
           tol: number
           updated_at: string
         }
         Insert: {
+          admissao?: string | null
           created_at?: string
+          demissao?: string | null
           empresa_id: string
           id?: string
           j_sab?: number
@@ -159,11 +167,14 @@ export type Database = {
           j_sex?: number
           nome: string
           salario?: number | null
+          status?: string
           tol?: number
           updated_at?: string
         }
         Update: {
+          admissao?: string | null
           created_at?: string
+          demissao?: string | null
           empresa_id?: string
           id?: string
           j_sab?: number
@@ -171,6 +182,7 @@ export type Database = {
           j_sex?: number
           nome?: string
           salario?: number | null
+          status?: string
           tol?: number
           updated_at?: string
         }
@@ -205,6 +217,27 @@ export type Database = {
           nome?: string
           updated_at?: string
           user_id?: string
+        }
+        Relationships: []
+      }
+      grupos: {
+        Row: {
+          created_at: string
+          id: string
+          nome: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          nome: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          nome?: string
+          updated_at?: string
         }
         Relationships: []
       }

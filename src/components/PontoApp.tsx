@@ -636,12 +636,23 @@ export default function PontoApp(_props: { userEmail?: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  /**
+   * Falha de gravação do cadastro, dita na tela.
+   *
+   * Antes o erro parava num `console.warn`: uma coluna que ainda não existe no
+   * banco faz o PostgREST recusar TODOS os cadastros, e a tela continuava
+   * dizendo que estava tudo certo. Quem fosse depurar não tinha uma pista.
+   */
+  const [erroCadastro, setErroCadastro] = useState("");
+
   const salvarEmpresas = (arr: any[]) => {
     setEmpresas(arr); stSet("cp_empresas", arr);
     if (bootedRef.current) {
       const prev = prevEmpRef.current;
       prevEmpRef.current = arr;
-      void syncEmpresasDelta(prev, arr);
+      void syncEmpresasDelta(prev, arr).then((r) => {
+        setErroCadastro(r.falhas.length ? `Não foi possível salvar ${r.falhas[0].nome}: ${r.falhas[0].erro}` : "");
+      });
     }
   };
   /**
@@ -3503,6 +3514,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="lbl sub">{CTX[view]?.[1] || ""}</div>
             </div>
           </div>
+          {/* Vale para qualquer tela: o cadastro é salvo de vários lugares, e a
+              falha precisa aparecer onde a pessoa estiver. */}
+          {erroCadastro && (
+            <p className="reason" data-testid="erro-cadastro" style={{ marginBottom: 12 }}>
+              {erroCadastro}
+              <button className="btn ghost sm" style={{ marginLeft: 8 }} onClick={() => setErroCadastro("")}>dispensar</button>
+            </p>
+          )}
           {(view === "painel" || view === "fichas") && renderPainel()}
           {view === "empresas" && renderEmpresas()}
           {view === "lancar" && renderLancar()}

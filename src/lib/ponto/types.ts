@@ -12,6 +12,16 @@ export type FeriadoLocal = { dia: number; mes: number; nome: string };
  */
 export type OcorrenciaEmpresa = { nome: string; efeito: "abona" | "desconta" };
 
+/**
+ * Situação do funcionário.
+ *
+ * `inativo` some dos seletores de trabalho e PERMANECE nas fichas já lançadas —
+ * é a alternativa a excluir, que arrancaria a pessoa de documentos fechados.
+ * `temporario` continua aparecendo; serve para quem é de safra ou contrato
+ * curto e precisa ser distinguido na lista.
+ */
+export type StatusFuncionario = "ativo" | "temporario" | "inativo";
+
 export type Funcionario = {
   id: string;
   nome: string;
@@ -20,6 +30,10 @@ export type Funcionario = {
   jSab: number;
   tol: number;
   salario?: number | null;
+  status?: StatusFuncionario;
+  /** ISO `YYYY-MM-DD`, como o PostgREST devolve. Nunca `Date`: comparar Date com string dá diferença eterna no sync. */
+  admissao?: string | null;
+  demissao?: string | null;
 };
 
 export type Empresa = {
@@ -36,7 +50,14 @@ export type Empresa = {
   feriadosExtras: FeriadoLocal[];
   setores?: string[];
   ocorrencias?: OcorrenciaEmpresa[];
+  /** Grupo do mesmo dono. `null` = empresa solta. */
+  grupoId?: string | null;
   funcionarios: Funcionario[];
+};
+
+export type Grupo = {
+  id: string;
+  nome: string;
 };
 
 export type Par = [string, string];
