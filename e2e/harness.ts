@@ -146,6 +146,18 @@ const RUBRICAS = [
   { id: "rb_acordo01", nome: "Acordo de compensação", efeito: "abona", clt: false, ordem: 8 },
 ];
 
+// Um filtro de busca salvo, marcado como padrão do painel de RH: é ele que
+// prova que a tela de Arquivos abre com o recorte pronto em vez de varrer o
+// acervo inteiro.
+const FILTROS_ARQUIVOS = [
+  {
+    id: "40000000-0000-4000-8000-000000000001",
+    nome: "Pastas do RH", modulo: "rh", pasta: "Recursos Humanos",
+    tipo: "todos", ext: "pdf", periodo: "todos", padrao: true, ordem: 1,
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+];
+
 const TABELAS: Record<string, unknown[]> = {
   empresas: EMPRESAS,
   funcionarios: FUNCIONARIOS,
@@ -153,6 +165,7 @@ const TABELAS: Record<string, unknown[]> = {
   perfis: PERFIS,
   permissoes: PERMISSOES,
   rubricas: RUBRICAS,
+  filtros_arquivos: FILTROS_ARQUIVOS,
 };
 
 const tabelaDaUrl = (url: string) => url.match(/\/rest\/v1\/([a-z_]+)/i)?.[1] ?? "";

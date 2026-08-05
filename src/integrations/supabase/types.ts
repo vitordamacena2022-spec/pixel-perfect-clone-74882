@@ -208,6 +208,48 @@ export type Database = {
         }
         Relationships: []
       }
+      filtros_arquivos: {
+        Row: {
+          created_at: string
+          ext: string
+          id: string
+          modulo: string
+          nome: string
+          ordem: number
+          padrao: boolean
+          pasta: string
+          periodo: string
+          tipo: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          ext?: string
+          id?: string
+          modulo: string
+          nome: string
+          ordem?: number
+          padrao?: boolean
+          pasta?: string
+          periodo?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ext?: string
+          id?: string
+          modulo?: string
+          nome?: string
+          ordem?: number
+          padrao?: boolean
+          pasta?: string
+          periodo?: string
+          tipo?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       rubricas: {
         Row: {
           clt: boolean

@@ -25,6 +25,7 @@ import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
 import { useTheme } from "@/lib/theme";
 import ArquivosView from "@/components/ArquivosView";
+import FiltrosArquivosConfig from "@/components/FiltrosArquivosConfig";
 import { autoSalvar, xlsxBlob } from "@/lib/arquivos/storage";
 
 /* ================= HELPERS ================= */
@@ -506,7 +507,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
   const [avisoBackup, setAvisoBackup] = useState("");
-  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios" | "folha">("usuarios");
+  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios" | "folha" | "filtros">("usuarios");
   const [rubricas, setRubricas] = useState<Rubrica[]>(() => rubricasPadrao());
   const [novaRub, setNovaRub] = useState<{ nome: string; efeito: "abona" | "desconta" }>({ nome: "", efeito: "abona" });
   const [erroRub, setErroRub] = useState("");
@@ -3426,9 +3427,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const renderConfig = () => {
     const salvarChave = () => { stSet("cp_ak", cfgKey.trim()); setCfgAberto(true); setTimeout(() => setCfgAberto(false), 2000); };
     const limparChave = () => { setCfgKey(""); stSet("cp_ak", ""); };
-    const tabs: { key: "geral" | "backup" | "usuarios" | "folha"; label: string }[] = [
+    const tabs: { key: "geral" | "backup" | "usuarios" | "folha" | "filtros"; label: string }[] = [
       ...(isAdminGeral ? [{ key: "usuarios" as const, label: "Usuários" }] : []),
       { key: "folha", label: "Folha · rubricas" },
+      { key: "filtros", label: "Arquivos · filtros" },
       { key: "backup", label: "Backup e dados" },
       { key: "geral", label: "Avançado" },
     ];
@@ -3530,6 +3532,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </details>
           </div>
         )}
+        {abaAtual === "filtros" && <FiltrosArquivosConfig />}
         {abaAtual === "backup" && renderBackup()}
         {abaAtual === "usuarios" && isAdminGeral && <UsuariosAdmin />}
       </div>

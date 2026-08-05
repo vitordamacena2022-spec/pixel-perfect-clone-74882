@@ -10,6 +10,8 @@ import {
   indexar, invalidarIndice, pontuar, type IndexEntry,
 } from "@/lib/arquivos/storage";
 import { usePermissoes, pode } from "@/lib/permissions/usePermissoes";
+import { filtroPadraoDe, rotuloModulo, type FiltroArquivos } from "@/lib/arquivos/filtros";
+import { listarFiltros } from "@/lib/arquivos/filtros.repo";
 
 const iconFor = (name: string) => {
   const ext = name.split(".").pop()?.toLowerCase() || "";
@@ -59,6 +61,20 @@ export default function ArquivosView() {
   const [indice, setIndice] = useState<IndexEntry[]>([]);
   const [indexando, setIndexando] = useState(false);
 
+  /*
+   * Filtros salvos por painel.
+   *
+   * O ganho não está em pré-preencher três campos: está na RAIZ da varredura.
+   * A busca global indexa recursivamente a partir de `raizBusca`, e antes disso
+   * ela sempre partia de "" — o acervo inteiro, a cada pesquisa. Com o filtro
+   * do RH aplicado, ela começa dentro de "Recursos Humanos" e não gasta tempo
+   * no resto.
+   */
+  const [filtros, setFiltros] = useState<FiltroArquivos[]>([]);
+  const [filtroId, setFiltroId] = useState("");
+  const filtroAtivo = filtros.find((f) => f.id === filtroId) || null;
+  const raizBusca = filtroAtivo?.pasta || "";
+
   const carregar = async () => {
     setCarregando(true); setErro(null);
     try {
@@ -79,6 +95,37 @@ export default function ArquivosView() {
 
   useEffect(() => { carregar(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [prefix]);
 
+  /** Aplica um filtro salvo: recorte e ponto de partida da busca, de uma vez. */
+  const aplicarFiltro = (f: FiltroArquivos | null) => {
+    setFiltroId(f?.id || "");
+    invalidarIndice();
+    setIndice([]);
+    if (!f) return;
+    setTipo(f.tipo);
+    setExt(f.ext);
+    setPeriodo(f.periodo);
+    setPrefix(f.pasta);
+  };
+
+  // Carrega os filtros do painel e aplica o padrão, se houver. A tela abre
+  // pronta; sem padrão cadastrado nada muda em relação a antes.
+  useEffect(() => {
+    if (perms.loading) return;
+    let vivo = true;
+    listarFiltros()
+      .then((lista) => {
+        if (!vivo) return;
+        setFiltros(lista);
+        const padrao = filtroPadraoDe(lista, Object.keys(perms.modulos));
+        if (padrao) aplicarFiltro(padrao);
+      })
+      // Filtro salvo é conveniência: sem ele a tela funciona igual, então uma
+      // falha aqui não vira erro na cara de quem só quer ver os arquivos.
+      .catch(() => { if (vivo) setFiltros([]); });
+    return () => { vivo = false; };
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [perms.loading]);
+
   // debounce do termo digitado
   useEffect(() => {
     const t = setTimeout(() => setTermo(busca), 220);
@@ -92,17 +139,19 @@ export default function ArquivosView() {
     if (!buscaGlobalAtiva || indice.length) return;
     let vivo = true;
     setIndexando(true);
-    indexar("")
+    // É AQUI que o filtro salvo economiza tempo: a varredura recursiva começa
+    // na pasta dele, e não na raiz do acervo.
+    indexar(raizBusca)
       .then((r) => { if (vivo) setIndice(r); })
       .catch((e: any) => setErro(e?.message || "Falha ao indexar."))
       .finally(() => { if (vivo) setIndexando(false); });
     return () => { vivo = false; };
-  }, [buscaGlobalAtiva, indice.length]);
+  }, [buscaGlobalAtiva, indice.length, raizBusca]);
 
   const reindexar = async () => {
     invalidarIndice();
     setIndexando(true);
-    try { setIndice(await indexar("", { force: true })); }
+    try { setIndice(await indexar(raizBusca, { force: true })); }
     catch (e: any) { setErro(e?.message || "Falha ao indexar."); }
     finally { setIndexando(false); }
   };
@@ -277,6 +326,25 @@ export default function ArquivosView() {
               background: "var(--surface-2, var(--surface))", display: "flex", gap: 14, flexWrap: "wrap", alignItems: "flex-end",
             }}
           >
+            {filtros.length > 0 && (
+              <label style={{ display: "grid", gap: 4 }}>
+                <span className="lbl">Filtro salvo</span>
+                <select
+                  className="inp"
+                  data-testid="filtro-salvo"
+                  value={filtroId}
+                  onChange={(e) => aplicarFiltro(filtros.find((f) => f.id === e.target.value) || null)}
+                  style={{ minWidth: 190 }}
+                >
+                  <option value="">Nenhum · acervo inteiro</option>
+                  {filtros.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.nome} · {rotuloModulo(f.modulo)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label style={{ display: "grid", gap: 4 }}>
               <span className="lbl">Tipo</span>
               <select className="inp" value={tipo} onChange={(e) => setTipo(e.target.value as any)}>
@@ -304,11 +372,12 @@ export default function ArquivosView() {
                 <option value="365">Último ano</option>
               </select>
             </label>
-            <button className="btn ghost sm" onClick={() => { setTipo("todos"); setExt(""); setPeriodo("todos"); }}>
+            <button className="btn ghost sm" onClick={() => { aplicarFiltro(null); setTipo("todos"); setExt(""); setPeriodo("todos"); }}>
               Limpar filtros
             </button>
-            <span className="lbl" style={{ marginLeft: "auto" }}>
+            <span className="lbl" style={{ marginLeft: "auto" }} data-testid="estado-indice">
               {indexando ? "Indexando…" : indice.length ? `${indice.length} itens indexados` : "Índice sob demanda"}
+              {raizBusca && ` · busca começa em ${raizBusca}`}
             </span>
           </div>
         )}
