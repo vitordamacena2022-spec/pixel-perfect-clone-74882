@@ -38,3 +38,8 @@ blob-report/
 playwright/.cache/
 
 retratos/
+
+# Copias que o sincronizador de arquivos cria quando o mesmo arquivo muda em
+# duas maquinas. Sao duplicatas do codigo real; uma delas ja entrou num commit
+# por descuido.
+*.sync-conflict-*
