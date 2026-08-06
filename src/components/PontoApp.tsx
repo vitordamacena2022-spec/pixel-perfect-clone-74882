@@ -628,15 +628,121 @@ export default function PontoApp(_props: { userEmail?: string }) {
       void syncEmpresasDelta(prev, arr);
     }
   };
+  /**
+   * Devolve o resultado da ida ao banco para quem quiser esperar por ele.
+   * Chamadas antigas continuam funcionando sem `await` — só não sabem o
+   * desfecho, que é exatamente o que o salvamento do rascunho precisa saber.
+   */
   const salvarFichas = (arr: any[]) => {
     setFichas(arr); stSet("cp_fichas", arr);
-    if (bootedRef.current) {
-      const prev = prevFxRef.current;
-      prevFxRef.current = arr;
-      void syncFichasDelta(prev, arr);
-    }
+    if (!bootedRef.current) return Promise.resolve(null);
+    const prev = prevFxRef.current;
+    prevFxRef.current = arr;
+    return syncFichasDelta(prev, arr);
   };
   const empresaDo = (f: any) => empresas?.find((e) => e.id === f?.empresaId);
+
+  /* ---------- salvamento automático do rascunho ----------
+   *
+   * Antes daqui, `salvarFichas` só era chamado ao FECHAR o ponto, ao excluir uma
+   * ficha e ao importar backup. Enquanto se digitava a grade, tudo vivia em
+   * estado do React: fechar a aba, recarregar ou trocar de tela perdia o mês
+   * inteiro de trabalho. Era também a razão de "voltar" perder dados — não é a
+   * navegação que apaga, é que nunca houve gravação.
+   *
+   * Agora qualquer alteração do rascunho vai ao banco 2s depois de parar de
+   * digitar, e o estado disso fica visível na tela. O usuário nunca precisa
+   * adivinhar se o trabalho está guardado.
+   */
+  type EstadoRascunho = "ocioso" | "pendente" | "salvando" | "salvo" | "erro" | "so-local";
+  const [rascunho, setRascunho] = useState<{ estado: EstadoRascunho; msg: string; em: number | null }>(
+    { estado: "ocioso", msg: "", em: null },
+  );
+  const rascunhoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const rascunhoSalvoRef = useRef<string>("");
+  const fichasRef = useRef<any[] | null>(null);
+  fichasRef.current = fichas;
+
+  const gravarRascunho = async (fx: any, serial: string) => {
+    setRascunho({ estado: "salvando", msg: "", em: null });
+    const arr = (fichasRef.current || []).filter((f: any) => f.id !== fx.id);
+    arr.unshift(fx);
+    try {
+      const r = await salvarFichas(arr);
+      rascunhoSalvoRef.current = serial;
+      if (r && r.falhas.length) {
+        setRascunho({ estado: "erro", msg: r.falhas[0].erro, em: null });
+      } else if (r && r.semEmpresa.length) {
+        setRascunho({ estado: "so-local", msg: "a empresa desta ficha ainda não foi sincronizada", em: Date.now() });
+      } else {
+        setRascunho({ estado: "salvo", msg: "", em: Date.now() });
+      }
+    } catch (e: any) {
+      setRascunho({ estado: "erro", msg: e?.message || String(e), em: null });
+    }
+  };
+
+  useEffect(() => {
+    if (rascunhoTimer.current) { clearTimeout(rascunhoTimer.current); rascunhoTimer.current = null; }
+    if (!draft) { setRascunho({ estado: "ocioso", msg: "", em: null }); rascunhoSalvoRef.current = ""; return; }
+
+    // Ficha fechada não é rascunho: quem grava é o fecharPonto, com os totais.
+    if (draft.status === "fechada") { setRascunho({ estado: "ocioso", msg: "", em: null }); return; }
+
+    const serial = JSON.stringify(draft);
+    // Abrir uma ficha existente não é edição — sem isto, todo clique em "Abrir
+    // ficha" dispararia uma gravação de dados idênticos.
+    if (serial === rascunhoSalvoRef.current) return;
+    if (!rascunhoSalvoRef.current && (fichas || []).some((f: any) => f.id === draft.id && JSON.stringify(f) === serial)) {
+      rascunhoSalvoRef.current = serial;
+      return;
+    }
+
+    // `fichas.empresa_id` é NOT NULL no banco: ficha sem empresa não tem como
+    // ser gravada. Melhor dizer isso do que fingir que salvou.
+    if (!draft.empresaId) { setRascunho({ estado: "so-local", msg: "escolha a empresa para o rascunho ser guardado", em: null }); return; }
+
+    setRascunho((r) => ({ ...r, estado: "pendente" }));
+    rascunhoTimer.current = setTimeout(() => { void gravarRascunho(draft, serial); }, 2000);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [draft]);
+
+  useEffect(() => () => { if (rascunhoTimer.current) clearTimeout(rascunhoTimer.current); }, []);
+
+  /**
+   * O estado da gravação, dito em português na tela. Sem isto o salvamento
+   * automático seria invisível — e invisível é indistinguível de inexistente,
+   * que é justamente a queixa que originou esta mudança.
+   */
+  const EstadoRascunhoTag = () => {
+    if (rascunho.estado === "ocioso") return null;
+    const quando = rascunho.em ? new Date(rascunho.em).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "";
+    const texto =
+      rascunho.estado === "pendente" ? "Alterações não salvas"
+      : rascunho.estado === "salvando" ? "Salvando…"
+      : rascunho.estado === "salvo" ? `Salvo às ${quando}`
+      : rascunho.estado === "so-local" ? `Só neste navegador — ${rascunho.msg}`
+      : `Falha ao salvar — ${rascunho.msg}`;
+    const cls = rascunho.estado === "salvo" ? "green" : rascunho.estado === "erro" ? "red" : "";
+    return (
+      <span className={`stamp ${cls}`} data-testid="estado-rascunho" data-estado={rascunho.estado} title={texto}>
+        {rascunho.estado === "salvando" && <Loader2 size={11} style={{ animation: "spin 1s linear infinite" }} />}
+        {texto}
+        {rascunho.estado === "erro" && (
+          <button className="btn ghost sm" style={{ marginLeft: 6, padding: "2px 8px" }} onClick={gravarRascunhoAgora}>Tentar de novo</button>
+        )}
+      </span>
+    );
+  };
+
+  /** Grava agora, sem esperar o tempo. Usado ao sair da ficha. */
+  const gravarRascunhoAgora = () => {
+    if (rascunhoTimer.current) { clearTimeout(rascunhoTimer.current); rascunhoTimer.current = null; }
+    if (!draft || draft.status === "fechada" || !draft.empresaId) return;
+    const serial = JSON.stringify(draft);
+    if (serial === rascunhoSalvoRef.current) return;
+    void gravarRascunho(draft, serial);
+  };
 
   const salvarFuncionario = (empresaId: string, func: any, removerId?: string) => {
     if (!empresas) return;
@@ -1779,8 +1885,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
     return (<>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 18, flexWrap: "wrap", gap: 10 }}>
-        <button className="btn ghost sm" onClick={() => { setDraft(null); setFotos([]); }}><ChevronLeft size={14} /> Fichas / nova</button>
+        {/* Grava antes de sair: o tempo de espera não pode custar o que foi digitado. */}
+        <button className="btn ghost sm" onClick={() => { gravarRascunhoAgora(); setDraft(null); setFotos([]); }}><ChevronLeft size={14} /> Fichas / nova</button>
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <EstadoRascunhoTag />
           {!avulsa && <button className="btn ghost sm" onClick={abrirAvulsa}><Wand2 size={14} /> Leitura avulsa</button>}
           {fechada ? <span className="stamp green">Ponto fechado</span> : pend.length > 0 && temLeitura ? <span className="stamp">Aguardando conferência</span> : null}
         </div>
