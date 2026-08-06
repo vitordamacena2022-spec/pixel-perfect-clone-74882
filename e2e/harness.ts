@@ -90,6 +90,13 @@ const FUNCIONARIOS = [
     j_sem: 8, j_sex: 8, j_sab: 0, tol: 10, salario: 3100,
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   },
+  // Sem salário de propósito: é com ele que se prova que o recibo não herda o
+  // salário do funcionário selecionado antes.
+  {
+    id: "20000000-0000-4000-8000-000000000003", empresa_id: EMPRESA_ID, nome: "Carla Menezes",
+    j_sem: 8, j_sex: 8, j_sab: 0, tol: 10, salario: null,
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
 ];
 
 // O usuário de teste é admin_geral, para as telas de Sistema aparecerem.

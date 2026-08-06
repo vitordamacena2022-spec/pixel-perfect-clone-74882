@@ -496,7 +496,47 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [compFech, setCompFech] = useState(() => { const h = new Date(); const m = h.getMonth() === 0 ? 12 : h.getMonth(); const a = h.getMonth() === 0 ? h.getFullYear() - 1 : h.getFullYear(); return { mes: m, ano: a }; });
   const [fechExp, setFechExp] = useState<Record<string, boolean>>({});
   const [etapaAberta, setEtapaAberta] = useState<"id" | "jor" | "foto" | null>(null);
-  const [recibo, setRecibo] = useState<any>({ empresaId: "", funcNome: "", funcId: "", salario: "", comissao: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, descManual: false, descDias: "", descHoras: "", jornadaMes: 220, modoDiaria: false, qtdDiarias: "", valorDiaria: "", usarDsrDiaria: false, dsrDiariaValor: "", usarDsrComissao: false, modoFolha: false, ex50Min: 0, ex100Min: 0, diasUteisMes: 22, diasDescMes: 4, modoLivre: false });
+  /*
+   * Estado do recibo em branco.
+   *
+   * Existe como função, e não como objeto solto, porque preencher o recibo a
+   * partir de uma ficha precisa PARTIR DAQUI. Antes a tela fazia
+   * `setRecibo({ ...recibo, ... })`: dos 25 campos, 16 eram sobrescritos e 9
+   * sobreviviam do recibo anterior — entre eles `comissao`, `descDias` e
+   * `descHoras`. A comissão de um funcionário entrava no recibo do próximo.
+   */
+  const reciboVazio = () => ({
+    empresaId: "", funcNome: "", funcId: "", salario: "", comissao: "", referente: "",
+    usarDSR: false, diasUteis: 25, diasDescanso: 5,
+    descManual: false, descDias: "", descHoras: "",
+    jornadaMes: 220,
+    modoDiaria: false, qtdDiarias: "", valorDiaria: "",
+    usarDsrDiaria: false, dsrDiariaValor: "", usarDsrComissao: false,
+    modoFolha: false, ex50Min: 0, ex100Min: 0, diasUteisMes: 22, diasDescMes: 4,
+    modoLivre: false,
+  });
+  const [recibo, setRecibo] = useState<any>(reciboVazio());
+
+  /*
+   * Trocar de empresa ou de funcionário zera os campos que pertencem à PESSOA:
+   * salário, comissão, descontos, diárias e os minutos de extra vindos da ficha.
+   *
+   * O que sobrevive é o que pertence ao OPERADOR ou à COMPETÊNCIA — jornada
+   * mensal, dias úteis/descanso do mês, o texto do "referente a" e o tipo de
+   * recibo escolhido. Emitir vários recibos do mesmo mês em sequência continua
+   * rápido, sem carregar dinheiro de um para o outro.
+   */
+  const trocarPessoaDoRecibo = (patch: Record<string, unknown>) =>
+    setRecibo((r: any) => ({
+      ...reciboVazio(),
+      jornadaMes: r.jornadaMes,
+      diasUteis: r.diasUteis, diasDescanso: r.diasDescanso,
+      diasUteisMes: r.diasUteisMes, diasDescMes: r.diasDescMes,
+      referente: r.referente,
+      modoDiaria: r.modoDiaria, modoLivre: r.modoLivre, modoFolha: r.modoFolha,
+      empresaId: r.empresaId,
+      ...patch,
+    }));
   const [reciboAba, setReciboAba] = useState<"ind" | "lote">("ind");
   const [calc, setCalc] = useState({ aberta: false, tela: "0", acc: null as any, op: null as any, novo: true });
   const [dsrCalc, setDsrCalc] = useState<any>({ salario: "", diasUteis: 25, diasDescanso: 5 });
@@ -708,26 +748,28 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const salNum = fu?.salario != null && fu?.salario !== "" ? +fu.salario || 0 : 0;
     const valorDiariaFicha = fx.diarias ? valorDiariaPorSalario(salNum) : "";
     setRecibo({
-      ...recibo,
+      // Parte do recibo em branco, não do anterior. Comissão, descontos e as
+      // opções de DSR de outro funcionário não podem atravessar para cá.
+      ...reciboVazio(),
+      // Única exceção deliberada: a jornada mensal é preferência do escritório,
+      // não dado do funcionário, então acompanha o operador entre recibos.
+      jornadaMes: recibo.jornadaMes || 220,
       empresaId: emp?.id || "",
       funcNome: fu?.nome || fx.funcionario || "",
       funcId: fu?.id || fx.funcionarioId || "",
       salario: salNum > 0 ? String(salNum) : "",
       modoDiaria: !!fx.diarias,
       qtdDiarias: String(t.diasTrab || 0),
-      valorDiaria: valorDiariaFicha || (recibo.valorDiaria || ""),
+      valorDiaria: valorDiariaFicha || "",
       referente: `${fx.diarias ? "serviços prestados" : "salário"} de ${MESES[fx.mes - 1]}/${fx.ano}`,
       // Em diária vinda da ficha: também calcular extras e DSR sobre extras via "modoFolha"
       modoFolha: true,
-      // No modo diária, o DSR vem do cálculo sobre extras (não é total/6)
-      usarDsrDiaria: fx.diarias ? false : recibo.usarDsrDiaria,
-      dsrDiariaValor: fx.diarias ? "" : recibo.dsrDiariaValor,
       ex50Min: t.ex50 || 0,
       ex100Min: t.ex100 || 0,
       diasUteisMes,
       diasDescMes,
-      jornadaMes: recibo.jornadaMes || 220,
     });
+    setAvisoRecibo("");
     setView("recibos");
   };
 
@@ -2864,7 +2906,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <div className="grid g2">
                     <div className="fld">
                       <span className="lbl">Empresa</span>
-                      <select value={recibo.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); setRecibo({ ...recibo, empresaId: ne?.id || "", funcNome: "", funcId: "" }); }}>
+                      <select value={recibo.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); trocarPessoaDoRecibo({ empresaId: ne?.id || "", funcNome: "", funcId: "" }); }}>
                         <option value="">— selecione —</option>
                         {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
                       </select>
@@ -2876,12 +2918,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
                             const ff = funcs.find((x: any) => x.nome === e.target.value);
                             const salStr = ff?.salario != null && ff?.salario !== "" ? String(ff.salario) : "";
                             const salNum = +salStr || 0;
-                            setRecibo({
-                              ...recibo,
+                            // `salario` e `valorDiaria` sem fallback para o valor
+                            // anterior: funcionário sem salário cadastrado deve
+                            // aparecer vazio, e não herdar o do colega anterior.
+                            trocarPessoaDoRecibo({
                               funcNome: e.target.value,
                               funcId: ff?.id || "",
-                              salario: salStr || recibo.salario,
-                              valorDiaria: tipo === "diaria" ? (valorDiariaPorSalario(salNum) || recibo.valorDiaria) : recibo.valorDiaria,
+                              salario: salStr,
+                              valorDiaria: tipo === "diaria" ? valorDiariaPorSalario(salNum) : "",
                             });
                           }}>
                             <option value="">— selecione —</option>
