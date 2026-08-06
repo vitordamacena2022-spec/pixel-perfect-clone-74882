@@ -78,6 +78,57 @@ export const normTime = (v: string): string => {
   const t = parseTime(v);
   return t === null ? "" : `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
 };
+
+/**
+ * Filtra o que se digita numa célula de hora: só dígitos, no máximo quatro.
+ *
+ * Antes a célula aceitava texto livre — dava para escrever "080000" ou "as 8h",
+ * e só no `blur` se descobria que não virava hora nenhuma. Quatro dígitos é o
+ * teto natural de HH:MM e não há nada além disso para digitar.
+ *
+ * O dois-pontos só entra no quarto dígito. De 1 a 3 dígitos o texto fica cru
+ * porque `parseTime` já entende "800" como 8:00 — quem digita três dígitos e
+ * sai da célula continua sendo atendido. Formatar antes disso mostraria "0:80"
+ * no meio da digitação de "0800", que é pior do que não formatar.
+ */
+export function digitarHora(v: string): string {
+  const d = String(v ?? "").replace(/\D/g, "").slice(0, 4);
+  return d.length === 4 ? `${d.slice(0, 2)}:${d.slice(2)}` : d;
+}
+
+/**
+ * Lê uma DURAÇÃO escrita em horas e devolve minutos.
+ *
+ * Não é hora do relógio, e por isso não passa por `parseTime`: 30 horas de
+ * extra num mês é rotina, e `parseTime` recusaria qualquer coisa acima de
+ * 23:59. Aqui não há teto.
+ *
+ * Aceita as três formas que aparecem num aviso de escritório:
+ *   "12:30" → 750 · "12" → 720 · "12,5" ou "12.5" → 750
+ *
+ * Devolve `null` quando não dá para ler — quem chama decide se ignora ou avisa.
+ * String vazia é 0, porque apagar o campo é zerar, não errar.
+ */
+export function minutosDeDuracao(v: string | null | undefined): number | null {
+  const s = String(v ?? "").trim().toLowerCase().replace(",", ".").replace("h", ":").replace(/:$/, "");
+  if (!s) return 0;
+  const hm = s.match(/^(\d+):([0-5]?\d)$/);
+  if (hm) return +hm[1]! * 60 + +hm[2]!;
+  const dec = s.match(/^(\d+(?:\.\d+)?)$/);
+  if (dec) return Math.round(+dec[1]! * 60);
+  return null;
+}
+
+/**
+ * Filtra o que se digita num campo de duração: dígitos, separador de hora
+ * (`:` ou `h`) e vírgula decimal.
+ *
+ * O `h` fica de propósito. Sem ele, quem escrevesse "12h30" via o `h` sumir e
+ * sobrar "1230" — que a leitura entende como 1230 HORAS. Deixando passar, a
+ * conversão trata como 12:30, que é o que a pessoa quis dizer.
+ */
+export const digitarDuracao = (v: string): string =>
+  String(v ?? "").replace(/[^\dhH:,.]/g, "").slice(0, 7);
 export const fmtHM = (min: number, signed?: boolean): string => {
   const a = Math.abs(min);
   const s = `${Math.floor(a / 60)}:${pad2(Math.round(a % 60))}`;

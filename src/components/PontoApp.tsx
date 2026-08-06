@@ -12,7 +12,17 @@ import { PONTO_CSS } from "@/lib/ponto/styles";
 // A lista de ocorrências e o conjunto que zera o dia moram em calculo.ts, junto
 // com a apuração que os consome. Esta tela mantinha uma cópia idêntica — duas
 // fontes para a mesma regra, que divergiriam no primeiro cadastro novo.
-import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona } from "@/lib/ponto/calculo";
+import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAbona, digitarHora, digitarDuracao, minutosDeDuracao } from "@/lib/ponto/calculo";
+/*
+ * A apuração saiu daqui para `apuracao-tela.ts` sem uma vírgula mudada.
+ *
+ * Ela morava neste arquivo, não exportada — logo, sem um único teste, apesar de
+ * ser por onde passam a grade, o fechamento do mês e o recibo. Os 75 testes de
+ * `lib/ponto` exercitavam a OUTRA `calcDia`, a de `calculo.ts`, que não roda em
+ * lugar nenhum. Mover foi o que tornou possível travar o comportamento atual.
+ */
+import { pad2, parseTime, normTime, fmtHM, calcDia } from "@/lib/ponto/apuracao-tela";
+import { limparNome, mesmoNome } from "@/lib/ponto/texto";
 import { carregarRubricas, carregarRubricasDoBanco, salvarRubricas, salvarRubricasNoBanco, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
@@ -25,32 +35,72 @@ import { UserCog } from "lucide-react";
 import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } from "@/components/ui-ponto";
 import { useTheme } from "@/lib/theme";
 import ArquivosView from "@/components/ArquivosView";
+import FiltrosArquivosConfig from "@/components/FiltrosArquivosConfig";
 import { autoSalvar, xlsxBlob } from "@/lib/arquivos/storage";
 
 /* ================= HELPERS ================= */
-const pad2 = (n: any) => String(n).padStart(2, "0");
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const SEM = ["dom","seg","ter","qua","qui","sex","sáb"];
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
-function parseTime(v: any): number | null {
-  if (!v) return null;
-  const s = String(v).trim().replace(".", ":").replace("h", ":");
-  const t = s.replace(/:$/, "");
-  let m: any = t.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) { const d = t.match(/^(\d{3,4})$/); if (d) m = [null, d[1].slice(0, -2), d[1].slice(-2)]; }
-  if (!m) { const u = t.match(/^(\d{1,2})$/); if (u) m = [null, u[1], "00"]; }
-  if (!m) return null;
-  const h = +m[1], mi = +m[2];
-  if (h > 23 || mi > 59) return null;
-  return h * 60 + mi;
+/**
+ * Campo de duração com as duas unidades ao mesmo tempo.
+ *
+ * O recibo calcula por minuto — o valor do minuto é a base de toda a conta de
+ * extras — mas ninguém avisa o escritório em minutos. O aviso chega como "doze
+ * e meia de extra", e a conversão ficava na cabeça de quem digita, com o
+ * salário do outro lado. É um lugar caro para errar por um zero.
+ *
+ * Os dois campos editam o mesmo número: digitar em qualquer um atualiza o
+ * outro. O de minutos continua existindo porque é ele que a ficha preenche
+ * sozinha, e porque é ele que aparece na conta do recibo.
+ */
+function CampoDuracao({ minutos, onChange, id }: { minutos: any; onChange: (min: number) => void; id?: string }) {
+  const min = Math.max(0, Math.round(+minutos || 0));
+  const [txt, setTxt] = useState(() => fmtHM(min));
+  // Espelha o último valor que ESTE campo produziu, para distinguir "mudou por
+  // fora" (a ficha preencheu) de "mudou porque eu digitei" — sem isso o texto
+  // em edição era reescrito a cada tecla.
+  const espelho = useRef(min);
+
+  useEffect(() => {
+    if (min === espelho.current) return;
+    espelho.current = min;
+    setTxt(fmtHM(min));
+  }, [min]);
+
+  const digitouHoras = (v: string) => {
+    const limpo = digitarDuracao(v);
+    setTxt(limpo);
+    const m = minutosDeDuracao(limpo);
+    if (m === null) return; // texto ainda incompleto; o blur resolve
+    espelho.current = m;
+    onChange(m);
+  };
+
+  const digitouMinutos = (v: string) => {
+    const m = Math.max(0, Math.round(+v || 0));
+    espelho.current = m;
+    setTxt(fmtHM(m));
+    onChange(m);
+  };
+
+  return (
+    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+      <input className="mono" style={{ flex: 1, width: "auto" }} value={txt} placeholder="0:00"
+        aria-label="horas e minutos" data-testid={id && `${id}-hm`}
+        onChange={(e) => digitouHoras(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onBlur={() => setTxt(fmtHM(espelho.current))} />
+      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>=</span>
+      <input className="mono" style={{ flex: 1, width: "auto" }} type="number" step="1" min={0} value={min}
+        aria-label="minutos" data-testid={id && `${id}-min`}
+        onChange={(e) => digitouMinutos(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()} />
+      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>min</span>
+    </div>
+  );
 }
-const normTime = (v: any) => { const t = parseTime(v); return t === null ? "" : `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`; };
-const fmtHM = (min: number, signed?: boolean) => {
-  const a = Math.abs(min), s = `${Math.floor(a / 60)}:${pad2(Math.round(a % 60))}`;
-  if (!signed) return s;
-  return min > 0 ? `+${s}` : min < 0 ? `-${s}` : "0:00";
-};
 function easter(y: number) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
     f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
@@ -75,45 +125,6 @@ function holidaysFor(mes: number, ano: number, emp: any) {
   return map;
 }
 const diasNoMes = (m: number, a: number) => new Date(a, m, 0).getDate();
-
-// Minutos da interseção do intervalo [e, s] (em minutos desde 00:00 do dia da entrada,
-// s pode ser > 1440 quando vira a meia-noite) com a faixa noturna 22h–05h.
-// Considera as faixas do dia anterior, do dia e do dia seguinte, cobrindo todas as viradas usuais.
-function noturnoMin(e: number, s: number) {
-  const janelas: [number, number][] = [[-120, 300], [1320, 1740], [2760, 3180]];
-  let acc = 0;
-  for (const [a, b] of janelas) {
-    const lo = Math.max(e, a), hi = Math.min(s, b);
-    if (hi > lo) acc += hi - lo;
-  }
-  return acc;
-}
-
-function calcDia(dia: any, wd: number, feriado: boolean, jor: any, tolMin: number, diariasMode?: boolean, ocorrenciasEmpresa?: OcorrenciaEmpresa[] | null) {
-  let worked = 0, noturno = 0, incompleto = false, virada = false, suspeito = false;
-  ["m", "t", "e"].forEach((k) => {
-    const p = dia?.[k] || ["", ""];
-    const e = parseTime(p[0]), s0 = parseTime(p[1]);
-    if (e !== null && s0 !== null) {
-      let s = s0, dur = s - e;
-      if (dur < 0) { s = s0 + 1440; dur = s - e; virada = true; }
-      if (dur === 0 || dur > 16 * 60) suspeito = true;
-      else { worked += dur; noturno += noturnoMin(e, s); }
-    } else if ((e !== null) !== (s0 !== null)) incompleto = true;
-  });
-  let prev = 0;
-  const oc = dia?.oc || "";
-  if (feriado || ocorrenciaAbona(oc, ocorrenciasEmpresa)) prev = 0;
-  else if (wd === 0) prev = 0;
-  else if (wd === 6) prev = Math.round((jor.sab || 0) * 60);
-  else if (wd === 5) prev = Math.round((jor.sex ?? jor.sem) * 60);
-  else prev = Math.round((jor.sem || 0) * 60);
-  // Modo diárias: dias sem nenhuma marcação e sem ocorrência não geram falta.
-  if (diariasMode && worked === 0 && !oc && !feriado) prev = 0;
-  let saldo = worked - prev;
-  if (Math.abs(saldo) <= (tolMin || 0)) saldo = 0;
-  return { worked, prev, saldo, incompleto, virada, suspeito, noturno };
-}
 
 /* ================= STORAGE (localStorage) ================= */
 function stGet<T = any>(key: string, fb: T): T {
@@ -447,7 +458,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [avisoRecibo, setAvisoRecibo] = useState("");
   const [lote, setLote] = useState<any>({ empresaId: "", referente: "", usarDSR: false, diasUteis: 25, diasDescanso: 5, salarios: {}, salvar: true });
   const [avisoBackup, setAvisoBackup] = useState("");
-  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios" | "folha">("usuarios");
+  const [cfgTab, setCfgTab] = useState<"geral" | "backup" | "usuarios" | "folha" | "filtros">("usuarios");
   const [rubricas, setRubricas] = useState<Rubrica[]>(() => rubricasPadrao());
   const [novaRub, setNovaRub] = useState<{ nome: string; efeito: "abona" | "desconta" }>({ nome: "", efeito: "abona" });
   const [erroRub, setErroRub] = useState("");
@@ -558,6 +569,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const prevEmpRef = useRef<any[]>([]);
   const prevFxRef = useRef<any[]>([]);
   const bootedRef = useRef(false);
+  const [booted, setBooted] = useState(false);
 
   useEffect(() => {
     const versaoLida = stGet("cp_versao", 1);
@@ -603,6 +615,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
         prevFxRef.current = fxs;
       } finally {
         bootedRef.current = true;
+        // Estado além do ref porque o salvamento automático precisa ACORDAR
+        // quando o boot termina. A tela fica utilizável muito antes disto — as
+        // linhas acima já preencheram tudo do cache local — e um rascunho
+        // digitado nessa janela ficava esperando um efeito que nunca reagia.
+        setBooted(true);
       }
     })();
   }, []);
@@ -620,12 +637,23 @@ export default function PontoApp(_props: { userEmail?: string }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  /**
+   * Falha de gravação do cadastro, dita na tela.
+   *
+   * Antes o erro parava num `console.warn`: uma coluna que ainda não existe no
+   * banco faz o PostgREST recusar TODOS os cadastros, e a tela continuava
+   * dizendo que estava tudo certo. Quem fosse depurar não tinha uma pista.
+   */
+  const [erroCadastro, setErroCadastro] = useState("");
+
   const salvarEmpresas = (arr: any[]) => {
     setEmpresas(arr); stSet("cp_empresas", arr);
     if (bootedRef.current) {
       const prev = prevEmpRef.current;
       prevEmpRef.current = arr;
-      void syncEmpresasDelta(prev, arr);
+      void syncEmpresasDelta(prev, arr).then((r) => {
+        setErroCadastro(r.falhas.length ? `Não foi possível salvar ${r.falhas[0].nome}: ${r.falhas[0].erro}` : "");
+      });
     }
   };
   /**
@@ -659,32 +687,57 @@ export default function PontoApp(_props: { userEmail?: string }) {
     { estado: "ocioso", msg: "", em: null },
   );
   const rascunhoTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const rascunhoSalvoRef = useRef<string>("");
+  /*
+   * O "já foi salvo assim" é POR FICHA.
+   *
+   * Com um valor só para todas, sair de uma ficha e abrir outra fazia a segunda
+   * parecer editada — e 2s depois ela era gravada sem ninguém ter tocado nela.
+   * Sozinho isso só sujava o `updated_at`; com duas pessoas no sistema, subia
+   * uma cópia velha por cima do que o colega tinha acabado de salvar.
+   */
+  const rascunhoSalvoRef = useRef<Map<string, string>>(new Map());
   const fichasRef = useRef<any[] | null>(null);
-  fichasRef.current = fichas;
+  const draftRef = useRef<any>(null);
+  // Cada gravação leva um número. Só a última pode pintar a tela: com a rede
+  // lenta duas ficam em voo, e a que responde por último não é a mais nova.
+  const geracaoRef = useRef(0);
+
+  useEffect(() => { fichasRef.current = fichas; }, [fichas]);
+  useEffect(() => { draftRef.current = draft; }, [draft]);
 
   const gravarRascunho = async (fx: any, serial: string) => {
+    const geracao = ++geracaoRef.current;
+    const atual = () => geracao === geracaoRef.current;
     setRascunho({ estado: "salvando", msg: "", em: null });
     const arr = (fichasRef.current || []).filter((f: any) => f.id !== fx.id);
     arr.unshift(fx);
     try {
       const r = await salvarFichas(arr);
-      rascunhoSalvoRef.current = serial;
-      if (r && r.falhas.length) {
-        setRascunho({ estado: "erro", msg: r.falhas[0].erro, em: null });
-      } else if (r && r.semEmpresa.length) {
-        setRascunho({ estado: "so-local", msg: "a empresa desta ficha ainda não foi sincronizada", em: Date.now() });
-      } else {
-        setRascunho({ estado: "salvo", msg: "", em: Date.now() });
+      if (!atual()) return;
+      /*
+       * `salvarFichas` devolve `null` enquanto a carga inicial do banco não
+       * terminou — e a tela fica utilizável bem antes disso, porque o cache
+       * local já preencheu tudo. Tratar `null` como sucesso pintava "Salvo às
+       * 14:32" sem uma única requisição: exatamente a mentira que este
+       * salvamento automático existe para acabar.
+       */
+      if (!r || r.gravadas === 0) {
+        if (r && r.falhas.length) setRascunho({ estado: "erro", msg: r.falhas[0].erro, em: null });
+        else if (r && r.semEmpresa.length) setRascunho({ estado: "so-local", msg: "a empresa desta ficha ainda não foi sincronizada", em: null });
+        else setRascunho({ estado: "pendente", msg: "", em: null });
+        return;
       }
+      rascunhoSalvoRef.current.set(fx.id, serial);
+      if (r.falhas.length) setRascunho({ estado: "erro", msg: r.falhas[0].erro, em: null });
+      else setRascunho({ estado: "salvo", msg: "", em: Date.now() });
     } catch (e: any) {
-      setRascunho({ estado: "erro", msg: e?.message || String(e), em: null });
+      if (atual()) setRascunho({ estado: "erro", msg: e?.message || String(e), em: null });
     }
   };
 
   useEffect(() => {
     if (rascunhoTimer.current) { clearTimeout(rascunhoTimer.current); rascunhoTimer.current = null; }
-    if (!draft) { setRascunho({ estado: "ocioso", msg: "", em: null }); rascunhoSalvoRef.current = ""; return; }
+    if (!draft) { setRascunho({ estado: "ocioso", msg: "", em: null }); return; }
 
     // Ficha fechada não é rascunho: quem grava é o fecharPonto, com os totais.
     if (draft.status === "fechada") { setRascunho({ estado: "ocioso", msg: "", em: null }); return; }
@@ -692,9 +745,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const serial = JSON.stringify(draft);
     // Abrir uma ficha existente não é edição — sem isto, todo clique em "Abrir
     // ficha" dispararia uma gravação de dados idênticos.
-    if (serial === rascunhoSalvoRef.current) return;
-    if (!rascunhoSalvoRef.current && (fichas || []).some((f: any) => f.id === draft.id && JSON.stringify(f) === serial)) {
-      rascunhoSalvoRef.current = serial;
+    if (rascunhoSalvoRef.current.get(draft.id) === serial) return;
+    if (!rascunhoSalvoRef.current.has(draft.id) && (fichas || []).some((f: any) => f.id === draft.id && JSON.stringify(f) === serial)) {
+      rascunhoSalvoRef.current.set(draft.id, serial);
       return;
     }
 
@@ -703,11 +756,26 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if (!draft.empresaId) { setRascunho({ estado: "so-local", msg: "escolha a empresa para o rascunho ser guardado", em: null }); return; }
 
     setRascunho((r) => ({ ...r, estado: "pendente" }));
+    // Antes de a carga do banco responder não há como gravar. O efeito reage de
+    // novo quando `booted` vira true, e aí o que foi digitado nessa janela vai.
+    if (!booted) return;
     rascunhoTimer.current = setTimeout(() => { void gravarRascunho(draft, serial); }, 2000);
     /* eslint-disable-next-line react-hooks/exhaustive-deps */
-  }, [draft]);
+  }, [draft, booted]);
 
-  useEffect(() => () => { if (rascunhoTimer.current) clearTimeout(rascunhoTimer.current); }, []);
+  useEffect(() => () => {
+    if (rascunhoTimer.current) clearTimeout(rascunhoTimer.current);
+    /*
+     * Desmontar jogava fora os últimos 2 segundos. A barra lateral tem `Link`
+     * do router: trocar de rota desmonta esta tela, e quem acabou de digitar
+     * perdia justamente o que acabou de digitar.
+     */
+    const fx = draftRef.current;
+    if (!fx || fx.status === "fechada" || !fx.empresaId || !bootedRef.current) return;
+    const serial = JSON.stringify(fx);
+    if (rascunhoSalvoRef.current.get(fx.id) !== serial) void gravarRascunho(fx, serial);
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, []);
 
   /**
    * O estado da gravação, dito em português na tela. Sem isto o salvamento
@@ -740,7 +808,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if (rascunhoTimer.current) { clearTimeout(rascunhoTimer.current); rascunhoTimer.current = null; }
     if (!draft || draft.status === "fechada" || !draft.empresaId) return;
     const serial = JSON.stringify(draft);
-    if (serial === rascunhoSalvoRef.current) return;
+    if (rascunhoSalvoRef.current.get(draft.id) === serial) return;
     void gravarRascunho(draft, serial);
   };
 
@@ -1269,9 +1337,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const fecharDrawer = () => { setNovaEmpAberta(false); setEditEmp(null); setEmpForm(empFormVazio()); };
     const abrirNova = () => { setEditEmp(null); setEmpForm(empFormVazio()); setNovaEmpAberta(true); };
     const incluirOcorrencia = () => {
-      const nome = novaOc.nome.trim();
+      const nome = limparNome(novaOc.nome);
       if (!nome) return;
-      const igual = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      // `mesmoNome` também ignora acento: "Descanso obrigatorio" digitado sem o
+      // acento é a mesma ocorrência que "Descanso obrigatório", e cadastrar as
+      // duas daria duas linhas no menu para a mesma coisa.
+      const igual = mesmoNome;
       // Nome da CLT não pode ser recriado: OC_ZERA decide primeiro, então o
       // cadastro seria ignorado pela apuração e a tela mentiria.
       if (OCORRENCIAS.some((o) => o && igual(o, nome))) {
@@ -1287,8 +1358,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
       setNovaOc({ nome: "", efeito: "abona" });
     };
     const salvar = () => {
-      if (!form.nome.trim()) return;
-      const e = { ...form, id: form.id || uuid(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
+      if (!limparNome(form.nome)) return;
+      /*
+       * O nome era gravado cru: o `trim()` daqui só servia para conferir se
+       * estava vazio. Foi assim que uma "The Best " com espaço no fim entrou no
+       * cadastro — idêntica às outras na tela, e em outro lugar na ordenação.
+       */
+      const e = {
+        ...form,
+        id: form.id || uuid(),
+        nome: limparNome(form.nome),
+        cidade: limparNome(form.cidade),
+        jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0,
+      };
       const arr = empresas.filter((x: any) => x.id !== e.id); arr.push(e);
       arr.sort((a: any, b: any) => a.nome.localeCompare(b.nome));
       salvarEmpresas(arr); fecharDrawer();
@@ -1518,10 +1600,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="fld" style={{ flex: 1, minWidth: 220 }}>
                 <span className="lbl">Novo setor</span>
                 <input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const n = novoSetor.trim(); if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); } }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const n = limparNome(novoSetor); if (!n || (form.setores || []).some((s: string) => mesmoNome(s, n))) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); } }}
                   placeholder="Ex.: Produção, Administrativo, Vendas" />
               </div>
-              <button className="btn ghost sm" onClick={() => { const n = novoSetor.trim(); if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); }}><Plus size={13} /> Incluir</button>
+              <button className="btn ghost sm" onClick={() => { const n = limparNome(novoSetor); if (!n || (form.setores || []).some((s: string) => mesmoNome(s, n))) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); }}><Plus size={13} /> Incluir</button>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
               {(form.setores || []).map((s: string, i: number) => (
@@ -1588,9 +1670,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn ghost" onClick={() => setFuncForm(null)}>Cancelar</button>
               {(canFuncEditar || canFuncCriar) && <button className="btn" onClick={() => {
-                if (!funcForm.nome.trim()) return;
+                if (!limparNome(funcForm.nome)) return;
                 const salVal = parseSalario(funcForm.salario);
-                salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
+                salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: limparNome(funcForm.nome), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
                 setFuncForm(null);
               }}><CheckCircle2 size={14} /> Salvar funcionário</button>}
             </div>
@@ -2052,19 +2134,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className={`grid ${f.jornada.sab > 0 ? "g3" : "g2"}`} style={{ marginTop: 12 }}>
                 <div className="fld"><span className="lbl">Manhã · entrada / saída</span>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m1} onChange={(ev) => setRapido({ ...rapido, m1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, m1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m2} onChange={(ev) => setRapido({ ...rapido, m2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, m2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m1} onChange={(ev) => setRapido({ ...rapido, m1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, m1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.m2} onChange={(ev) => setRapido({ ...rapido, m2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, m2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
                   </div></div>
                 <div className="fld"><span className="lbl">Tarde · entrada / saída</span>
                   <div style={{ display: "flex", gap: 6 }}>
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t1} onChange={(ev) => setRapido({ ...rapido, t1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, t1: normTime(ev.target.value) || ev.target.value })} placeholder="14:00" />
-                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t2} onChange={(ev) => setRapido({ ...rapido, t2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, t2: normTime(ev.target.value) || ev.target.value })} placeholder="18:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t1} onChange={(ev) => setRapido({ ...rapido, t1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, t1: normTime(ev.target.value) || ev.target.value })} placeholder="14:00" />
+                    <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.t2} onChange={(ev) => setRapido({ ...rapido, t2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, t2: normTime(ev.target.value) || ev.target.value })} placeholder="18:00" />
                   </div></div>
                 {f.jornada.sab > 0 && (
                   <div className="fld"><span className="lbl">Sábado · entrada / saída</span>
                     <div style={{ display: "flex", gap: 6 }}>
-                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s1} onChange={(ev) => setRapido({ ...rapido, s1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, s1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
-                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s2} onChange={(ev) => setRapido({ ...rapido, s2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, s2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s1} onChange={(ev) => setRapido({ ...rapido, s1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, s1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                      <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.s2} onChange={(ev) => setRapido({ ...rapido, s2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, s2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
                     </div></div>
                 )}
               </div>
@@ -2082,8 +2164,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   <div className="grid g2" style={{ marginTop: 10, alignItems: "end" }}>
                     <div className="fld"><span className="lbl">Domingo/Feriado · entrada / saída</span>
                       <div style={{ display: "flex", gap: 6 }}>
-                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d1} onChange={(ev) => setRapido({ ...rapido, d1: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, d1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
-                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d2} onChange={(ev) => setRapido({ ...rapido, d2: ev.target.value })} onBlur={(ev) => setRapido({ ...rapido, d2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
+                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d1} onChange={(ev) => setRapido({ ...rapido, d1: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, d1: normTime(ev.target.value) || ev.target.value })} placeholder="08:00" />
+                        <input className="tin" style={{ flex: 1, width: "auto" }} value={rapido.d2} onChange={(ev) => setRapido({ ...rapido, d2: digitarHora(ev.target.value) })} onBlur={(ev) => setRapido({ ...rapido, d2: normTime(ev.target.value) || ev.target.value })} placeholder="12:00" />
                       </div></div>
                     <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>As horas nesses dias contam como extra (jornada prevista 0). O percentual — dobro, 100% — é assunto da folha.</span>
                   </div>
@@ -2135,10 +2217,17 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   const cls = fer[d] ? "hol" : wd === 0 ? "dom" : isPend && !dia.ok ? "inc" : isPend && dia.ok ? "okc" : "";
                   // Os avisos saíram da coluna de ocorrência, onde empilhavam blocos e
                   // faziam a altura da linha variar. Viram um único sinal na coluna Conf.
+                  // Com o teto de 4 dígitos, a única forma de a célula ficar inválida é
+                  // uma hora impossível (25:00, 08:70). Ela não parseia, a apuração a
+                  // trata como vazia e o dia some sem dizer nada — daí o aviso.
+                  const horasRuins = (["m", "t", "e"] as const)
+                    .flatMap((k) => [0, 1].map((i) => dia[k]?.[i]))
+                    .filter((v: any) => v && parseTime(v) === null);
                   const avisos = [
                     ...(dia.inc || []).map((m: any) => `IA: ${m}`),
                     ...(c.incompleto ? ["par incompleto — não soma"] : []),
                     ...(c.suspeito ? ["horário suspeito — confira"] : []),
+                    ...(horasRuins.length ? [`hora inválida (${horasRuins.join(", ")}) — não é contada`] : []),
                   ];
                   const nota = c.virada && !c.suspeito ? "vira a meia-noite — saída no dia seguinte" : "";
                   return (
@@ -2201,7 +2290,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       {["m", "t", "e"].map((k) => [0, 1].map((i) => (
                         <td key={k + i}>
                           <input className="tin" disabled={fechada} value={dia[k]?.[i] || ""} placeholder="—"
-                            onChange={(e) => setPar(d, k, i, e.target.value)}
+                            inputMode="numeric" autoComplete="off"
+                            // A célula só aceita dígitos, e no máximo quatro. Com o select()
+                            // do foco logo abaixo, o primeiro dígito digitado substitui o que
+                            // estava lá — que é como se relança um horário errado.
+                            onChange={(e) => setPar(d, k, i, digitarHora(e.target.value))}
                             onFocus={(e) => (e.target as HTMLInputElement).select()}
                             onKeyDown={(e: any) => { if (e.key === "Enter") { e.preventDefault(); const tins = Array.from(e.target.closest("table").querySelectorAll("input.tin:not(:disabled)")); const ix = tins.indexOf(e.target); if (ix > -1 && tins[ix + 1]) (tins[ix + 1] as HTMLInputElement).focus(); } }}
                             onBlur={(e) => setPar(d, k, i, normTime(e.target.value) || e.target.value.trim())} />
@@ -2767,7 +2860,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
   void _descontoFaltas;
 
   const renderRecibos = () => {
-    const emp = empresas.find((e: any) => e.id === recibo.empresaId) || empresas[0];
+    /*
+     * Sem `|| empresas[0]`.
+     *
+     * Com o fallback, não escolher empresa fazia o recibo assumir a primeira da
+     * lista: os funcionários dela apareciam no seletor, e o nome e a cidade
+     * dela iam para o documento. A guarda "selecione a empresa" nunca disparava,
+     * porque `emp` era sempre verdadeiro havendo ao menos uma cadastrada.
+     *
+     * É a mesma família do vazamento do recibo — dado de outra entidade num
+     * papel assinado — e só não aparecia nos testes porque o harness tinha uma
+     * empresa só, caso em que o fallback acerta sempre.
+     */
+    const emp = empresas.find((e: any) => e.id === recibo.empresaId) || null;
     const funcs = emp?.funcionarios || [];
     const emDiaria = recibo.modoDiaria;
     const qDiarias = +recibo.qtdDiarias || 0;
@@ -3113,10 +3218,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   </label>
                   {recibo.modoFolha && (
                     <>
+                      {/* Horas na frente porque é assim que o extra é informado ao
+                          escritório; o minuto fica junto por ser a base da conta. */}
                       <div className="rec-mini">
-                        <span><strong>{ex50m}</strong> min a 50%</span>
+                        <span><strong>{fmtHM(ex50m)}</strong> a 50% <em style={{ opacity: 0.7 }}>({ex50m} min)</em></span>
                         <span>·</span>
-                        <span><strong>{ex100m}</strong> min a 100%</span>
+                        <span><strong>{fmtHM(ex100m)}</strong> a 100% <em style={{ opacity: 0.7 }}>({ex100m} min)</em></span>
                       </div>
                       <label className="rec-chk">
                         <input type="checkbox" checked={!!recibo.usarDSR} onChange={(e) => setRecibo({ ...recibo, usarDSR: e.target.checked })} />
@@ -3126,10 +3233,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         <summary>Ajustes avançados</summary>
                         <div className="rec-adv-body">
                           <div className="grid g3">
-                            <div className="fld"><span className="lbl">Extras 50% (min)</span>
-                              <input className="mono" type="number" step="1" value={recibo.ex50Min} onChange={(e) => setRecibo({ ...recibo, ex50Min: e.target.value })} /></div>
-                            <div className="fld"><span className="lbl">Extras 100% (min)</span>
-                              <input className="mono" type="number" step="1" value={recibo.ex100Min} onChange={(e) => setRecibo({ ...recibo, ex100Min: e.target.value })} /></div>
+                            <div className="fld"><span className="lbl">Extras 50%</span>
+                              <CampoDuracao id="ex50" minutos={recibo.ex50Min} onChange={(m) => setRecibo({ ...recibo, ex50Min: m })} /></div>
+                            <div className="fld"><span className="lbl">Extras 100%</span>
+                              <CampoDuracao id="ex100" minutos={recibo.ex100Min} onChange={(m) => setRecibo({ ...recibo, ex100Min: m })} /></div>
                             <div className="fld"><span className="lbl">Jornada mensal</span>
                               <input className="mono" value={`${JORNADA_MENSAL_PADRAO}h`} disabled /></div>
                           </div>
@@ -3296,9 +3403,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const renderConfig = () => {
     const salvarChave = () => { stSet("cp_ak", cfgKey.trim()); setCfgAberto(true); setTimeout(() => setCfgAberto(false), 2000); };
     const limparChave = () => { setCfgKey(""); stSet("cp_ak", ""); };
-    const tabs: { key: "geral" | "backup" | "usuarios" | "folha"; label: string }[] = [
+    const tabs: { key: "geral" | "backup" | "usuarios" | "folha" | "filtros"; label: string }[] = [
       ...(isAdminGeral ? [{ key: "usuarios" as const, label: "Usuários" }] : []),
       { key: "folha", label: "Folha · rubricas" },
+      { key: "filtros", label: "Arquivos · filtros" },
       { key: "backup", label: "Backup e dados" },
       { key: "geral", label: "Avançado" },
     ];
@@ -3400,6 +3508,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
             </details>
           </div>
         )}
+        {abaAtual === "filtros" && <FiltrosArquivosConfig />}
         {abaAtual === "backup" && renderBackup()}
         {abaAtual === "usuarios" && isAdminGeral && <UsuariosAdmin />}
       </div>
@@ -3420,6 +3529,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="lbl sub">{CTX[view]?.[1] || ""}</div>
             </div>
           </div>
+          {/* Vale para qualquer tela: o cadastro é salvo de vários lugares, e a
+              falha precisa aparecer onde a pessoa estiver. */}
+          {erroCadastro && (
+            <p className="reason" data-testid="erro-cadastro" style={{ marginBottom: 12 }}>
+              {erroCadastro}
+              <button className="btn ghost sm" style={{ marginLeft: 8 }} onClick={() => setErroCadastro("")}>dispensar</button>
+            </p>
+          )}
           {(view === "painel" || view === "fichas") && renderPainel()}
           {view === "empresas" && renderEmpresas()}
           {view === "lancar" && renderLancar()}

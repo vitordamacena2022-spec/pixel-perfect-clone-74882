@@ -1,3 +1,11 @@
+# Credenciais. Ja esteve versionado: os commits 292998b e 884945b carregam um
+# .env com SUPABASE_SERVICE_ROLE_KEY, que ignora todo o RLS. Foi tirado do
+# indice depois, mas segue recuperavel no historico — so a rotacao da chave
+# resolve isso. Esta linha impede que volte por descuido.
+.env
+.env.*
+!.env.example
+
 # Logs
 logs
 *.log
@@ -38,3 +46,8 @@ blob-report/
 playwright/.cache/
 
 retratos/
+
+# Copias que o sincronizador de arquivos cria quando o mesmo arquivo muda em
+# duas maquinas. Sao duplicatas do codigo real; uma delas ja entrou num commit
+# por descuido.
+*.sync-conflict-*

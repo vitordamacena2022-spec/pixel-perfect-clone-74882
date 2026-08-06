@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import type { Empresa, Ficha, Funcionario } from "./types";
+import type { Empresa, Ficha, Funcionario, Grupo, StatusFuncionario } from "./types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (s?: string) => !!s && UUID_RE.test(s);
@@ -30,6 +30,48 @@ export function parseSalario(value: unknown): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/*
+ * Normalizadores das colunas novas.
+ *
+ * Existem numa função só, exportada, porque as DUAS pontas precisam concordar:
+ * quem lê do banco (`funcFromRow`) e quem compara para decidir se grava
+ * (`funcEq`, em sync.ts). Se uma devolver `undefined` e a outra `""`, o diff
+ * acusa diferença em todo sync, para todo funcionário, para sempre — upsert
+ * infinito a cada tecla. Foi por isso que `salario` precisou de `parseSalario`.
+ */
+export function normStatus(v: unknown): StatusFuncionario {
+  return v === "temporario" || v === "inativo" ? v : "ativo";
+}
+
+/** Data como o PostgREST devolve (`YYYY-MM-DD`) ou `null`. Nunca `undefined`, nunca `Date`. */
+export function normData(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
+  const s = String(v).trim();
+  return s ? s.slice(0, 10) : null;
+}
+
+// ---------- GRUPOS ----------
+export async function listGrupos(): Promise<Grupo[]> {
+  const { data, error } = await supabase.from("grupos").select("*").order("nome");
+  if (error) throw error;
+  return (data || []).map((g: any) => ({ id: g.id, nome: g.nome || "" }));
+}
+
+export async function upsertGrupo(g: { id?: string; nome: string }): Promise<Grupo> {
+  const payload: any = { nome: g.nome.trim() };
+  if (isUuid(g.id)) payload.id = g.id;
+  const { data, error } = await supabase.from("grupos").upsert(payload).select().single();
+  if (error) throw error;
+  return { id: data.id, nome: data.nome || "" };
+}
+
+export async function deleteGrupo(id: string) {
+  if (!isUuid(id)) return;
+  const { error } = await supabase.from("grupos").delete().eq("id", id);
+  if (error) throw error;
+}
+
 // ---------- EMPRESAS ----------
 function empresaFromRow(e: any, funcs: any[] = []): Empresa {
   return {
@@ -48,6 +90,16 @@ function empresaFromRow(e: any, funcs: any[] = []): Empresa {
     // Enquanto a coluna não existir no banco, `e.ocorrencias` vem undefined e a
     // empresa fica só com as ocorrências da CLT — sem quebrar nada.
     ocorrencias: Array.isArray(e.ocorrencias) ? e.ocorrencias : [],
+    grupoId: e.grupo_id ?? null,
+    /*
+     * Nenhum filtro por status AQUI, de propósito.
+     *
+     * Filtrar inativo no repositório os tiraria do modelo inteiro — e
+     * `calcularReciboFolha` e `abrirReciboDaFicha` procuram o funcionário da
+     * ficha dentro de `emp.funcionarios`. Toda ficha histórica de desligado
+     * passaria a dizer "selecione o funcionário", num mês fechado legítimo.
+     * Quem esconde inativo é a renderização dos seletores.
+     */
     funcionarios: funcs
       .filter((f) => f.empresa_id === e.id)
       .map(funcFromRow)
@@ -59,6 +111,11 @@ function funcFromRow(f: any): Funcionario {
     id: f.id, nome: f.nome,
     jSem: Number(f.j_sem), jSex: Number(f.j_sex), jSab: Number(f.j_sab), tol: Number(f.tol),
     salario: f.salario != null ? Number(f.salario) : null,
+    // Leitura defensiva: enquanto a coluna não existir, todo mundo é 'ativo' e
+    // nada muda de comportamento. É a escrita que quebra, não a leitura.
+    status: normStatus(f.status),
+    admissao: normData(f.admissao),
+    demissao: normData(f.demissao),
   };
 }
 
@@ -80,6 +137,7 @@ export async function upsertEmpresa(e: Empresa): Promise<Empresa> {
     feriados_extras: e.feriadosExtras,
     setores: e.setores || [],
     ocorrencias: e.ocorrencias || [],
+    grupo_id: isUuid(e.grupoId || "") ? e.grupoId : null,
   };
   if (isUuid(e.id)) payload.id = e.id;
   const { data, error } = await supabase.from("empresas").upsert(payload).select().single();
@@ -99,6 +157,9 @@ export async function upsertFuncionario(empresaId: string, f: Funcionario, opts:
   const payload: any = {
     empresa_id: empresaId, nome: f.nome,
     j_sem: f.jSem, j_sex: f.jSex, j_sab: f.jSab, tol: f.tol,
+    status: normStatus(f.status),
+    admissao: normData(f.admissao),
+    demissao: normData(f.demissao),
   };
   // Salário só entra no payload quando a chamada pediu explicitamente E há valor numérico.
   // Isso impede que fluxos de jornada enviem `salario: null` e apaguem o cadastro existente.

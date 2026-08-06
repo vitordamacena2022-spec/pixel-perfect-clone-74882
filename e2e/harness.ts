@@ -62,8 +62,17 @@ const sessaoFalsa = () => ({
 /* --------------------------------------------------------------- fixtures --- */
 
 export const EMPRESA_ID = "10000000-0000-4000-8000-000000000001";
+export const EMPRESA2_ID = "10000000-0000-4000-8000-000000000002";
 export const FUNC_ID = "20000000-0000-4000-8000-000000000001";
 
+/*
+ * DUAS empresas, e não uma.
+ *
+ * Com uma só, `empresas.find(...) || empresas[0]` acerta sempre — o fallback
+ * que punha a empresa errada no recibo era invisível para qualquer teste, por
+ * construção. Toda a classe de defeito de seleção de empresa só é observável
+ * a partir da segunda.
+ */
 const EMPRESAS = [
   {
     id: EMPRESA_ID,
@@ -75,6 +84,17 @@ const EMPRESAS = [
     feriados_extras: [], setores: ["Produção", "Administrativo"],
     // Ocorrência própria desta empresa, além das oito da CLT.
     ocorrencias: [{ nome: "Descanso obrigatório", efeito: "abona" }],
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+  {
+    id: EMPRESA2_ID,
+    nome: "Boa Safra Transportes",
+    cidade: "Rondonópolis",
+    uf: "MT",
+    j_sem: 8, j_sex: 8, j_sab: 0, tol: 5,
+    corpus: false, carnaval: true,
+    feriados_extras: [], setores: ["Frota"],
+    ocorrencias: [],
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   },
 ];
@@ -95,6 +115,12 @@ const FUNCIONARIOS = [
   {
     id: "20000000-0000-4000-8000-000000000003", empresa_id: EMPRESA_ID, nome: "Carla Menezes",
     j_sem: 8, j_sex: 8, j_sab: 0, tol: 10, salario: null,
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+  // Da segunda empresa: é por ele que se percebe se a tela caiu na empresa errada.
+  {
+    id: "20000000-0000-4000-8000-000000000004", empresa_id: EMPRESA2_ID, nome: "Dorival Prates",
+    j_sem: 8, j_sex: 8, j_sab: 0, tol: 5, salario: 4200,
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   },
 ];
@@ -120,6 +146,18 @@ const RUBRICAS = [
   { id: "rb_acordo01", nome: "Acordo de compensação", efeito: "abona", clt: false, ordem: 8 },
 ];
 
+// Um filtro de busca salvo, marcado como padrão do painel de RH: é ele que
+// prova que a tela de Arquivos abre com o recorte pronto em vez de varrer o
+// acervo inteiro.
+const FILTROS_ARQUIVOS = [
+  {
+    id: "40000000-0000-4000-8000-000000000001",
+    nome: "Pastas do RH", modulo: "rh", pasta: "Recursos Humanos",
+    tipo: "todos", ext: "pdf", periodo: "todos", padrao: true, ordem: 1,
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+];
+
 const TABELAS: Record<string, unknown[]> = {
   empresas: EMPRESAS,
   funcionarios: FUNCIONARIOS,
@@ -127,14 +165,27 @@ const TABELAS: Record<string, unknown[]> = {
   perfis: PERFIS,
   permissoes: PERMISSOES,
   rubricas: RUBRICAS,
+  filtros_arquivos: FILTROS_ARQUIVOS,
 };
 
 const tabelaDaUrl = (url: string) => url.match(/\/rest\/v1\/([a-z_]+)/i)?.[1] ?? "";
 
 /* ----------------------------------------------------------------- setup --- */
 
+export type OpcoesHarness = {
+  /**
+   * Atraso, em ms, aplicado às leituras do banco.
+   *
+   * Existe para poder observar a janela entre "a tela ficou utilizável" (o
+   * cache local já preencheu tudo) e "a carga do banco terminou". É nessa
+   * janela que o salvamento automático não tem como gravar, e é ela que o
+   * indicador de estado precisa contar com honestidade.
+   */
+  atrasoGet?: number;
+};
+
 /** Instala as interceptações. Chame ANTES do primeiro `page.goto`. */
-export async function instalarInterceptacoes(page: Page) {
+export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness = {}) {
   await page.route("**/auth/v1/**", async (route: Route) => {
     const url = route.request().url();
     const json = (corpo: unknown) =>
@@ -160,7 +211,10 @@ export async function instalarInterceptacoes(page: Page) {
     const json = (corpo: unknown, status = 200) =>
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(corpo) });
 
-    if (req.method() === "GET") return json(armazem[tabela] ?? TABELAS[tabela] ?? []);
+    if (req.method() === "GET") {
+      if (opcoes.atrasoGet) await new Promise((r) => setTimeout(r, opcoes.atrasoGet));
+      return json(armazem[tabela] ?? TABELAS[tabela] ?? []);
+    }
 
     if (req.method() === "DELETE") {
       const id = req.url().match(/id=eq\.([^&]+)/)?.[1];
@@ -195,8 +249,8 @@ export async function instalarInterceptacoes(page: Page) {
  * Instala as interceptações e entra pelo formulário real de /login.
  * Ao voltar, o PontoApp está montado e os dados já carregaram.
  */
-export async function entrar(page: Page) {
-  await instalarInterceptacoes(page);
+export async function entrar(page: Page, opcoes: OpcoesHarness = {}) {
+  await instalarInterceptacoes(page, opcoes);
   await page.goto("/login");
   await page.getByPlaceholder("E-mail").fill(EMAIL);
   await page.getByPlaceholder("Senha").fill(SENHA);
