@@ -36,6 +36,10 @@ import { CardRecolhivel, PassoResumo, BarraSticky, DrawerLateral, EstadoVazio } 
 import { useTheme } from "@/lib/theme";
 import ArquivosView from "@/components/ArquivosView";
 import FiltrosArquivosConfig from "@/components/FiltrosArquivosConfig";
+// CampoDuracao saiu deste arquivo para um próprio: a calculadora avulsa também
+// o usa, e importá-lo de volta daqui criaria um ciclo entre os dois.
+import { CampoDuracao } from "@/components/CampoDuracao";
+import CalculadoraFolha from "@/components/CalculadoraFolha";
 import { autoSalvar, xlsxBlob } from "@/lib/arquivos/storage";
 
 /* ================= HELPERS ================= */
@@ -43,64 +47,6 @@ const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","ag
 const SEM = ["dom","seg","ter","qua","qui","sex","sáb"];
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 
-/**
- * Campo de duração com as duas unidades ao mesmo tempo.
- *
- * O recibo calcula por minuto — o valor do minuto é a base de toda a conta de
- * extras — mas ninguém avisa o escritório em minutos. O aviso chega como "doze
- * e meia de extra", e a conversão ficava na cabeça de quem digita, com o
- * salário do outro lado. É um lugar caro para errar por um zero.
- *
- * Os dois campos editam o mesmo número: digitar em qualquer um atualiza o
- * outro. O de minutos continua existindo porque é ele que a ficha preenche
- * sozinha, e porque é ele que aparece na conta do recibo.
- */
-function CampoDuracao({ minutos, onChange, id }: { minutos: any; onChange: (min: number) => void; id?: string }) {
-  const min = Math.max(0, Math.round(+minutos || 0));
-  const [txt, setTxt] = useState(() => fmtHM(min));
-  // Espelha o último valor que ESTE campo produziu, para distinguir "mudou por
-  // fora" (a ficha preencheu) de "mudou porque eu digitei" — sem isso o texto
-  // em edição era reescrito a cada tecla.
-  const espelho = useRef(min);
-
-  useEffect(() => {
-    if (min === espelho.current) return;
-    espelho.current = min;
-    setTxt(fmtHM(min));
-  }, [min]);
-
-  const digitouHoras = (v: string) => {
-    const limpo = digitarDuracao(v);
-    setTxt(limpo);
-    const m = minutosDeDuracao(limpo);
-    if (m === null) return; // texto ainda incompleto; o blur resolve
-    espelho.current = m;
-    onChange(m);
-  };
-
-  const digitouMinutos = (v: string) => {
-    const m = Math.max(0, Math.round(+v || 0));
-    espelho.current = m;
-    setTxt(fmtHM(m));
-    onChange(m);
-  };
-
-  return (
-    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-      <input className="mono" style={{ flex: 1, width: "auto" }} value={txt} placeholder="0:00"
-        aria-label="horas e minutos" data-testid={id && `${id}-hm`}
-        onChange={(e) => digitouHoras(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()}
-        onBlur={() => setTxt(fmtHM(espelho.current))} />
-      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>=</span>
-      <input className="mono" style={{ flex: 1, width: "auto" }} type="number" step="1" min={0} value={min}
-        aria-label="minutos" data-testid={id && `${id}-min`}
-        onChange={(e) => digitouMinutos(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()} />
-      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>min</span>
-    </div>
-  );
-}
 function easter(y: number) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
     f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30,
@@ -3090,6 +3036,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
     );
 
     return (<>
+      {/* Fechada por padrão: quem vem aqui quase sempre quer emitir um recibo,
+          não conferir uma conta. Fica à mão sem roubar a tela. */}
+      <CalculadoraFolha />
+
       <div className="rec-tabs" role="tablist">
         <button role="tab" aria-selected={reciboAba === "ind"} className={reciboAba === "ind" ? "on" : ""} onClick={() => setReciboAba("ind")}>Recibo individual</button>
         <button role="tab" aria-selected={reciboAba === "lote"} className={reciboAba === "lote" ? "on" : ""} onClick={() => setReciboAba("lote")}>Recibos em lote</button>
