@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Calculator, RotateCcw } from "lucide-react";
 import { calcularFolha, JORNADA_MENSAL_PADRAO } from "@/lib/ponto/folha";
+import { fmtHM } from "@/lib/ponto/apuracao-tela";
 import { parseSalario } from "@/lib/ponto/repo";
 import { CampoDuracao } from "@/components/CampoDuracao";
 
@@ -55,6 +56,8 @@ export default function CalculadoraFolha() {
 
       <p className="lbl" style={{ marginTop: 8, textTransform: "none", letterSpacing: 0 }}>
         Só o salário basta · não precisa de empresa nem funcionário cadastrado · nada aqui é gravado
+        <br />
+        <strong>As horas extras se informam em horas</strong> — a conversão para minutos é automática, e a conta é feita por minuto
       </p>
       <hr className="hr" />
 
@@ -91,14 +94,19 @@ export default function CalculadoraFolha() {
         <p className="lbl">Informe o salário para ver os valores.</p>
       ) : (
         <table className="ledger" data-testid="calc-resultado"><tbody>
+          {/*
+           * A hora vem na frente em cada linha, e o minuto entre parênteses: a
+           * conta é feita por minuto, mas a conferência é feita em horas, que é
+           * como o extra foi informado ao escritório.
+           */}
           <tr>
             <td>Extras 50%</td>
-            <td className="lbl">{f.ex50Min} min × {brlPrec(r.valorMinuto50, 5)}</td>
+            <td className="lbl"><strong>{fmtHM(f.ex50Min)}</strong> ({f.ex50Min} min) × {brlPrec(r.valorMinuto50, 5)} o minuto</td>
             <td className="num" data-testid="calc-v50">{brl(r.valorExtras50)}</td>
           </tr>
           <tr>
             <td>Extras 100%</td>
-            <td className="lbl">{f.ex100Min} min × {brlPrec(r.valorMinuto100, 5)}</td>
+            <td className="lbl"><strong>{fmtHM(f.ex100Min)}</strong> ({f.ex100Min} min) × {brlPrec(r.valorMinuto100, 5)} o minuto</td>
             <td className="num" data-testid="calc-v100">{brl(r.valorExtras100)}</td>
           </tr>
           <tr>

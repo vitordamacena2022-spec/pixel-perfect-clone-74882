@@ -48,19 +48,42 @@ export function CampoDuracao({ minutos, onChange, id }: { minutos: any; onChange
     onChange(m);
   };
 
+  const rotulo: React.CSSProperties = {
+    textTransform: "none", letterSpacing: 0, opacity: 0.75, fontSize: 11, marginTop: 3, display: "block",
+  };
+
   return (
-    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-      <input className="mono" style={{ flex: 1, width: "auto" }} value={txt} placeholder="0:00"
-        aria-label="horas e minutos" data-testid={id && `${id}-hm`}
-        onChange={(e) => digitouHoras(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()}
-        onBlur={() => setTxt(fmtHM(espelho.current))} />
-      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>=</span>
-      <input className="mono" style={{ flex: 1, width: "auto" }} type="number" step="1" min={0} value={min}
-        aria-label="minutos" data-testid={id && `${id}-min`}
-        onChange={(e) => digitouMinutos(e.target.value)}
-        onFocus={(e) => e.currentTarget.select()} />
-      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7 }}>min</span>
+    <div>
+      <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+        {/*
+         * As HORAS vêm primeiro e ocupam mais espaço de propósito: o escritório
+         * é avisado em horas, quase nunca em minutos. O campo de minutos é o que
+         * a conta usa e o que a ficha preenche sozinha, mas não é por onde a
+         * pessoa entra.
+         */}
+        <div style={{ flex: 1.15 }}>
+          <input className="mono" style={{ width: "100%" }} value={txt} placeholder="10:00"
+            aria-label="horas e minutos" data-testid={id && `${id}-hm`}
+            onChange={(e) => digitouHoras(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={() => setTxt(fmtHM(espelho.current))} />
+          <span className="lbl" style={rotulo}>horas</span>
+        </div>
+
+        <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.6, paddingTop: 10 }}>=</span>
+
+        <div style={{ flex: 0.85 }}>
+          <input className="mono" style={{ width: "100%" }} type="number" step="1" min={0} value={min}
+            aria-label="minutos" data-testid={id && `${id}-min`}
+            onChange={(e) => digitouMinutos(e.target.value)}
+            onFocus={(e) => e.currentTarget.select()} />
+          <span className="lbl" style={rotulo}>minutos</span>
+        </div>
+      </div>
+
+      <span className="lbl" style={{ textTransform: "none", letterSpacing: 0, opacity: 0.7, fontSize: 11, display: "block", marginTop: 6 }}>
+        Digite em horas: <strong>10:00</strong> · <strong>10h30</strong> · <strong>10,5</strong> — os minutos aparecem sozinhos
+      </span>
     </div>
   );
 }

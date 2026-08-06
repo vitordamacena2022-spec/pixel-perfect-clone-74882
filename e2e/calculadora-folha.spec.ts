@@ -41,6 +41,32 @@ test("calcula extras e DSR só com o salário digitado", async ({ page }) => {
   await expect(page.getByTestId("calc-total")).toContainText("224,55");
 });
 
+test("a tela deixa claro que se digita em horas", async ({ page }) => {
+  await entrar(page);
+  await abrirCalculadora(page);
+
+  const calc = page.getByTestId("calc-folha");
+  // O escritório é avisado em horas, quase nunca em minutos. Se a tela não
+  // disser qual campo é qual, a pessoa digita 10 achando que são 10 horas num
+  // campo que espera minutos — e o recibo sai com 10 minutos de extra.
+  await expect(calc).toContainText("As horas extras se informam em horas");
+  await expect(calc.getByText("horas", { exact: true }).first()).toBeVisible();
+  await expect(calc.getByText("minutos", { exact: true }).first()).toBeVisible();
+  await expect(calc).toContainText("10h30");
+});
+
+test("o resultado mostra as horas, não só os minutos", async ({ page }) => {
+  await entrar(page);
+  await abrirCalculadora(page);
+
+  await page.getByTestId("calc-salario").fill("2200");
+  await page.getByTestId("calc-ex50-hm").fill("10:00");
+
+  // A conta é por minuto; a conferência é em horas.
+  await expect(page.getByTestId("calc-resultado")).toContainText("10:00");
+  await expect(page.getByTestId("calc-resultado")).toContainText("600 min");
+});
+
 test("sem salário não inventa número", async ({ page }) => {
   await entrar(page);
   await abrirCalculadora(page);
