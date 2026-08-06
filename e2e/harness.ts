@@ -84,6 +84,7 @@ const EMPRESAS = [
     feriados_extras: [], setores: ["Produção", "Administrativo"],
     // Ocorrência própria desta empresa, além das oito da CLT.
     ocorrencias: [{ nome: "Descanso obrigatório", efeito: "abona" }],
+    grupo_id: "50000000-0000-4000-8000-000000000001",
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   },
   {
@@ -120,9 +121,25 @@ const FUNCIONARIOS = [
   // Da segunda empresa: é por ele que se percebe se a tela caiu na empresa errada.
   {
     id: "20000000-0000-4000-8000-000000000004", empresa_id: EMPRESA2_ID, nome: "Dorival Prates",
-    j_sem: 8, j_sex: 8, j_sab: 0, tol: 5, salario: 4200,
+    j_sem: 8, j_sex: 8, j_sab: 0, tol: 5, salario: 4200, status: "ativo",
     created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
   },
+  // Desligado: some dos seletores de trabalho e continua no cadastro e nas
+  // fichas antigas. É por ele que se prova que "inativo" não é o mesmo que
+  // "excluído".
+  {
+    id: "20000000-0000-4000-8000-000000000005", empresa_id: EMPRESA_ID, nome: "Eurides Tavares",
+    j_sem: 8, j_sex: 8, j_sab: 4, tol: 10, salario: 2600,
+    status: "inativo", admissao: "2024-03-01", demissao: "2026-06-30",
+    created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+  },
+];
+
+// Um grupo com as duas empresas do "mesmo dono", que é o caso real do
+// escritório: The Best e Passos.
+const GRUPO_ID = "50000000-0000-4000-8000-000000000001";
+const GRUPOS = [
+  { id: GRUPO_ID, nome: "Grupo Aurora", created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z" },
 ];
 
 // O usuário de teste é admin_geral, para as telas de Sistema aparecerem.
@@ -166,6 +183,7 @@ const TABELAS: Record<string, unknown[]> = {
   permissoes: PERMISSOES,
   rubricas: RUBRICAS,
   filtros_arquivos: FILTROS_ARQUIVOS,
+  grupos: GRUPOS,
 };
 
 const tabelaDaUrl = (url: string) => url.match(/\/rest\/v1\/([a-z_]+)/i)?.[1] ?? "";
