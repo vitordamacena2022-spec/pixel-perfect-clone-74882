@@ -2974,9 +2974,21 @@ export default function PontoApp(_props: { userEmail?: string }) {
      * empresa só, caso em que o fallback acerta sempre.
      */
     const emp = empresas.find((e: any) => e.id === recibo.empresaId) || null;
-    // Recibo é para quem está na ativa. Desligado não recebe salário do mês —
-    // e se precisar de recibo avulso, o modo diária aceita nome digitado.
-    const funcs = ativos(emp?.funcionarios);
+    /*
+     * Aqui NÃO se filtra por situação, ao contrário de Lançar ponto.
+     *
+     * Lançar é sobre o mês que vem; recibo é sobre o mês que passou — e o
+     * último recibo de alguém é justamente o da rescisão. O campo de nome
+     * livre (logo abaixo, no `funcs.length > 0`) só existe quando a empresa
+     * tem ZERO nomes, então filtrar aqui trancava a porta na cara de quem
+     * mais precisa dela: numa empresa com gente, o desligado não tinha
+     * caminho nenhum para receber o último papel.
+     *
+     * A situação vai no rótulo da opção — quem escolhe vê o que está fazendo.
+     * É também o que a aba de lote sempre fez: as duas precisam dar a mesma
+     * resposta para "quem recebe recibo neste mês".
+     */
+    const funcs = emp?.funcionarios || [];
     const emDiaria = recibo.modoDiaria;
     const qDiarias = +recibo.qtdDiarias || 0;
     const vDiaria = +recibo.valorDiaria || 0;
@@ -3249,7 +3261,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
                             });
                           }}>
                             <option value="">— selecione —</option>
-                            {funcs.map((fu: any) => <option key={fu.id} value={fu.nome}>{fu.nome}</option>)}
+                            {funcs.map((fu: any) => {
+                              const st = normStatus(fu.status);
+                              return <option key={fu.id} value={fu.nome}>{fu.nome}{st !== "ativo" ? ` (${ROTULO_STATUS[st]})` : ""}</option>;
+                            })}
                           </select>
                         : <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" />}
                       {recibo.funcNome && (salarioCadastrado != null
@@ -3452,7 +3467,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     const sem = !(sal > 0);
                     return (
                       <tr key={fu.id} className={`lote-row ${sem ? "sem" : ""}`}>
-                        <td><strong>{fu.nome}</strong>{sem && <div className="semlabel">— sem salário</div>}</td>
+                        <td><strong>{fu.nome}</strong>
+                          {/* Mesmo rótulo do seletor individual: o lote sempre
+                              listou todo mundo, mas sem dizer quem era. */}
+                          {normStatus(fu.status) !== "ativo" && <div className="semlabel">— {ROTULO_STATUS[normStatus(fu.status)]}</div>}
+                          {sem && <div className="semlabel">— sem salário</div>}</td>
                         <td><input className="tin" style={{ width: 110, textAlign: "right" }} type="number" step="0.01" value={lote.salarios[fu.id] ?? ""} placeholder="0,00"
                           onChange={(e) => setLote({ ...lote, salarios: { ...lote.salarios, [fu.id]: e.target.value } })} /></td>
                         {lote.usarDSR && <td className="num">{sal > 0 ? brl(d) : "—"}</td>}

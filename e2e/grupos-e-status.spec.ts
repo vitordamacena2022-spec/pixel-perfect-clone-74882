@@ -80,6 +80,29 @@ test("o formulário do funcionário tem situação, admissão e demissão", asyn
   await expect(page.getByTestId("func-demissao")).toHaveValue("2026-06-30");
 });
 
+/*
+ * A contrapartida do teste acima. Sumir do lançamento é o objetivo do F3;
+ * sumir do recibo era uma regressão dele — e justamente no caso que motiva
+ * marcar alguém como inativo, que é a rescisão.
+ *
+ * O campo de nome livre só aparece quando a empresa tem ZERO nomes, então numa
+ * empresa com gente o desligado não tinha caminho nenhum.
+ */
+test("desligado continua podendo receber recibo, com a situação à mostra", async ({ page }) => {
+  await entrar(page);
+  await irPara(page, "Recibos");
+  await page.getByRole("combobox").first().selectOption({ label: "Aurora Alimentos" });
+
+  const seletor = page.locator(".fld", { hasText: "Funcionário" }).locator("select");
+  const opcoes = (await seletor.locator("option").allTextContents()).join(" · ");
+  expect(opcoes, "o desligado precisa do último recibo").toContain("Eurides");
+  expect(opcoes, "e quem escolhe tem de ver que ele está desligado").toContain("Eurides Tavares (inativo)");
+
+  // Não é só listar: tem de dar para emitir. A prévia é o que vira PDF.
+  await seletor.selectOption("Eurides Tavares");
+  await expect(page.locator(".rec-paper")).toContainText("Eurides Tavares");
+});
+
 test("dá para criar um grupo sem sair do editor da empresa", async ({ page }) => {
   const criados: string[] = [];
   page.on("request", (r) => {
