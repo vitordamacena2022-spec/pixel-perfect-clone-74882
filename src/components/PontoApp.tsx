@@ -22,6 +22,7 @@ import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAb
  * lugar nenhum. Mover foi o que tornou possível travar o comportamento atual.
  */
 import { pad2, parseTime, normTime, fmtHM, calcDia } from "@/lib/ponto/apuracao-tela";
+import { limparNome, mesmoNome } from "@/lib/ponto/texto";
 import { carregarRubricas, carregarRubricasDoBanco, salvarRubricas, salvarRubricasNoBanco, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
@@ -1336,9 +1337,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
     const fecharDrawer = () => { setNovaEmpAberta(false); setEditEmp(null); setEmpForm(empFormVazio()); };
     const abrirNova = () => { setEditEmp(null); setEmpForm(empFormVazio()); setNovaEmpAberta(true); };
     const incluirOcorrencia = () => {
-      const nome = novaOc.nome.trim();
+      const nome = limparNome(novaOc.nome);
       if (!nome) return;
-      const igual = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+      // `mesmoNome` também ignora acento: "Descanso obrigatorio" digitado sem o
+      // acento é a mesma ocorrência que "Descanso obrigatório", e cadastrar as
+      // duas daria duas linhas no menu para a mesma coisa.
+      const igual = mesmoNome;
       // Nome da CLT não pode ser recriado: OC_ZERA decide primeiro, então o
       // cadastro seria ignorado pela apuração e a tela mentiria.
       if (OCORRENCIAS.some((o) => o && igual(o, nome))) {
@@ -1354,8 +1358,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
       setNovaOc({ nome: "", efeito: "abona" });
     };
     const salvar = () => {
-      if (!form.nome.trim()) return;
-      const e = { ...form, id: form.id || uuid(), jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0 };
+      if (!limparNome(form.nome)) return;
+      /*
+       * O nome era gravado cru: o `trim()` daqui só servia para conferir se
+       * estava vazio. Foi assim que uma "The Best " com espaço no fim entrou no
+       * cadastro — idêntica às outras na tela, e em outro lugar na ordenação.
+       */
+      const e = {
+        ...form,
+        id: form.id || uuid(),
+        nome: limparNome(form.nome),
+        cidade: limparNome(form.cidade),
+        jSem: +form.jSem || 0, jSex: +form.jSex || 0, jSab: +form.jSab || 0, tol: +form.tol || 0,
+      };
       const arr = empresas.filter((x: any) => x.id !== e.id); arr.push(e);
       arr.sort((a: any, b: any) => a.nome.localeCompare(b.nome));
       salvarEmpresas(arr); fecharDrawer();
@@ -1585,10 +1600,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="fld" style={{ flex: 1, minWidth: 220 }}>
                 <span className="lbl">Novo setor</span>
                 <input value={novoSetor} onChange={(e) => setNovoSetor(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const n = novoSetor.trim(); if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); } }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const n = limparNome(novoSetor); if (!n || (form.setores || []).some((s: string) => mesmoNome(s, n))) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); } }}
                   placeholder="Ex.: Produção, Administrativo, Vendas" />
               </div>
-              <button className="btn ghost sm" onClick={() => { const n = novoSetor.trim(); if (!n || (form.setores || []).some((s: string) => s.toLowerCase() === n.toLowerCase())) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); }}><Plus size={13} /> Incluir</button>
+              <button className="btn ghost sm" onClick={() => { const n = limparNome(novoSetor); if (!n || (form.setores || []).some((s: string) => mesmoNome(s, n))) return; setForm({ ...form, setores: [...(form.setores || []), n] }); setNovoSetor(""); }}><Plus size={13} /> Incluir</button>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
               {(form.setores || []).map((s: string, i: number) => (
@@ -1655,9 +1670,9 @@ export default function PontoApp(_props: { userEmail?: string }) {
             <div style={{ display: "flex", gap: 8 }}>
               <button className="btn ghost" onClick={() => setFuncForm(null)}>Cancelar</button>
               {(canFuncEditar || canFuncCriar) && <button className="btn" onClick={() => {
-                if (!funcForm.nome.trim()) return;
+                if (!limparNome(funcForm.nome)) return;
                 const salVal = parseSalario(funcForm.salario);
-                salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: funcForm.nome.trim(), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
+                salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: limparNome(funcForm.nome), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
                 setFuncForm(null);
               }}><CheckCircle2 size={14} /> Salvar funcionário</button>}
             </div>
