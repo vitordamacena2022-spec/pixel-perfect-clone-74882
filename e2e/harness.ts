@@ -201,11 +201,35 @@ export type OpcoesHarness = {
    */
   atrasoGet?: number;
   /**
+   * Tabelas às quais o atraso se aplica. Sem isto, ele vale para todas — e o
+   * login também espera, então a tela só fica utilizável quando a carga já
+   * terminou e a janela que se queria observar não chega a existir.
+   */
+  atrasarSomente?: string[];
+  /**
    * Tabela cujas gravações o banco vai recusar, como se uma coluna não
    * existisse. É o caso normal quando a migration não foi aplicada antes do
    * deploy — o PostgREST recusa tudo e a tela precisa dizer isso.
    */
   recusarEscritaEm?: string;
+  /**
+   * Empresas a mais no cadastro, além das do fixture.
+   *
+   * Existe porque o cadastro real tem oito empresas, TRÊS delas com o nome
+   * exatamente igual ("The Best"), e quatro no mesmo grupo. O fixture tem duas,
+   * de nomes distintos — forma boa demais para observar defeito de lista.
+   */
+  empresasExtras?: any[];
+  /** Grupos a mais, pelo mesmo motivo. */
+  gruposExtras?: any[];
+  /**
+   * Fichas já no banco antes de a tela abrir.
+   *
+   * O armazém nasce sem fichas, e isso escondia uma classe inteira de defeito:
+   * a decisão de carga olhava empresas E fichas juntas, então sem ficha no
+   * banco o ramo defeituoso nunca era alcançado.
+   */
+  fichasExtras?: any[];
 };
 
 /** Alavancas que o teste pode acionar depois que a página já está de pé. */
@@ -235,7 +259,21 @@ export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness =
    * provar que o rascunho sobrevive a um recarregamento — o teste passaria com
    * ou sem salvamento, e não provaria nada.
    */
-  const armazem: Record<string, any[]> = { fichas: [] };
+  /*
+   * `empresas`, `funcionarios` e `grupos` entram com CÓPIA dos fixtures.
+   *
+   * Sem isso, gravar uma empresa e recarregar devolvia o fixture original: o
+   * que foi salvo simplesmente não era observável, e qualquer teste sobre
+   * persistência de cadastro passaria sem provar nada. Cópia profunda porque os
+   * fixtures são compartilhados entre testes — mutar o original faria um teste
+   * contaminar o seguinte, com falha em lugar nenhum perto da causa.
+   */
+  const armazem: Record<string, any[]> = {
+    fichas: [...(opcoes.fichasExtras || [])],
+    empresas: [...JSON.parse(JSON.stringify(TABELAS.empresas)), ...(opcoes.empresasExtras || [])],
+    funcionarios: JSON.parse(JSON.stringify(TABELAS.funcionarios)),
+    grupos: [...JSON.parse(JSON.stringify(TABELAS.grupos)), ...(opcoes.gruposExtras || [])],
+  };
   let recusando: string | null = opcoes.recusarEscritaEm ?? null;
   const tentativas: Record<string, number> = {};
 
@@ -246,7 +284,9 @@ export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness =
       route.fulfill({ status, contentType: "application/json", body: JSON.stringify(corpo) });
 
     if (req.method() === "GET") {
-      if (opcoes.atrasoGet) await new Promise((r) => setTimeout(r, opcoes.atrasoGet));
+      const atrasaEsta = opcoes.atrasoGet
+        && (!opcoes.atrasarSomente || opcoes.atrasarSomente.includes(tabela));
+      if (atrasaEsta) await new Promise((r) => setTimeout(r, opcoes.atrasoGet));
       return json(armazem[tabela] ?? TABELAS[tabela] ?? []);
     }
 

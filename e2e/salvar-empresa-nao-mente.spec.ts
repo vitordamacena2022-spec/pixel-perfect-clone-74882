@@ -136,7 +136,17 @@ test("cadastro salvo antes de a carga terminar não se perde, e não apaga o que
     } catch { /* corpo não-JSON */ }
   });
 
-  await entrar(page, { atrasoGet: 4000 });
+  /*
+   * O atraso vai SÓ nas tabelas do boot.
+   *
+   * Aplicado a todas, o login espera junto: a tela só fica utilizável quando a
+   * carga já terminou, e a janela que este teste existe para observar não chega
+   * a acontecer. Antes isso passava por acidente — `grupos` era carregado em
+   * SEQUÊNCIA e dobrava o tempo do boot, criando a folga. Tirar `grupos` do
+   * caminho crítico (ele pendurado travava o cadastro inteiro) eliminou o
+   * acidente e expôs que o teste dependia dele.
+   */
+  await entrar(page, { atrasoGet: 6000, atrasarSomente: ["empresas", "fichas"] });
   await irParaEmpresas(page);
   await expect(page.locator(".cp-app"), "o teste precisa acontecer ANTES da carga terminar")
     .toHaveAttribute("data-carregando", "true");

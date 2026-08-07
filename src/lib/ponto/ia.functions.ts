@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { provedorIA, type ProvedorIA } from "./ia-provedor";
 
 const inputSchema = z.object({
   fotos: z.array(z.string().min(100)).min(1).max(6),
@@ -65,16 +66,16 @@ Horários sempre "HH:MM". Omita chaves m/t/e sem valor. "strike" só quando o di
 }
 
 /* --------- 1 leitura --------- */
-async function umaLeitura(apiKey: string, prompt: string, fotos: string[]) {
+async function umaLeitura(ia: ProvedorIA, prompt: string, fotos: string[]) {
   const content: any[] = [{ type: "text", text: prompt }];
   for (const b64 of fotos) {
     content.push({ type: "image_url", image_url: { url: `data:image/jpeg;base64,${b64}` } });
   }
-  const resp = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+  const resp = await fetch(`${ia.base}/chat/completions`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${ia.apiKey}` },
     body: JSON.stringify({
-      model: "google/gemini-2.5-pro",
+      model: ia.model,
       messages: [{ role: "user", content }],
       max_tokens: 8000,
       temperature: 0.1,
@@ -223,13 +224,18 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => inputSchema.parse(d))
   .handler(async ({ data }) => {
-    const apiKey = process.env.LOVABLE_API_KEY;
-    if (!apiKey) throw new Error("LOVABLE_API_KEY não configurado.");
+    const ia = provedorIA(process.env);
+    if (!ia) {
+      throw new Error(
+        "IA_API_KEY não configurada. Crie a chave no Google AI Studio "
+        + "(aistudio.google.com/apikey) e cadastre como secret do Worker.",
+      );
+    }
     const prompt = montarPrompt(data.mes, data.ano);
 
     const N = 5;
     const results = await Promise.allSettled(
-      Array.from({ length: N }, () => umaLeitura(apiKey, prompt, data.fotos)),
+      Array.from({ length: N }, () => umaLeitura(ia, prompt, data.fotos)),
     );
 
     let cortada = false, reparada = false;
@@ -248,7 +254,15 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
       }
     }
     if (!leituras.length) {
-      if (semCredito) throw new Error("Créditos da IA esgotados no workspace. Adicione créditos para continuar.");
+      // O texto dizia "créditos do workspace", que era vocabulário do Lovable.
+      // Agora a conta é sua, e a pessoa precisa saber ONDE olhar.
+      if (semCredito) {
+        throw new Error(
+          ia.legado
+            ? "Créditos da IA esgotados no workspace do Lovable."
+            : "A conta da IA recusou por cobrança. Confira o faturamento no Google AI Studio.",
+        );
+      }
       if (rateLimited) throw new Error("Limite de leituras por minuto atingido. Aguarde e tente de novo.");
       throw new Error(ultimoErro || "A IA não retornou dados. Tente novamente.");
     }
