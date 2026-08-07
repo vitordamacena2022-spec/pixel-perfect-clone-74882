@@ -32,6 +32,9 @@ const nomesNaLista = (page: Page) =>
   page.locator("section header button[aria-expanded]").allInnerTexts();
 
 test("empresa posta num grupo existente continua na lista", async ({ page }) => {
+  // Abre editor, seleciona e grava: passa dos 30s padrão sob disputa de CPU
+  // com `fullyParallel`. Passa isolado, falha na suíte — flake, não defeito.
+  test.slow();
   await entrar(page);
   await irParaEmpresas(page);
 
