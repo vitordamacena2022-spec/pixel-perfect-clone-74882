@@ -76,6 +76,35 @@ test("o que foi digitado sobrevive ao recarregar a página", async ({ page }) =>
   await expect(page.locator("table.ledger input.tin").nth(1)).toHaveValue("11:30");
 });
 
+/*
+ * O botão "Tentar de novo" precisa conseguir dar certo.
+ *
+ * `prevFxRef` avançava para o conteúdo novo antes de saber o desfecho da
+ * gravação. Digitar de novo funcionava — a tecla seguinte gera um diff novo que
+ * supera a que falhou. Mas quem parava e clicava no botão que a própria tela
+ * oferece diante do erro caía em diff vazio, `gravadas === 0`, e o estado ia
+ * para "pendente". O botão não mentia; simplesmente nunca conseguia.
+ */
+test("depois de uma falha, Tentar de novo realmente reenvia", async ({ page }) => {
+  test.slow();
+  const harness = await entrar(page);
+  harness.recusarEscritaEm("fichas");
+
+  await abrirGrade(page);
+  await page.locator("table.ledger input.tin").first().fill("08:00");
+  await page.locator("table.ledger input.tin").nth(1).click();
+  await expect(marca(page)).toHaveAttribute("data-estado", "erro", { timeout: 20_000 });
+
+  const antes = harness.tentativasDeEscrita("fichas");
+  harness.recusarEscritaEm(null);
+  await page.getByRole("button", { name: /tentar de novo/i }).click();
+
+  await expect
+    .poll(() => harness.tentativasDeEscrita("fichas"), { timeout: 20_000 })
+    .toBeGreaterThan(antes);
+  await expect(marca(page), "agora o banco aceitou").toHaveAttribute("data-estado", "salvo", { timeout: 20_000 });
+});
+
 test("sem empresa escolhida, avisa que o rascunho não está guardado", async ({ page }) => {
   await entrar(page);
   await page.getByRole("navigation").getByRole("button", { name: "Lançar ponto", exact: true }).first().click();

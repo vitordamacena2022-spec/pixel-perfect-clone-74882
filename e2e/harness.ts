@@ -200,10 +200,24 @@ export type OpcoesHarness = {
    * indicador de estado precisa contar com honestidade.
    */
   atrasoGet?: number;
+  /**
+   * Tabela cujas gravações o banco vai recusar, como se uma coluna não
+   * existisse. É o caso normal quando a migration não foi aplicada antes do
+   * deploy — o PostgREST recusa tudo e a tela precisa dizer isso.
+   */
+  recusarEscritaEm?: string;
+};
+
+/** Alavancas que o teste pode acionar depois que a página já está de pé. */
+export type ControleHarness = {
+  /** Passa a recusar gravações na tabela; `null` volta a aceitar. */
+  recusarEscritaEm(tabela: string | null): void;
+  /** Quantas gravações (não-GET) chegaram à tabela, aceitas ou recusadas. */
+  tentativasDeEscrita(tabela: string): number;
 };
 
 /** Instala as interceptações. Chame ANTES do primeiro `page.goto`. */
-export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness = {}) {
+export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness = {}): Promise<ControleHarness> {
   await page.route("**/auth/v1/**", async (route: Route) => {
     const url = route.request().url();
     const json = (corpo: unknown) =>
@@ -222,6 +236,8 @@ export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness =
    * ou sem salvamento, e não provaria nada.
    */
   const armazem: Record<string, any[]> = { fichas: [] };
+  let recusando: string | null = opcoes.recusarEscritaEm ?? null;
+  const tentativas: Record<string, number> = {};
 
   await page.route("**/rest/v1/**", async (route: Route) => {
     const req = route.request();
@@ -232,6 +248,12 @@ export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness =
     if (req.method() === "GET") {
       if (opcoes.atrasoGet) await new Promise((r) => setTimeout(r, opcoes.atrasoGet));
       return json(armazem[tabela] ?? TABELAS[tabela] ?? []);
+    }
+
+    tentativas[tabela] = (tentativas[tabela] ?? 0) + 1;
+    if (recusando && tabela === recusando) {
+      // Formato de erro do PostgREST: é o que `upsertEmpresa` vê e propaga.
+      return json({ message: `column "nome" of relation "${tabela}" does not exist`, code: "42703" }, 400);
     }
 
     if (req.method() === "DELETE") {
@@ -261,18 +283,24 @@ export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness =
   await page.route("**/storage/v1/**", (route: Route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "[]" }),
   );
+
+  return {
+    recusarEscritaEm: (tabela) => { recusando = tabela; },
+    tentativasDeEscrita: (tabela) => tentativas[tabela] ?? 0,
+  };
 }
 
 /**
  * Instala as interceptações e entra pelo formulário real de /login.
  * Ao voltar, o PontoApp está montado e os dados já carregaram.
  */
-export async function entrar(page: Page, opcoes: OpcoesHarness = {}) {
-  await instalarInterceptacoes(page, opcoes);
+export async function entrar(page: Page, opcoes: OpcoesHarness = {}): Promise<ControleHarness> {
+  const controle = await instalarInterceptacoes(page, opcoes);
   await page.goto("/login");
   await page.getByPlaceholder("E-mail").fill(EMAIL);
   await page.getByPlaceholder("Senha").fill(SENHA);
   await page.getByRole("button").filter({ hasText: /entrar|acessar/i }).first().click();
   await page.waitForURL((u) => !u.pathname.startsWith("/login"), { timeout: 20_000 });
   await page.getByRole("heading", { level: 2 }).first().waitFor({ timeout: 20_000 });
+  return controle;
 }
