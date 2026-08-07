@@ -132,7 +132,7 @@ function moda<T>(arr: T[], keyOf: (x: T) => string): { winner: T | null; top: nu
   return { winner: best.v, top: best.c, total, unanime: best.c === total };
 }
 
-function reconciliar(leituras: any[], mes: number, ano: number) {
+function reconciliar(leituras: any[], mes: number, ano: number, esperadas: number) {
   const validas = leituras.filter((l) => l && typeof l === "object");
   if (!validas.length) throw new Error("Nenhuma leitura retornou dados. Tente novamente ou preencha manualmente.");
   const N = validas.length;
@@ -200,7 +200,10 @@ function reconciliar(leituras: any[], mes: number, ano: number) {
 
   const obsSet = new Set<string>();
   validas.forEach((v) => Array.isArray(v.obs) && v.obs.forEach((s: any) => typeof s === "string" && obsSet.add(s.trim())));
-  if (N < 5) obsSet.add(`Apenas ${N} de 5 leituras retornaram — confira dias com poucas confirmações.`);
+  // O "5" estava fixo aqui. Com a quantidade configurável, o aviso passaria a
+  // mentir — diria "3 de 5" quando 3 é o total pedido, e mandaria a pessoa
+  // procurar uma falha que não existe.
+  if (N < esperadas) obsSet.add(`Apenas ${N} de ${esperadas} leituras retornaram — confira dias com poucas confirmações.`);
   if (divergencias.length) obsSet.add(`${divergencias.length} divergência(s) entre leituras — marcadas para conferência.`);
 
   const dados = {
@@ -235,22 +238,32 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
     const prompt = montarPrompt(data.mes, data.ano);
 
     /*
-     * As 5 leituras saíam TODAS de uma vez.
+     * Quantas leituras, e com que folga entre elas.
      *
-     * O gateway do Lovable aguentava a rajada. A faixa gratuita do Google não:
-     * cinco chamadas simultâneas ao mesmo modelo estouram o limite por minuto
-     * antes de qualquer leitura sair, e o escritório viu "Limite de leituras
-     * por minuto atingido" sem ter usado nada.
+     * Histórico, porque a escolha só faz sentido com ele: eram 5 saindo TODAS
+     * de uma vez. O gateway do Lovable aguentava a rajada; a cota gratuita do
+     * Gemini 2.5 Pro não — o escritório via "limite atingido" sem ter usado
+     * nada. Espacei para duas de cada vez com recuo progressivo, e AINDA
+     * recusou: ele tentava, demorava, e voltava com o mesmo erro.
      *
-     * Duas de cada vez, e cada uma com recuo progressivo se o provedor recusar
-     * por limite. Fica mais lento — e uma leitura que demora é infinitamente
-     * melhor do que uma que não acontece.
+     * Medido pelo comportamento, não por documentação: a cota gratuita não
+     * comporta cinco leituras da mesma foto nem espaçadas.
+     *
+     * Então o padrão passou a ser TRÊS, uma de cada vez. Três ainda dá maioria
+     * — a conciliação precisa de 2 de 3 concordando — com menos margem para
+     * foto ruim do que 5. É perda real de qualidade, e é a razão de os dois
+     * números serem configuráveis: quem ativar o faturamento no Google põe
+     * `IA_LEITURAS=5` e `IA_SIMULTANEAS=2` e volta ao que era.
+     *
+     * Uma leitura mais lenta e um pouco menos redundante é melhor que uma que
+     * não acontece. Mas não é de graça, e quem opera precisa saber disso.
      */
-    const N = 5;
+    const N = Math.max(1, Math.min(9, +(process.env.IA_LEITURAS || "") || 3));
+    const simultaneas = Math.max(1, Math.min(N, +(process.env.IA_SIMULTANEAS || "") || 1));
     const results = await comLimite(
       Array.from({ length: N }, () => () =>
-        tentarComRecuo(() => umaLeitura(ia, prompt, data.fotos))),
-      2,
+        tentarComRecuo(() => umaLeitura(ia, prompt, data.fotos), { tentativas: 4, baseMs: 4000 })),
+      simultaneas,
     );
 
     let cortada = false, reparada = false;
@@ -286,14 +299,24 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
         throw new Error(
           ia.legado
             ? "Limite de leituras por minuto atingido. Aguarde e tente de novo."
-            : "O Google recusou por limite de requisições, mesmo espaçando as leituras. "
-              + "A cota gratuita do Gemini 2.5 Pro é baixa para 5 leituras da mesma foto — "
-              + "ative o faturamento no Google AI Studio ou tente de novo daqui a um minuto.",
+            /*
+             * O texto do provedor vai junto, e isso não é detalhe.
+             *
+             * O corpo do 429 do Google diz QUAL cota estourou — requisições por
+             * minuto, tokens por minuto, requisições por dia. São problemas
+             * diferentes com saídas diferentes: reduzir leituras resolve uma,
+             * espaçar resolve outra, comprimir a foto resolve a terceira.
+             *
+             * Sem esse texto na tela, cada tentativa de conserto é palpite. O
+             * corpo já era capturado em `umaLeitura` e morria aqui.
+             */
+            : `O Google recusou por limite, mesmo com ${N} leitura(s) uma de cada vez `
+              + `e espera entre as tentativas. Resposta do provedor: ${ultimoErro.slice(0, 400)}`,
         );
       }
       throw new Error(ultimoErro || "A IA não retornou dados. Tente novamente.");
     }
 
-    const { dados, leiturasOk } = reconciliar(leituras, data.mes, data.ano);
+    const { dados, leiturasOk } = reconciliar(leituras, data.mes, data.ano, N);
     return { dados, cortada, reparada, leiturasOk, leiturasTotal: N };
   });
