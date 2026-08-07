@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { provedorIA, type ProvedorIA } from "./ia-provedor";
+import { comLimite, tentarComRecuo } from "./ia-fila";
 
 const inputSchema = z.object({
   fotos: z.array(z.string().min(100)).min(1).max(6),
@@ -233,23 +234,37 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
     }
     const prompt = montarPrompt(data.mes, data.ano);
 
+    /*
+     * As 5 leituras saíam TODAS de uma vez.
+     *
+     * O gateway do Lovable aguentava a rajada. A faixa gratuita do Google não:
+     * cinco chamadas simultâneas ao mesmo modelo estouram o limite por minuto
+     * antes de qualquer leitura sair, e o escritório viu "Limite de leituras
+     * por minuto atingido" sem ter usado nada.
+     *
+     * Duas de cada vez, e cada uma com recuo progressivo se o provedor recusar
+     * por limite. Fica mais lento — e uma leitura que demora é infinitamente
+     * melhor do que uma que não acontece.
+     */
     const N = 5;
-    const results = await Promise.allSettled(
-      Array.from({ length: N }, () => umaLeitura(ia, prompt, data.fotos)),
+    const results = await comLimite(
+      Array.from({ length: N }, () => () =>
+        tentarComRecuo(() => umaLeitura(ia, prompt, data.fotos))),
+      2,
     );
 
     let cortada = false, reparada = false;
     const leituras: any[] = [];
     let rateLimited = false, semCredito = false, ultimoErro = "";
     for (const r of results) {
-      if (r.status === "fulfilled") {
-        if (r.value.cortada) cortada = true;
-        if (r.value.reparada) reparada = true;
-        if (r.value.dados) leituras.push(r.value.dados);
+      if (r.ok) {
+        if (r.valor.cortada) cortada = true;
+        if (r.valor.reparada) reparada = true;
+        if (r.valor.dados) leituras.push(r.valor.dados);
       } else {
-        const msg = String(r.reason?.message || r.reason || "");
-        if (r.reason?.status === 429) rateLimited = true;
-        else if (r.reason?.status === 402) semCredito = true;
+        const msg = String(r.erro?.message || r.erro || "");
+        if (r.erro?.status === 429) rateLimited = true;
+        else if (r.erro?.status === 402) semCredito = true;
         ultimoErro = msg;
       }
     }
@@ -263,7 +278,19 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
             : "A conta da IA recusou por cobrança. Confira o faturamento no Google AI Studio.",
         );
       }
-      if (rateLimited) throw new Error("Limite de leituras por minuto atingido. Aguarde e tente de novo.");
+      // Chegar aqui significa que já espaçamos e já repetimos com recuo, e o
+      // provedor continuou recusando. Aguardar de novo não é o conselho útil:
+      // na faixa gratuita do Gemini 2.5 Pro a cota por minuto é baixa para
+      // cinco leituras da mesma foto, e ela não muda por esperar.
+      if (rateLimited) {
+        throw new Error(
+          ia.legado
+            ? "Limite de leituras por minuto atingido. Aguarde e tente de novo."
+            : "O Google recusou por limite de requisições, mesmo espaçando as leituras. "
+              + "A cota gratuita do Gemini 2.5 Pro é baixa para 5 leituras da mesma foto — "
+              + "ative o faturamento no Google AI Studio ou tente de novo daqui a um minuto.",
+        );
+      }
       throw new Error(ultimoErro || "A IA não retornou dados. Tente novamente.");
     }
 
