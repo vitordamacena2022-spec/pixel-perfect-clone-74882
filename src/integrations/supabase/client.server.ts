@@ -38,7 +38,13 @@ function createSupabaseAdminClient() {
       ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
       ...(!SUPABASE_SERVICE_ROLE_KEY ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
     ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+    // O texto original mandava "conectar o Supabase no Lovable Cloud", que já
+    // não descreve nada: o sistema é publicado na Cloudflare e o Supabase é
+    // direto. Mandava a pessoa a um lugar que não resolve.
+    const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. `
+      + `SUPABASE_URL e SUPABASE_PUBLISHABLE_KEY saem do wrangler.jsonc da raiz; `
+      + `SUPABASE_SERVICE_ROLE_KEY é secret do Worker (npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY). `
+      + `Em desenvolvimento, as três vêm do .env.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }

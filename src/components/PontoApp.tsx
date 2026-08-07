@@ -3644,7 +3644,23 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
 
   return (
-    <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`}>
+    /*
+     * `data-carregando` expõe uma janela que até agora era invisível por fora.
+     *
+     * A tela aparece assim que `empresas`/`fichas` saem do cache local, mas o
+     * `booted` só vira true DEPOIS que a rede responde — e é a resposta da rede
+     * que substitui a lista inteira. Um clique que caia nesse meio acerta um
+     * elemento que vai ser trocado, e se perde.
+     *
+     * Isso já derrubava a suíte de forma intermitente: `rascunho-salva` clicava
+     * na ficha do Painel durante a troca e o clique sumia. Sem sinal nenhum no
+     * DOM, nem o teste nem a pessoa tinham como saber que ainda não era hora.
+     *
+     * O atributo não corrige a perda do clique — só torna a janela observável.
+     * A correção de verdade anda junto com a do `salvarEmpresas`, que desiste
+     * em silêncio nessa mesma janela.
+     */
+    <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`} data-carregando={!booted}>
       {cssTag}
       <div className="shell" style={{ ["--side-w" as any]: sideAberta ? "260px" : "72px" }}>
         {Sidebar}

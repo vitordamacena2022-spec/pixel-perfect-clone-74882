@@ -42,6 +42,10 @@ test("digitar na grade grava sozinho, e a tela diz quando", async ({ page }) => 
 });
 
 test("o que foi digitado sobrevive ao recarregar a página", async ({ page }) => {
+  // Este é o único teste da suíte que recarrega a página: ele paga o
+  // carregamento inteiro duas vezes. Com `fullyParallel`, sob disputa de CPU,
+  // isso passava dos 30s padrão — e a falha aparecia como se fosse do produto.
+  test.slow();
   await entrar(page);
   await abrirGrade(page);
 
@@ -52,6 +56,16 @@ test("o que foi digitado sobrevive ao recarregar a página", async ({ page }) =>
 
   // O teste de verdade: fechar e voltar.
   await page.reload();
+
+  // Esperar o carregamento TERMINAR, e não só a tela aparecer.
+  //
+  // A tela nasce com os dados do cache local e só depois a rede responde,
+  // trocando a lista inteira. Clicar no meio dessa troca acerta um elemento
+  // que já vai ser substituído: o clique se perde e o teste falhava de duas
+  // formas diferentes — ora `locator.click` estourando o tempo, ora a grade
+  // abrindo vazia. Foi essa a falha intermitente que eu não tinha localizado.
+  await expect(page.locator(".cp-app")).toHaveAttribute("data-carregando", "false", { timeout: 30_000 });
+
   await page.getByRole("navigation").getByRole("button", { name: "Painel", exact: true }).first().click();
   // A ficha volta na lista do Painel; a linha inteira abre a ficha ao clique.
   const linha = page.locator(".func-row", { hasText: "Alzira Nogueira" }).first();

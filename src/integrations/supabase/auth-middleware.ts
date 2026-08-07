@@ -41,7 +41,11 @@ export const requireSupabaseAuth = createMiddleware({ type: 'function' }).server
         ...(!SUPABASE_URL ? ['SUPABASE_URL'] : []),
         ...(!SUPABASE_PUBLISHABLE_KEY ? ['SUPABASE_PUBLISHABLE_KEY'] : []),
       ];
-      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. Connect Supabase in Lovable Cloud.`;
+      // Mesma troca de client.server.ts: o texto do Lovable apontava para um
+      // lugar que não existe mais neste projeto.
+      const message = `Missing Supabase environment variable(s): ${missing.join(', ')}. `
+        + `As duas saem do bloco "vars" do wrangler.jsonc da raiz — se sumiram depois de um build, `
+        + `é porque o deploy apaga variável que não está no arquivo. Em desenvolvimento, vêm do .env.`;
       console.error(`[Supabase] ${message}`);
       throw new Error(message);
     }
