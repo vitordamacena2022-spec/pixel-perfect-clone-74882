@@ -77,13 +77,23 @@ test("o cabeçalho do grupo aparece uma vez só, e não engole os cartões", asy
   // lido como perda de dado. Este teste é sobre o modo agrupado, então liga.
   await page.getByTestId("alternar-agrupar").click();
 
-  const cab = page.getByTestId(`grupo-cab-${GRUPO_PASSOS}`);
-  await expect(cab).toHaveCount(1);
-  await expect(cab).toContainText("4 empresas do mesmo grupo");
+  const cartao = page.getByTestId(`grupo-card-${GRUPO_PASSOS}`);
+  await expect(cartao).toHaveCount(1);
 
-  // Agrupar reordena; não pode esconder. As sem grupo vão para o fim.
-  const nomes = await cartoes(page).allInnerTexts();
-  const iUltimaDoGrupo = nomes.findLastIndex((n) => /The Best/i.test(n));
-  const iPrimeiraSolta = nomes.findIndex((n) => /Agrovetor/i.test(n));
-  expect(iPrimeiraSolta).toBeGreaterThan(iUltimaDoGrupo);
+  // As quatro ficam DENTRO do cartão do grupo, inclusive as três homônimas.
+  await expect(cartao.getByRole("button", { name: /The Best/i })).toHaveCount(3);
+  await expect(cartao.getByRole("button", { name: /^Passos/i }).first()).toBeVisible();
+
+  // E as soltas continuam fora dele, na lista principal.
+  for (const solta of ["Agrovetor", "El Shaday", "Lucky Star", "Zap Gás"]) {
+    await expect(cartao.getByRole("button", { name: new RegExp(solta, "i") }), `${solta} não é do grupo`)
+      .toHaveCount(0);
+    await expect(page.getByRole("button", { name: new RegExp(solta, "i") }).first()).toBeVisible();
+  }
+
+  // Fechado, o cartão precisa dizer o que tem dentro — senão a pessoa teria de
+  // abrir cada grupo para lembrar quantas empresas ele reúne. O `CardRecolhivel`
+  // só mostra o resumo quando está recolhido, por isso o fecho aqui.
+  await cartao.locator("header button[aria-expanded]").first().click();
+  await expect(cartao).toContainText("4 empresas");
 });

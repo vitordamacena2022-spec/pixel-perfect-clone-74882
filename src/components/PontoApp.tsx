@@ -550,6 +550,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
    * no cartão nos dois modos, para a informação não morar só na ordem.
    */
   const [agrupar, setAgrupar] = useState<boolean>(() => stGet("cp_agrupar", false));
+  /*
+   * Guarda quais grupos estão FECHADOS, e não quais estão abertos.
+   *
+   * Assim grupo novo nasce aberto: quem acabou de criar quer ver o que entrou
+   * nele. Guardando os abertos, todo grupo novo apareceria fechado e vazio, e
+   * pareceria que a criação não funcionou.
+   */
+  const [gruposFechados, setGruposFechados] = useState<string[]>(() => stGet("cp_grupos_fechados", []));
   const [novaEmpAberta, setNovaEmpAberta] = useState(false);
   const [excluirEmp, setExcluirEmp] = useState<any>(null);
   const [excluirEmpTxt, setExcluirEmpTxt] = useState("");
@@ -1596,36 +1604,18 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {/*
-            * Cabeçalho de grupo entre os cartões.
-            *
-            * A lista já vem ordenada por nome, então empresas do mesmo dono
-            * caem espalhadas — três "The Best" e uma "Passos" não ficam nem
-            * vizinhas. Ordenar por grupo e marcar onde cada um começa resolve
-            * sem esconder nada: quem não tem grupo continua na lista.
-            */}
-          {(agrupar ? ordenarPorGrupo(empresasFiltradas, grupos) : empresasFiltradas).map((e: any, i: number, lista: any[]) => {
-            const grupoDe = (x: any) => grupos.find((g) => g.id === x?.grupoId) || null;
+          {(() => {
+          const grupoDe = (x: any) => grupos.find((g) => g.id === x?.grupoId) || null;
+          const cartaoEmpresa = (e: any) => {
             const gAtual = grupoDe(e);
-            const gAnterior = i > 0 ? grupoDe(lista[i - 1]) : undefined;
-            const abreGrupo = agrupar && (i === 0 || (gAtual?.id || "") !== (gAnterior?.id || ""));
-            const quantos = lista.filter((x: any) => (x.grupoId || "") === (e.grupoId || "")).length;
             const fs = e.funcionarios || [];
             const fsFiltrados = q ? fs.filter((fu: any) => norm(fu.nome).includes(q) || norm(e.nome).includes(q) || norm(e.cidade).includes(q)) : fs;
             const aberto = gaveta === e.id;
             const inativos = fs.length - ativos(fs).length;
             const resumo = `${e.cidade || "—"}/${e.uf} · padrão ${e.jSem}/${e.jSex}/${e.jSab}h · ${ativos(fs).length} func.${inativos ? ` · ${inativos} inativo${inativos > 1 ? "s" : ""}` : ""}`;
             return (
-              <div key={e.id}>
-              {abreGrupo && gAtual && (
-                <div data-testid={`grupo-cab-${gAtual.id}`} style={{ display: "flex", alignItems: "center", gap: 8, margin: "6px 2px 8px", color: "var(--ink-soft)" }}>
-                  <Landmark size={13} />
-                  <strong style={{ fontSize: 13 }}>{gAtual.nome}</strong>
-                  <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{quantos} empresa{quantos > 1 ? "s" : ""} do mesmo grupo</span>
-                  <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
-                </div>
-              )}
               <CardRecolhivel
+                key={e.id}
                 open={aberto}
                 onOpenChange={(v) => setGaveta(v ? e.id : null)}
                 titulo={destacar(e.nome)}
@@ -1747,9 +1737,77 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   {canEmpExcluir && <button className="btn ghost sm" title="Excluir empresa" onClick={() => { setExcluirEmp(e); setExcluirEmpTxt(""); }}><Trash2 size={13} /></button>}
                 </div>
               </CardRecolhivel>
+            );
+          };
+
+          if (!agrupar) return empresasFiltradas.map(cartaoEmpresa);
+
+          /*
+           * Modo agrupado: o grupo é UMA entrada, com as empresas dentro.
+           *
+           * A primeira versão só reordenava e punha um cabeçalho entre os
+           * cartões. Continuavam oito cartões soltos na tela, e o escritório
+           * pediu o contrário: ver "Grupo Passos" fechado e abrir para achar
+           * as quatro. Grupo é como a pessoa pensa no cliente — quatro CNPJs
+           * do mesmo dono são um cliente só na cabeça de quem atende.
+           *
+           * Grupo e empresa solta entram na MESMA ordenação alfabética, pelo
+           * nome. Pôr todos os grupos no topo faria as soltas mudarem de lugar
+           * ao se criar um grupo qualquer — que é exatamente o susto que
+           * começou esta conversa.
+           */
+          const usados = grupos.filter((g) => empresasFiltradas.some((e: any) => e.grupoId === g.id));
+          const soltas = empresasFiltradas.filter((e: any) => !grupoDe(e));
+          const entradas: Array<{ chave: string; nome: string; grupo?: any; empresa?: any }> = [
+            ...usados.map((g) => ({ chave: `g:${g.id}`, nome: g.nome, grupo: g })),
+            ...soltas.map((e: any) => ({ chave: `e:${e.id}`, nome: String(e.nome || ""), empresa: e })),
+          ].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+
+          return entradas.map((it) => {
+            if (it.empresa) return cartaoEmpresa(it.empresa);
+            const g = it.grupo;
+            /*
+             * Ordena por nome E cidade: o cadastro real tem três "The Best"
+             * que só se distinguem pela cidade. Ordenar só por nome deixaria
+             * as três em ordem imprevisível, e nenhuma delas identificável.
+             */
+            const membros = empresasFiltradas
+              .filter((e: any) => e.grupoId === g.id)
+              .sort((a: any, b: any) =>
+                String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR")
+                || String(a.cidade || "").localeCompare(String(b.cidade || ""), "pt-BR"));
+            const totalFunc = membros.reduce((n: number, e: any) => n + ativos(e.funcionarios || []).length, 0);
+            // Busca ativa abre tudo: esconder o resultado atrás de um clique
+            // faz a busca parecer que não achou nada.
+            const abertoG = !!q || !gruposFechados.includes(g.id);
+            return (
+              <div key={it.chave} data-testid={`grupo-card-${g.id}`}>
+                <CardRecolhivel
+                  open={abertoG}
+                  onOpenChange={(v) => setGruposFechados((atual) => {
+                    const novo = v ? atual.filter((x) => x !== g.id) : [...atual, g.id];
+                    stSet("cp_grupos_fechados", novo);
+                    return novo;
+                  })}
+                  tone="primary"
+                  titulo={<span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}><Landmark size={15} /> Grupo {g.nome}</span>}
+                  resumo={`${membros.length} empresa${membros.length > 1 ? "s" : ""} · ${totalFunc} func.`}
+                  acoesCabecalho={
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 10px", borderRadius: 999, background: "rgba(197,160,76,0.12)", color: "#7A5E22", fontSize: 12, fontWeight: 600 }}>
+                      <Building2 size={12} /> {membros.length}
+                    </span>
+                  }
+                >
+                  {/* Recuo à esquerda com fio: é o que faz "dentro do grupo"
+                      ser lido como dentro, e não como mais uma lista. */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 10, paddingLeft: 12, borderLeft: "2px solid var(--line)" }}>
+                    {membros.map(cartaoEmpresa)}
+                  </div>
+                </CardRecolhivel>
               </div>
             );
-          })}
+          });
+          })()}
         </div>
       )}
 
