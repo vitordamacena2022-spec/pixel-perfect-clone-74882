@@ -123,10 +123,25 @@ async function lerCartaoIA(fotos: any[], mes: number, ano: number) {
   try {
     return await lerCartaoIAServer({ data: { fotos: fotos.map((f) => f.b64), mes, ano } });
   } catch (e: any) {
-    const msg = String(e?.message || e || "");
-    if (/rate_limit|429|Limite/i.test(msg)) {
-      throw new Error("Limite de leituras por minuto atingido. Aguarde um instante e tente de novo.");
-    }
+    /*
+     * NÃO reescreva a mensagem do servidor. Acrescente.
+     *
+     * Aqui havia um `if (/rate_limit|429|Limite/i.test(msg))` que SUBSTITUÍA o
+     * texto inteiro por "Limite de leituras por minuto atingido. Aguarde um
+     * instante e tente de novo.".
+     *
+     * O efeito era pior do que perder detalhe: o servidor passou a explicar
+     * qual cota do Google estourou — por minuto, por dia, por tokens — e essa
+     * explicação era descartada no último metro, sempre. A tela mostrava a
+     * mesma frase antes e depois de qualquer correção, então nem o operador
+     * nem eu tínhamos como saber se uma mudança tinha surtido efeito. Duas
+     * rodadas de conserto foram gastas adivinhando por causa desta linha.
+     *
+     * Como as três cotas do Google produzem 429 quase idênticos, o texto cru
+     * é a ÚNICA coisa que distingue "espere um minuto" de "acabou a cota do
+     * dia" — que pedem providências opostas.
+     */
+    const msg = String(e?.message || e || "").trim();
     throw new Error(msg || "Falha ao ler o cartão pela IA.");
   }
 }
@@ -1174,7 +1189,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
       });
       const obs = [...(out.obs || [])];
       if (typeof leiturasOk === "number" && typeof leiturasTotal === "number") {
-        obs.unshift(`Leitura conciliada por maioria: ${leiturasOk}/${leiturasTotal} passagens da IA concordaram.`);
+        /*
+         * Com UMA leitura não houve conciliação nenhuma, e dizer "1/1
+         * concordaram" seria verdade técnica e mentira prática: a frase fica
+         * indistinguível de um consenso de cinco, e alguém fecha folha em cima
+         * de um OCR de passada única achando que foi conferido.
+         *
+         * A quantidade de leituras virou configurável para caber na cota do
+         * provedor, então 1 deixou de ser hipótese — é um ajuste que alguém
+         * pode fazer numa terça à tarde para destravar o trabalho.
+         */
+        obs.unshift(leiturasOk <= 1
+          ? "Leitura única, sem conferência cruzada — confira TODOS os dias contra a foto."
+          : `Leitura conciliada por maioria: ${leiturasOk}/${leiturasTotal} passagens da IA concordaram.`);
       }
       if (cortada || reparada) {
         const lidos = Object.keys(dias).map(Number);

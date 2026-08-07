@@ -84,8 +84,19 @@ async function umaLeitura(ia: ProvedorIA, prompt: string, fotos: string[]) {
   });
   if (!resp.ok) {
     const t = await resp.text();
-    const err: any = new Error(`ia_${resp.status}:${t.slice(0, 300)}`);
+    /*
+     * 2000, e não 300.
+     *
+     * A frase padrão do 429 do Google já ocupa quase 200 caracteres, e o
+     * `details[]` — onde vivem `quotaId` e `retryDelay` — vem DEPOIS dela no
+     * corpo. O corte em 300 decapitava exatamente o campo que diz qual cota
+     * estourou, que é a única informação que separa consertar de adivinhar.
+     */
+    const err: any = new Error(`ia_${resp.status}`);
     err.status = resp.status;
+    err.corpo = t.slice(0, 2000);
+    err.retryAfter = resp.headers.get("retry-after");
+    console.warn("[ia] recusa", resp.status, err.corpo.slice(0, 600));
     throw err;
   }
   const raw = await resp.json();
@@ -268,7 +279,7 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
 
     let cortada = false, reparada = false;
     const leituras: any[] = [];
-    let rateLimited = false, semCredito = false, ultimoErro = "";
+    let rateLimited = false, semCredito = false, ultimoErro = "", ultimoCorpo = "";
     for (const r of results) {
       if (r.ok) {
         if (r.valor.cortada) cortada = true;
@@ -279,11 +290,15 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
         if (r.erro?.status === 429) rateLimited = true;
         else if (r.erro?.status === 402) semCredito = true;
         ultimoErro = msg;
+        // O corpo é o que diz QUAL cota estourou. Sem ele na mão de quem
+        // opera, todo conserto continua sendo palpite.
+        if (r.erro?.corpo) ultimoCorpo = String(r.erro.corpo);
       }
     }
     if (!leituras.length) {
       // O texto dizia "créditos do workspace", que era vocabulário do Lovable.
       // Agora a conta é sua, e a pessoa precisa saber ONDE olhar.
+      const detalhe = ultimoCorpo || ultimoErro;
       if (semCredito) {
         throw new Error(
           ia.legado
@@ -311,7 +326,7 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
              * corpo já era capturado em `umaLeitura` e morria aqui.
              */
             : `O Google recusou por limite, mesmo com ${N} leitura(s) uma de cada vez `
-              + `e espera entre as tentativas. Resposta do provedor: ${ultimoErro.slice(0, 400)}`,
+              + `e espera entre as tentativas. Resposta do provedor: ${detalhe.slice(0, 600)}`,
         );
       }
       throw new Error(ultimoErro || "A IA não retornou dados. Tente novamente.");
