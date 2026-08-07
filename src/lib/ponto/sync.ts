@@ -150,7 +150,12 @@ export async function syncFichasDelta(prev: Ficha[], next: Ficha[]): Promise<Res
   }
   for (const id of d.dels) {
     try {
+      // Conta como gravação, pelo mesmo motivo das empresas: `gravarRascunho`
+      // decide o indicador por `gravadas === 0`. Sem isto, excluir uma ficha
+      // ia ao banco com sucesso e a tela dizia "Alterações não salvas" — o
+      // ramo que ficou de fora quando o resto dessa mentira foi corrigido.
       await deleteFicha(id);
+      r.gravadas++;
     } catch (err: any) {
       console.warn("[sync] del ficha", id, err);
       r.falhas.push({ id, nome: id, erro: err?.message || String(err) });

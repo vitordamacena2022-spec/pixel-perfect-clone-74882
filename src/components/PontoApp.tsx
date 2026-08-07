@@ -255,7 +255,11 @@ async function arquivosParaFotos(files: File[], restante: number) {
 
 /* ================= FICHA VAZIA ================= */
 const novaFicha = (emp: any): any => {
-  const fu = emp?.funcionarios?.[0];
+  // `ativos()` aqui pelo mesmo motivo do seletor de lançamento: a lista vem
+  // ordenada por nome, então bastava o desligado ser o primeiro alfabeticamente
+  // para toda ficha nova nascer no nome dele. O handler de troca de empresa já
+  // fazia certo — era a mesma decisão resolvida de dois jeitos no mesmo arquivo.
+  const fu = (emp?.funcionarios || []).filter((f: any) => normStatus(f?.status) !== "inativo")[0];
   return {
     id: uuid(), empresaId: emp?.id || "",
     funcionarioId: fu?.id || "", funcionario: fu?.nome || "",
@@ -570,17 +574,33 @@ export default function PontoApp(_props: { userEmail?: string }) {
     (async () => {
       try {
         const [dbE, dbF] = await Promise.all([listEmpresas(), listFichas()]);
-        if (dbE.length || dbF.length) {
+        /*
+         * Uma decisão POR COLEÇÃO, e não uma condição para as duas.
+         *
+         * Era `if (dbE.length || dbF.length)`. Bastava vir uma ficha para o
+         * ramo inteiro entrar — e aí `setEmpresas([])` esvaziava a tela E
+         * `stSet("cp_empresas", [])` sobrescrevia a última cópia local das
+         * empresas com vazio. Um retorno vazio passageiro virava perda
+         * permanente do cache naquele navegador, sem volta.
+         *
+         * Lista vazia agora significa "não substitui": mantém o que já estava
+         * na tela e no cache. Cadastro só desaparece se alguém apagar de
+         * propósito, nunca porque uma leitura voltou curta.
+         */
+        if (dbE.length) {
           const emp2 = dbE.map(migrarEmpresa);
-          const fx2 = dbF.map(migrarFicha);
           setEmpresas(emp2);
-          setFichas(fx2);
           stSet("cp_empresas", emp2);
-          stSet("cp_fichas", fx2);
           prevEmpRef.current = emp2;
-          prevFxRef.current = fx2;
         } else {
           prevEmpRef.current = emps;
+        }
+        if (dbF.length) {
+          const fx2 = dbF.map(migrarFicha);
+          setFichas(fx2);
+          stSet("cp_fichas", fx2);
+          prevFxRef.current = fx2;
+        } else {
           prevFxRef.current = fxs;
         }
       } catch (err) {
@@ -588,13 +608,6 @@ export default function PontoApp(_props: { userEmail?: string }) {
         prevEmpRef.current = emps;
         prevFxRef.current = fxs;
       } finally {
-        /*
-         * Grupos em `try` próprio, fora do de cima: são conveniência de
-         * organização, e uma falha aqui não pode derrubar a carga de empresas e
-         * fichas, que é o que o escritório precisa para trabalhar. Sem grupos,
-         * o seletor some e o resto segue igual.
-         */
-        try { setGrupos(await listGrupos()); } catch (err) { console.warn("[sync] grupos", err); }
         bootedRef.current = true;
         // Estado além do ref porque o salvamento automático precisa ACORDAR
         // quando o boot termina. A tela fica utilizável muito antes disto — as
@@ -630,6 +643,27 @@ export default function PontoApp(_props: { userEmail?: string }) {
         }
       }
     })();
+
+    /*
+     * Grupos carregam FORA do caminho crítico, e de propósito.
+     *
+     * Estavam com `await` dentro do `finally`, antes de `bootedRef = true`. O
+     * `try/catch` ali cobria o erro, mas não cobria o caso pior: a resposta
+     * nunca chegar. Um GET pendurado — rede ruim, proxy do escritório, policy
+     * lenta — deixava o boot preso para sempre, e como `salvarEmpresas`
+     * enfileira enquanto `!booted`, o cadastro simplesmente PARAVA DE GRAVAR.
+     * Sem aviso: a tela renderizava do cache, o botão "Salvar empresa"
+     * respondia, o drawer fechava, e nada saía do navegador. No recarregamento
+     * seguinte voltava o estado antigo — que é exatamente "salvei e sumiu".
+     *
+     * Isto entrou junto com os grupos, a mesma funcionalidade em uso quando o
+     * escritório relatou empresas sumindo depois de agrupar.
+     *
+     * Grupo é conveniência de organização: sem ele o seletor some, o cabeçalho
+     * do Painel some, e o resto do sistema trabalha igual. Nada disso justifica
+     * ficar entre a pessoa e a gravação do cadastro dela.
+     */
+    void listGrupos().then(setGrupos).catch((err) => console.warn("[sync] grupos", err));
   }, []);
 
 
