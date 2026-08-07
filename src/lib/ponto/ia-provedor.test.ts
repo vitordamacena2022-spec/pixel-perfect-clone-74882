@@ -18,11 +18,43 @@ describe("provedorIA", () => {
     expect(provedorIA({})).toBeNull();
   });
 
-  it("com IA_API_KEY, vai para o Google AI Studio com o mesmo modelo de antes", () => {
+  it("com IA_API_KEY, vai para o Google AI Studio", () => {
     const p = provedorIA({ IA_API_KEY: "k" })!;
     expect(p.base).toBe(IA_PADRAO.base);
-    expect(p.model).toBe("gemini-2.5-pro");
     expect(p.legado).toBe(false);
+  });
+
+  it("o modelo padrão NÃO é o Pro, que não roda sem faturamento", () => {
+    /*
+     * O Google respondeu, textualmente:
+     *   "limit: 0, model: gemini-2.5-pro"
+     * Zero, não "esgotado". Na faixa gratuita o Pro não aceita um token sequer,
+     * então o padrão apontado para ele deixava o escritório sem ler cartão
+     * nenhum — e nenhum ajuste de quantidade ou de espera mudava isso.
+     *
+     * Este teste existe para que voltar o padrão para o Pro seja uma decisão
+     * consciente, e não um "parece melhor" que quebra a leitura de novo.
+     */
+    expect(provedorIA({ IA_API_KEY: "k" })!.model).toBe("gemini-2.5-flash");
+  });
+
+  it("quem paga volta ao Pro sem tocar em código", () => {
+    expect(provedorIA({ IA_API_KEY: "k", IA_MODEL: "gemini-2.5-pro" })!.model).toBe("gemini-2.5-pro");
+  });
+
+  it("espaço e quebra de linha coladas junto com a chave não viram 401", () => {
+    /*
+     * A chave é colada à mão num painel. Um "\n" no fim vira
+     * `Authorization: Bearer <chave>\n`, que o Google recusa com 401 sem dizer
+     * o motivo — enquanto a MESMA chave funciona na URL, porque ali o navegador
+     * limpa sozinho. O resultado é um erro que acusa a chave estando ela certa.
+     */
+    expect(provedorIA({ IA_API_KEY: "  k\n" })!.apiKey).toBe("k");
+    expect(provedorIA({ LOVABLE_API_KEY: " velha \n" })!.apiKey).toBe("velha");
+  });
+
+  it("chave só com espaços conta como ausente", () => {
+    expect(provedorIA({ IA_API_KEY: "   " })).toBeNull();
   });
 
   it("a chave nova tem precedência sobre a do Lovable", () => {
