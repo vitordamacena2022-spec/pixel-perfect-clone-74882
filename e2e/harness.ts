@@ -235,7 +235,21 @@ export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness =
    * provar que o rascunho sobrevive a um recarregamento — o teste passaria com
    * ou sem salvamento, e não provaria nada.
    */
-  const armazem: Record<string, any[]> = { fichas: [] };
+  /*
+   * `empresas`, `funcionarios` e `grupos` entram com CÓPIA dos fixtures.
+   *
+   * Sem isso, gravar uma empresa e recarregar devolvia o fixture original: o
+   * que foi salvo simplesmente não era observável, e qualquer teste sobre
+   * persistência de cadastro passaria sem provar nada. Cópia profunda porque os
+   * fixtures são compartilhados entre testes — mutar o original faria um teste
+   * contaminar o seguinte, com falha em lugar nenhum perto da causa.
+   */
+  const armazem: Record<string, any[]> = {
+    fichas: [],
+    empresas: JSON.parse(JSON.stringify(TABELAS.empresas)),
+    funcionarios: JSON.parse(JSON.stringify(TABELAS.funcionarios)),
+    grupos: JSON.parse(JSON.stringify(TABELAS.grupos)),
+  };
   let recusando: string | null = opcoes.recusarEscritaEm ?? null;
   const tentativas: Record<string, number> = {};
 
