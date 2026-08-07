@@ -1,0 +1,40 @@
+{
+  // Este arquivo existe por um motivo específico: `wrangler deploy` APAGA toda
+  // variável de texto que não estiver na configuração. Variáveis cadastradas à
+  // mão no painel da Cloudflare somem no build seguinte, sem aviso — foi o que
+  // derrubou a tela de Usuários depois de um "Retry build".
+  //
+  // O Nitro lê um `wrangler.*` da raiz e repassa o que estiver aqui para o
+  // `.output/server/wrangler.json` gerado. Com as variáveis versionadas, o
+  // deploy deixa de ser destrutivo e o painel deixa de ser fonte de verdade.
+  //
+  // SÓ ENTRA AQUI O QUE É PÚBLICO POR CONSTRUÇÃO. Este arquivo vai para o
+  // GitHub e o Lovable sincroniza com ele.
+  //
+  //   SUPABASE_URL              — endereço público do projeto
+  //   SUPABASE_PUBLISHABLE_KEY  — é a mesma de VITE_SUPABASE_PUBLISHABLE_KEY,
+  //                               que o Vite já grava dentro do JavaScript do
+  //                               navegador. Quem protege os dados é o RLS,
+  //                               não o sigilo desta chave.
+  //
+  // O QUE NÃO ENTRA, e continua como secret do Worker:
+  //
+  //   SUPABASE_SERVICE_ROLE_KEY — ignora todo o RLS
+  //   LOVABLE_API_KEY
+  //
+  // Cadastre os dois com:  npx wrangler secret put NOME
+  // Secrets não são tocados pelo deploy — é justamente essa assimetria que
+  // torna o arquivo seguro.
+
+  // O nome NÃO é opcional. Sem ele o Nitro deriva um a partir do git remote, e
+  // um nome diferente cria um Worker NOVO — o sistema publicado pareceria ter
+  // voltado no tempo. Este valor foi copiado do wrangler.json gerado.
+  "name": "vitordamacena2022-spec-pixel-perfect-clone-74882",
+
+  // `main` e `assets` ficam de fora de propósito: o Nitro sobrescreve os dois e
+  // emite um aviso se aparecerem aqui.
+  "vars": {
+    "SUPABASE_URL": "https://huntbzpgkqlybtwvfkcj.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_QPBmF6tBsV7RGumHnwTlzQ_v4Crc9YH"
+  }
+}

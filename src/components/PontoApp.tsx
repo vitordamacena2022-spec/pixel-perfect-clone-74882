@@ -22,11 +22,12 @@ import { OCORRENCIAS, OC_ZERA, GRUPOS_OCORRENCIA, rotuloOcorrencia, ocorrenciaAb
  * lugar nenhum. Mover foi o que tornou possível travar o comportamento atual.
  */
 import { pad2, parseTime, normTime, fmtHM, calcDia } from "@/lib/ponto/apuracao-tela";
-import { limparNome, mesmoNome } from "@/lib/ponto/texto";
+import { limparNome, mesmoNome, ordenarPorGrupo } from "@/lib/ponto/texto";
 import { carregarRubricas, carregarRubricasDoBanco, salvarRubricas, salvarRubricasNoBanco, aplicarRubricas, rubricasPadrao, novaRubricaId, type Rubrica } from "@/lib/ponto/rubricas";
 import type { OcorrenciaEmpresa } from "@/lib/ponto/types";
 import { baixarReciboPDF, type ReciboDados } from "@/lib/ponto/recibo-pdf";
-import { listEmpresas, listFichas, parseSalario } from "@/lib/ponto/repo";
+import { listEmpresas, listFichas, parseSalario, listGrupos, upsertGrupo, normStatus } from "@/lib/ponto/repo";
+import type { Grupo, StatusFuncionario } from "@/lib/ponto/types";
 import { syncEmpresasDelta, syncFichasDelta, uuid } from "@/lib/ponto/sync";
 import { lerCartaoIA as lerCartaoIAServer } from "@/lib/ponto/ia.functions";
 import { usePermissoes, podeVer as canSee, pode } from "@/lib/permissions/usePermissoes";
@@ -46,6 +47,20 @@ import { autoSalvar, xlsxBlob } from "@/lib/arquivos/storage";
 const MESES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
 const SEM = ["dom","seg","ter","qua","qui","sex","sáb"];
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+
+const ROTULO_STATUS: Record<StatusFuncionario, string> = {
+  ativo: "ativo",
+  temporario: "temporário",
+  inativo: "inativo",
+};
+/**
+ * Quem aparece nos seletores de trabalho.
+ *
+ * O filtro fica AQUI, na renderização, e nunca em `repo.ts`: tirar o inativo do
+ * modelo faria toda ficha histórica de desligado perder o vínculo e passar a
+ * dizer "selecione o funcionário" num mês fechado legítimo.
+ */
+const ativos = (fs: any[]) => (fs || []).filter((f) => normStatus(f?.status) !== "inativo");
 
 function easter(y: number) {
   const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4,
@@ -364,6 +379,14 @@ export default function PontoApp(_props: { userEmail?: string }) {
     return "painel";
   });
   const [empresas, setEmpresas] = useState<any[] | null>(null);
+  /*
+   * Grupos de empresas — "The Best" e "Passos" são do mesmo dono.
+   *
+   * Vivem só no banco, sem cópia no localStorage: são poucos, mudam raramente e
+   * não fazem falta offline. Falha ao carregar deixa a lista vazia e o seletor
+   * some; o resto da tela segue funcionando.
+   */
+  const [grupos, setGrupos] = useState<Grupo[]>([]);
   const [fichas, setFichas] = useState<any[] | null>(null);
   const [draft, setDraft] = useState<any>(null);
   const [fotos, setFotos] = useState<any[]>([]);
@@ -500,17 +523,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [cfgAberto, setCfgAberto] = useState(false);
   const [cfgKey, setCfgKey] = useState("");
 
-  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[], setores: [] as string[], ocorrencias: [] as OcorrenciaEmpresa[] });
+  const empFormVazio = () => ({ nome: "", cidade: "", uf: "MT", jSem: 8, jSex: 8, jSab: 4, tol: 10, corpus: true, carnaval: false, feriadosExtras: [] as any[], setores: [] as string[], ocorrencias: [] as OcorrenciaEmpresa[], grupoId: null as string | null });
   const [empForm, setEmpForm] = useState<any>(empFormVazio());
   const [efDia, setEfDia] = useState(""); const [efMes, setEfMes] = useState(""); const [efNome, setEfNome] = useState("");
   const [novoSetor, setNovoSetor] = useState("");
+  const [criandoGrupo, setCriandoGrupo] = useState(false);
+  const [nomeGrupoNovo, setNomeGrupoNovo] = useState("");
+  const [erroGrupo, setErroGrupo] = useState("");
   const [novaOc, setNovaOc] = useState<OcorrenciaEmpresa>({ nome: "", efeito: "abona" });
   const [erroOc, setErroOc] = useState("");
   const [buscaEmp, setBuscaEmp] = useState("");
   const [novaEmpAberta, setNovaEmpAberta] = useState(false);
   const [excluirEmp, setExcluirEmp] = useState<any>(null);
   const [excluirEmpTxt, setExcluirEmpTxt] = useState("");
-  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [], ocorrencias: editEmp.ocorrencias || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); setNovaOc({ nome: "", efeito: "abona" }); setErroOc(""); }, [editEmp]);
+  useEffect(() => { setEmpForm(editEmp ? { ...editEmp, feriadosExtras: editEmp.feriadosExtras || [], setores: editEmp.setores || [], ocorrencias: editEmp.ocorrencias || [] } : empFormVazio()); setEfDia(""); setEfMes(""); setEfNome(""); setNovoSetor(""); setNovaOc({ nome: "", efeito: "abona" }); setErroOc(""); setCriandoGrupo(false); setNomeGrupoNovo(""); setErroGrupo(""); }, [editEmp]);
 
   const prevEmpRef = useRef<any[]>([]);
   const prevFxRef = useRef<any[]>([]);
@@ -560,6 +586,13 @@ export default function PontoApp(_props: { userEmail?: string }) {
         prevEmpRef.current = emps;
         prevFxRef.current = fxs;
       } finally {
+        /*
+         * Grupos em `try` próprio, fora do de cima: são conveniência de
+         * organização, e uma falha aqui não pode derrubar a carga de empresas e
+         * fichas, que é o que o escritório precisa para trabalhar. Sem grupos,
+         * o seletor some e o resto segue igual.
+         */
+        try { setGrupos(await listGrupos()); } catch (err) { console.warn("[sync] grupos", err); }
         bootedRef.current = true;
         // Estado além do ref porque o salvamento automático precisa ACORDAR
         // quando o boot termina. A tela fica utilizável muito antes disto — as
@@ -1303,6 +1336,33 @@ export default function PontoApp(_props: { userEmail?: string }) {
       setForm({ ...form, ocorrencias: [...(form.ocorrencias || []), { nome, efeito: novaOc.efeito }] });
       setNovaOc({ nome: "", efeito: "abona" });
     };
+    /**
+     * Cria o grupo no banco e já o seleciona na empresa que está aberta.
+     *
+     * Grava na hora, e não junto com a empresa: `empresas.grupo_id` é chave
+     * estrangeira, então o grupo precisa existir antes de alguém apontar para
+     * ele. Guardar "grupo a criar" no formulário daria uma gravação em duas
+     * etapas que falha pela metade.
+     */
+    const criarGrupo = async () => {
+      const nome = limparNome(nomeGrupoNovo);
+      if (!nome) { setErroGrupo("Dê um nome ao grupo."); return; }
+      if (grupos.some((g) => mesmoNome(g.nome, nome))) {
+        setErroGrupo(`Já existe um grupo chamado "${nome}".`);
+        return;
+      }
+      try {
+        setErroGrupo("");
+        const g = await upsertGrupo({ nome });
+        setGrupos([...grupos, g].sort((a, b) => a.nome.localeCompare(b.nome)));
+        setForm({ ...form, grupoId: g.id });
+        setCriandoGrupo(false);
+        setNomeGrupoNovo("");
+      } catch (e: any) {
+        setErroGrupo(e?.message || "Falha ao criar o grupo.");
+      }
+    };
+
     const salvar = () => {
       if (!limparNome(form.nome)) return;
       /*
@@ -1378,14 +1438,36 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {empresasFiltradas.map((e: any) => {
+          {/*
+            * Cabeçalho de grupo entre os cartões.
+            *
+            * A lista já vem ordenada por nome, então empresas do mesmo dono
+            * caem espalhadas — três "The Best" e uma "Passos" não ficam nem
+            * vizinhas. Ordenar por grupo e marcar onde cada um começa resolve
+            * sem esconder nada: quem não tem grupo continua na lista.
+            */}
+          {ordenarPorGrupo(empresasFiltradas, grupos).map((e: any, i: number, lista: any[]) => {
+            const grupoDe = (x: any) => grupos.find((g) => g.id === x?.grupoId) || null;
+            const gAtual = grupoDe(e);
+            const gAnterior = i > 0 ? grupoDe(lista[i - 1]) : undefined;
+            const abreGrupo = i === 0 || (gAtual?.id || "") !== (gAnterior?.id || "");
+            const quantos = lista.filter((x: any) => (x.grupoId || "") === (e.grupoId || "")).length;
             const fs = e.funcionarios || [];
             const fsFiltrados = q ? fs.filter((fu: any) => norm(fu.nome).includes(q) || norm(e.nome).includes(q) || norm(e.cidade).includes(q)) : fs;
             const aberto = gaveta === e.id;
-            const resumo = `${e.cidade || "—"}/${e.uf} · padrão ${e.jSem}/${e.jSex}/${e.jSab}h · ${fs.length} func.`;
+            const inativos = fs.length - ativos(fs).length;
+            const resumo = `${e.cidade || "—"}/${e.uf} · padrão ${e.jSem}/${e.jSex}/${e.jSab}h · ${ativos(fs).length} func.${inativos ? ` · ${inativos} inativo${inativos > 1 ? "s" : ""}` : ""}`;
             return (
+              <div key={e.id}>
+              {abreGrupo && gAtual && (
+                <div data-testid={`grupo-cab-${gAtual.id}`} style={{ display: "flex", alignItems: "center", gap: 8, margin: "6px 2px 8px", color: "var(--ink-soft)" }}>
+                  <Landmark size={13} />
+                  <strong style={{ fontSize: 13 }}>{gAtual.nome}</strong>
+                  <span className="lbl" style={{ textTransform: "none", letterSpacing: 0 }}>{quantos} empresa{quantos > 1 ? "s" : ""} do mesmo grupo</span>
+                  <span style={{ flex: 1, height: 1, background: "var(--line)" }} />
+                </div>
+              )}
               <CardRecolhivel
-                key={e.id}
                 open={aberto}
                 onOpenChange={(v) => setGaveta(v ? e.id : null)}
                 titulo={destacar(e.nome)}
@@ -1401,7 +1483,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     <div
                       key={fu.id}
                       className="group"
-                      onClick={() => canFuncEditar && setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}
+                      onClick={() => canFuncEditar && setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "", status: fu.status, admissao: fu.admissao ?? null, demissao: fu.demissao ?? null })}
                       style={{ display: "flex", alignItems: "center", gap: 12, padding: "10px 8px", borderRadius: 8, cursor: canFuncEditar ? "pointer" : "default" }}
                       onMouseEnter={(ev) => (ev.currentTarget.style.background = "rgba(0,0,0,0.03)")}
                       onMouseLeave={(ev) => (ev.currentTarget.style.background = "transparent")}
@@ -1418,7 +1500,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                       </div>
                       <div style={{ display: "flex", gap: 4, opacity: 0.6 }} onClick={(ev) => ev.stopPropagation()}>
                         <button className="btn ghost sm" title="Ver extrato" onClick={() => { setExtr({ empresaId: e.id, funcionarioId: fu.id }); setView("extrato"); }}><History size={13} /></button>
-                        {canFuncEditar && <button className="btn ghost sm" title="Editar" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "" })}><Pencil size={13} /></button>}
+                        {canFuncEditar && <button className="btn ghost sm" title="Editar" onClick={() => setFuncForm({ empresaId: e.id, id: fu.id, nome: fu.nome, jSem: fu.jSem, jSex: fu.jSex, jSab: fu.jSab, tol: fu.tol, salario: fu.salario ?? "", status: fu.status, admissao: fu.admissao ?? null, demissao: fu.demissao ?? null })}><Pencil size={13} /></button>}
                         {canFuncExcluir && <button className="btn ghost sm" title="Remover" onClick={() => pedirConfirmacao(`Remover ${fu.nome}?`, () => salvarFuncionario(e.id, null, fu.id))}><Trash2 size={13} /></button>}
                       </div>
                     </div>
@@ -1428,12 +1510,12 @@ export default function PontoApp(_props: { userEmail?: string }) {
                         icone={Users}
                         titulo="Nenhum funcionário ainda"
                         descricao="Cadastre o primeiro funcionário para começar a lançar pontos."
-                        acao={canFuncCriar ? <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}><Plus size={13} /> Adicionar funcionário</button> : undefined}
+                        acao={canFuncCriar ? <button className="btn ghost sm" onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "", status: "ativo", admissao: null, demissao: null })}><Plus size={13} /> Adicionar funcionário</button> : undefined}
                       />
                     </div>
                   )}
                   {fsFiltrados.length > 0 && canFuncCriar && (
-                    <button className="btn ghost sm" style={{ alignSelf: "flex-start", marginTop: 6 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "" })}>
+                    <button className="btn ghost sm" style={{ alignSelf: "flex-start", marginTop: 6 }} onClick={() => setFuncForm({ empresaId: e.id, nome: "", jSem: e.jSem, jSex: e.jSex, jSab: e.jSab, tol: e.tol, salario: "", status: "ativo", admissao: null, demissao: null })}>
                       <Plus size={13} /> Adicionar funcionário
                     </button>
                   )}
@@ -1490,6 +1572,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
                   {canEmpExcluir && <button className="btn ghost sm" title="Excluir empresa" onClick={() => { setExcluirEmp(e); setExcluirEmpTxt(""); }}><Trash2 size={13} /></button>}
                 </div>
               </CardRecolhivel>
+              </div>
             );
           })}
         </div>
@@ -1510,6 +1593,45 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <div className="fld"><span className="lbl">Cidade</span><input value={form.cidade} onChange={(e) => setForm({ ...form, cidade: e.target.value })} placeholder="Para feriados municipais" /></div>
               <div className="fld"><span className="lbl">UF</span><select value={form.uf} onChange={(e) => setForm({ ...form, uf: e.target.value })}>{UFS.map((u) => <option key={u}>{u}</option>)}</select></div>
             </div>
+
+            {/*
+              * Grupo: empresas do mesmo dono andam juntas no Painel.
+              *
+              * O "criar novo" fica embutido no próprio seletor porque cadastrar
+              * grupo é raro e sempre acontece no meio de outra tarefa — mandar a
+              * pessoa a outra tela para voltar depois é o caminho de perder o
+              * que ela estava fazendo.
+              */}
+            <div className="grid g2" style={{ marginTop: 10 }}>
+              <div className="fld"><span className="lbl">Grupo</span>
+                <select
+                  data-testid="empresa-grupo"
+                  value={criandoGrupo ? "__novo" : (form.grupoId || "")}
+                  onChange={(e) => {
+                    if (e.target.value === "__novo") { setCriandoGrupo(true); setNomeGrupoNovo(""); return; }
+                    setCriandoGrupo(false);
+                    setForm({ ...form, grupoId: e.target.value || null });
+                  }}
+                >
+                  <option value="">— sem grupo —</option>
+                  {grupos.map((g) => <option key={g.id} value={g.id}>{g.nome}</option>)}
+                  <option value="__novo">+ criar novo grupo…</option>
+                </select>
+              </div>
+              {criandoGrupo && (
+                <div className="fld"><span className="lbl">Nome do grupo novo</span>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <input style={{ flex: 1 }} value={nomeGrupoNovo} placeholder="Ex.: Grupo Passos"
+                      data-testid="grupo-novo-nome"
+                      onChange={(e) => setNomeGrupoNovo(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void criarGrupo(); } }} />
+                    <button className="btn sm" data-testid="grupo-novo-criar" onClick={() => void criarGrupo()}>Criar</button>
+                    <button className="btn ghost sm" onClick={() => { setCriandoGrupo(false); setNomeGrupoNovo(""); }}>Cancelar</button>
+                  </div>
+                </div>
+              )}
+            </div>
+            {erroGrupo && <p className="reason" data-testid="grupo-erro" style={{ marginTop: 8 }}>{erroGrupo}</p>}
           </CardRecolhivel>
 
           <CardRecolhivel titulo="Jornada padrão" defaultOpen={!editEmp} resumo={`${form.jSem}h seg–qui · ${form.jSex}h sex · ${form.jSab}h sáb · tol ${form.tol}min`}>
@@ -1618,7 +1740,7 @@ export default function PontoApp(_props: { userEmail?: string }) {
               {(canFuncEditar || canFuncCriar) && <button className="btn" onClick={() => {
                 if (!limparNome(funcForm.nome)) return;
                 const salVal = parseSalario(funcForm.salario);
-                salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: limparNome(funcForm.nome), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal } as any);
+                salvarFuncionario(funcForm.empresaId, { id: funcForm.id || uuid(), nome: limparNome(funcForm.nome), jSem: +funcForm.jSem || 0, jSex: +funcForm.jSex || 0, jSab: +funcForm.jSab || 0, tol: +funcForm.tol || 0, salario: salVal, status: normStatus(funcForm.status), admissao: funcForm.admissao || null, demissao: funcForm.demissao || null } as any);
                 setFuncForm(null);
               }}><CheckCircle2 size={14} /> Salvar funcionário</button>}
             </div>
@@ -1638,8 +1760,36 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 </div>
               </div>
 
-              <CardRecolhivel titulo="Dados" defaultOpen resumo={funcForm.nome || "—"}>
+              <CardRecolhivel titulo="Dados" defaultOpen resumo={`${funcForm.nome || "—"} · ${ROTULO_STATUS[normStatus(funcForm.status)]}`}>
                 <div className="fld"><span className="lbl">Nome</span><input value={funcForm.nome} onChange={(ev) => setFuncForm({ ...funcForm, nome: ev.target.value })} placeholder="Nome completo" /></div>
+                <div className="grid g3" style={{ marginTop: 10 }}>
+                  {/*
+                    * Situação em vez de excluir.
+                    *
+                    * Excluir quem saiu arranca a pessoa das fichas antigas, que
+                    * são documento. Inativo some das listas de trabalho e
+                    * continua no histórico.
+                    */}
+                  <div className="fld"><span className="lbl">Situação</span>
+                    <select data-testid="func-status" value={normStatus(funcForm.status)}
+                      onChange={(ev) => setFuncForm({ ...funcForm, status: ev.target.value as StatusFuncionario })}>
+                      <option value="ativo">Ativo</option>
+                      <option value="temporario">Temporário</option>
+                      <option value="inativo">Inativo — some dos seletores</option>
+                    </select>
+                  </div>
+                  <div className="fld"><span className="lbl">Admissão</span>
+                    <input type="date" data-testid="func-admissao" value={funcForm.admissao || ""}
+                      onChange={(ev) => setFuncForm({ ...funcForm, admissao: ev.target.value || null })} /></div>
+                  <div className="fld"><span className="lbl">Demissão</span>
+                    <input type="date" data-testid="func-demissao" value={funcForm.demissao || ""}
+                      onChange={(ev) => setFuncForm({ ...funcForm, demissao: ev.target.value || null })} /></div>
+                </div>
+                {normStatus(funcForm.status) === "inativo" && (
+                  <p className="lbl" style={{ marginTop: 8, textTransform: "none", letterSpacing: 0 }}>
+                    Não aparecerá ao criar fichas novas. As fichas já lançadas continuam intactas.
+                  </p>
+                )}
               </CardRecolhivel>
 
               <CardRecolhivel titulo="Jornada individual" defaultOpen={dif} resumo={`${funcForm.jSem}h seg–qui · ${funcForm.jSex}h sex · ${funcForm.jSab}h sáb · tol ${funcForm.tol}min${dif ? " · difere do padrão" : ""}`}>
@@ -1939,14 +2089,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
         </div>
         <div className="grid g4" style={{ marginTop: 12 }}>
           <div className="fld"><span className="lbl">Empresa</span>
-            <select disabled={fechada} value={f.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const nfu = ne.funcionarios?.[0]; setDraft({ ...f, empresaId: ne.id, funcionarioId: nfu?.id || "", funcionario: nfu?.nome || "", jornada: { sem: nfu?.jSem ?? ne.jSem, sex: nfu?.jSex ?? ne.jSex, sab: nfu?.jSab ?? ne.jSab, tol: nfu?.tol ?? ne.tol, confirmada: false } }); }}>
+            <select disabled={fechada} value={f.empresaId} onChange={(e) => { const ne = empresas.find((x: any) => x.id === e.target.value); const nfu = ativos(ne.funcionarios)[0]; setDraft({ ...f, empresaId: ne.id, funcionarioId: nfu?.id || "", funcionario: nfu?.nome || "", jornada: { sem: nfu?.jSem ?? ne.jSem, sex: nfu?.jSex ?? ne.jSex, sab: nfu?.jSab ?? ne.jSab, tol: nfu?.tol ?? ne.tol, confirmada: false } }); }}>
               {empresas.map((e: any) => <option key={e.id} value={e.id}>{e.nome}</option>)}
             </select></div>
           <div className="fld"><span className="lbl">Funcionário</span>
-            {(emp?.funcionarios || []).length || f.funcionarioId
+            {/*
+              * A lista esconde inativo, mas quem JÁ está na ficha continua
+              * aparecendo — inclusive desligado. Sumir com ele aqui apagaria o
+              * vínculo de uma ficha histórica legítima.
+              */}
+            {ativos(emp?.funcionarios).length || f.funcionarioId
               ? <select disabled={fechada} value={f.funcionarioId} onChange={(e) => { const nfu = emp.funcionarios.find((x: any) => x.id === e.target.value); if (!nfu) return; setDraft({ ...f, funcionarioId: nfu.id, funcionario: nfu.nome, jornada: { sem: nfu.jSem, sex: nfu.jSex, sab: nfu.jSab, tol: nfu.tol, confirmada: false } }); }}>
-                  {!(emp?.funcionarios || []).some((x: any) => x.id === f.funcionarioId) && <option value={f.funcionarioId}>{f.funcionario || "— selecione —"}{f.funcionario ? " (fora do gaveteiro)" : ""}</option>}
-                  {(emp?.funcionarios || []).map((nfu: any) => <option key={nfu.id} value={nfu.id}>{nfu.nome}</option>)}
+                  {!ativos(emp?.funcionarios).some((x: any) => x.id === f.funcionarioId) && <option value={f.funcionarioId}>{f.funcionario || "— selecione —"}{f.funcionario ? " (fora do gaveteiro)" : ""}</option>}
+                  {ativos(emp?.funcionarios).map((nfu: any) => <option key={nfu.id} value={nfu.id}>{nfu.nome}{normStatus(nfu.status) === "temporario" ? " (temporário)" : ""}</option>)}
                 </select>
               : <button className="btn ghost sm" style={{ justifyContent: "center" }} onClick={() => { setGaveta(f.empresaId); setView("empresas"); }}><Users size={13} /> Cadastrar no gaveteiro</button>}
           </div>
@@ -2819,6 +2974,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
      * empresa só, caso em que o fallback acerta sempre.
      */
     const emp = empresas.find((e: any) => e.id === recibo.empresaId) || null;
+    /*
+     * Aqui NÃO se filtra por situação, ao contrário de Lançar ponto.
+     *
+     * Lançar é sobre o mês que vem; recibo é sobre o mês que passou — e o
+     * último recibo de alguém é justamente o da rescisão. O campo de nome
+     * livre (logo abaixo, no `funcs.length > 0`) só existe quando a empresa
+     * tem ZERO nomes, então filtrar aqui trancava a porta na cara de quem
+     * mais precisa dela: numa empresa com gente, o desligado não tinha
+     * caminho nenhum para receber o último papel.
+     *
+     * A situação vai no rótulo da opção — quem escolhe vê o que está fazendo.
+     * É também o que a aba de lote sempre fez: as duas precisam dar a mesma
+     * resposta para "quem recebe recibo neste mês".
+     */
     const funcs = emp?.funcionarios || [];
     const emDiaria = recibo.modoDiaria;
     const qDiarias = +recibo.qtdDiarias || 0;
@@ -3092,7 +3261,10 @@ export default function PontoApp(_props: { userEmail?: string }) {
                             });
                           }}>
                             <option value="">— selecione —</option>
-                            {funcs.map((fu: any) => <option key={fu.id} value={fu.nome}>{fu.nome}</option>)}
+                            {funcs.map((fu: any) => {
+                              const st = normStatus(fu.status);
+                              return <option key={fu.id} value={fu.nome}>{fu.nome}{st !== "ativo" ? ` (${ROTULO_STATUS[st]})` : ""}</option>;
+                            })}
                           </select>
                         : <input value={recibo.funcNome} onChange={(e) => setRecibo({ ...recibo, funcNome: e.target.value })} placeholder="Nome do funcionário" />}
                       {recibo.funcNome && (salarioCadastrado != null
@@ -3295,7 +3467,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
                     const sem = !(sal > 0);
                     return (
                       <tr key={fu.id} className={`lote-row ${sem ? "sem" : ""}`}>
-                        <td><strong>{fu.nome}</strong>{sem && <div className="semlabel">— sem salário</div>}</td>
+                        <td><strong>{fu.nome}</strong>
+                          {/* Mesmo rótulo do seletor individual: o lote sempre
+                              listou todo mundo, mas sem dizer quem era. */}
+                          {normStatus(fu.status) !== "ativo" && <div className="semlabel">— {ROTULO_STATUS[normStatus(fu.status)]}</div>}
+                          {sem && <div className="semlabel">— sem salário</div>}</td>
                         <td><input className="tin" style={{ width: 110, textAlign: "right" }} type="number" step="0.01" value={lote.salarios[fu.id] ?? ""} placeholder="0,00"
                           onChange={(e) => setLote({ ...lote, salarios: { ...lote.salarios, [fu.id]: e.target.value } })} /></td>
                         {lote.usarDSR && <td className="num">{sal > 0 ? brl(d) : "—"}</td>}
@@ -3468,7 +3644,23 @@ export default function PontoApp(_props: { userEmail?: string }) {
 
 
   return (
-    <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`}>
+    /*
+     * `data-carregando` expõe uma janela que até agora era invisível por fora.
+     *
+     * A tela aparece assim que `empresas`/`fichas` saem do cache local, mas o
+     * `booted` só vira true DEPOIS que a rede responde — e é a resposta da rede
+     * que substitui a lista inteira. Um clique que caia nesse meio acerta um
+     * elemento que vai ser trocado, e se perde.
+     *
+     * Isso já derrubava a suíte de forma intermitente: `rascunho-salva` clicava
+     * na ficha do Painel durante a troca e o clique sumia. Sem sinal nenhum no
+     * DOM, nem o teste nem a pessoa tinham como saber que ainda não era hora.
+     *
+     * O atributo não corrige a perda do clique — só torna a janela observável.
+     * A correção de verdade anda junto com a do `salvarEmpresas`, que desiste
+     * em silêncio nessa mesma janela.
+     */
+    <div className={`cp-app ${tema === "escuro" ? "dark" : ""}`} data-carregando={!booted}>
       {cssTag}
       <div className="shell" style={{ ["--side-w" as any]: sideAberta ? "260px" : "72px" }}>
         {Sidebar}

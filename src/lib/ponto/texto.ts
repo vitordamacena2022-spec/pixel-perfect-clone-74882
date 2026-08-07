@@ -22,3 +22,26 @@ export const limparNome = (v: unknown): string =>
  */
 export const mesmoNome = (a: unknown, b: unknown): boolean =>
   limparNome(a).localeCompare(limparNome(b), "pt-BR", { sensitivity: "base" }) === 0;
+
+/**
+ * Ordena empresas de modo que as do mesmo grupo fiquem juntas.
+ *
+ * A lista vem ordenada por nome, então três "The Best" e uma "Passos" — mesmo
+ * dono — caem espalhadas e nem vizinhas ficam. Aqui o grupo manda primeiro, o
+ * nome desempata, e quem não tem grupo vai para o fim: são as empresas soltas,
+ * e misturá-las no meio esconderia onde cada grupo termina.
+ *
+ * Não filtra nada e não perde ninguém — só troca a ordem.
+ */
+export function ordenarPorGrupo<T extends { nome?: string; grupoId?: string | null }>(
+  empresas: T[],
+  grupos: { id: string; nome: string }[],
+): T[] {
+  const nomeDoGrupo = (id?: string | null) => grupos.find((g) => g.id === id)?.nome ?? "";
+  return [...(empresas || [])].sort((a, b) => {
+    const ga = nomeDoGrupo(a.grupoId), gb = nomeDoGrupo(b.grupoId);
+    if (!!ga !== !!gb) return ga ? -1 : 1;      // com grupo antes de sem grupo
+    if (ga !== gb) return ga.localeCompare(gb, "pt-BR");
+    return String(a.nome ?? "").localeCompare(String(b.nome ?? ""), "pt-BR");
+  });
+}
