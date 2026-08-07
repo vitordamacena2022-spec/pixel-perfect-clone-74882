@@ -22,16 +22,19 @@ async function abrirGaveta(page: Page, empresa: string) {
   await page.getByRole("button", { name: new RegExp(empresa, "i") }).first().click();
 }
 
-test("o Painel marca onde começa cada grupo", async ({ page }) => {
+test("agrupado, o grupo é uma entrada só com as empresas dentro", async ({ page }) => {
   await entrar(page);
   await irPara(page, "Empresas");
   // Agrupar é opcional desde que reordenar sem avisar foi lido como sumiço de
-  // empresa. O cabeçalho só existe no modo agrupado.
+  // empresa. O cartão do grupo só existe no modo agrupado.
   await page.getByTestId("alternar-agrupar").click();
 
-  const cab = page.getByTestId("grupo-cab-50000000-0000-4000-8000-000000000001");
-  await expect(cab).toBeVisible();
-  await expect(cab).toContainText("Grupo Aurora");
+  const cartao = page.getByTestId("grupo-card-50000000-0000-4000-8000-000000000001");
+  await expect(cartao).toBeVisible();
+  await expect(cartao).toContainText("Grupo Aurora");
+  // Dentro, e não ao lado: era o pedido do escritório — ver o grupo fechado e
+  // abrir para achar as empresas, em vez de oito cartões soltos na tela.
+  await expect(cartao.getByRole("button", { name: /Aurora Alimentos/i }).first()).toBeVisible();
 });
 
 /*

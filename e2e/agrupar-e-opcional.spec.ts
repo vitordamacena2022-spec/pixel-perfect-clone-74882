@@ -47,23 +47,54 @@ test("a lista começa em ordem alfabética, sem reordenar sozinha", async ({ pag
   await expect(botao(page)).toHaveAttribute("aria-pressed", "false");
 });
 
-test("ligar o botão junta as do mesmo grupo, e desligar devolve a ordem", async ({ page }) => {
+test("ligar o botão põe as do mesmo grupo DENTRO dele, e desligar devolve a lista", async ({ page }) => {
   await entrar(page, { empresasExtras: [ZURIQUE] });
   await irParaEmpresas(page);
+
+  const cartaoGrupo = page.getByTestId("grupo-card-50000000-0000-4000-8000-000000000001");
+
+  // Desligado: nenhum cartão de grupo, e Zurique é uma entrada solta na lista.
+  await expect(cartaoGrupo).toHaveCount(0);
 
   await botao(page).click();
   await expect(botao(page)).toHaveAttribute("aria-pressed", "true");
 
-  let lista = await nomes(page);
-  let iBoa = lista.findIndex((n) => /Boa Safra/i.test(n));
-  let iZurique = lista.findIndex((n) => /Zurique/i.test(n));
-  expect(iZurique, "agrupado, a do grupo sobe acima da que não tem").toBeLessThan(iBoa);
+  // Ligado: Zurique e Aurora passam a viver dentro do cartão do grupo, e não
+  // ao lado dele. Era o pedido — uma entrada por grupo, não oito cartões.
+  await expect(cartaoGrupo).toBeVisible();
+  await expect(cartaoGrupo.getByRole("button", { name: /Zurique/i }).first()).toBeVisible();
+  await expect(cartaoGrupo.getByRole("button", { name: /Aurora Alimentos/i }).first()).toBeVisible();
+  // Boa Safra não tem grupo: continua fora.
+  await expect(cartaoGrupo.getByRole("button", { name: /Boa Safra/i })).toHaveCount(0);
 
   await botao(page).click();
-  lista = await nomes(page);
-  iBoa = lista.findIndex((n) => /Boa Safra/i.test(n));
-  iZurique = lista.findIndex((n) => /Zurique/i.test(n));
-  expect(iZurique, "desligado, volta para o lugar alfabético").toBeGreaterThan(iBoa);
+  await expect(cartaoGrupo, "desligado, volta a lista plana").toHaveCount(0);
+  const lista = await nomes(page);
+  const iBoa = lista.findIndex((n) => /Boa Safra/i.test(n));
+  const iZurique = lista.findIndex((n) => /Zurique/i.test(n));
+  expect(iZurique, "e Zurique volta para o lugar alfabético").toBeGreaterThan(iBoa);
+});
+
+test("o grupo pode ser fechado, e fica fechado depois de recarregar", async ({ page }) => {
+  test.slow();
+  await entrar(page, { empresasExtras: [ZURIQUE] });
+  await irParaEmpresas(page);
+  await botao(page).click();
+
+  const cartaoGrupo = page.getByTestId("grupo-card-50000000-0000-4000-8000-000000000001");
+  const cabecalho = cartaoGrupo.locator("header button[aria-expanded]").first();
+
+  // Nasce ABERTO: guardamos quais estão fechados, não quais estão abertos —
+  // senão grupo recém-criado apareceria vazio e pareceria que não funcionou.
+  await expect(cabecalho).toHaveAttribute("aria-expanded", "true");
+  await cabecalho.click();
+  await expect(cabecalho).toHaveAttribute("aria-expanded", "false");
+
+  await page.reload();
+  await expect(page.locator(".cp-app")).toHaveAttribute("data-carregando", "false", { timeout: 30_000 });
+  await irParaEmpresas(page);
+  await expect(cartaoGrupo.locator("header button[aria-expanded]").first(),
+    "quem fechou não quer reabrir todo dia").toHaveAttribute("aria-expanded", "false");
 });
 
 test("a escolha sobrevive ao recarregar", async ({ page }) => {
