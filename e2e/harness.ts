@@ -206,6 +206,16 @@ export type OpcoesHarness = {
    * deploy — o PostgREST recusa tudo e a tela precisa dizer isso.
    */
   recusarEscritaEm?: string;
+  /**
+   * Empresas a mais no cadastro, além das do fixture.
+   *
+   * Existe porque o cadastro real tem oito empresas, TRÊS delas com o nome
+   * exatamente igual ("The Best"), e quatro no mesmo grupo. O fixture tem duas,
+   * de nomes distintos — forma boa demais para observar defeito de lista.
+   */
+  empresasExtras?: any[];
+  /** Grupos a mais, pelo mesmo motivo. */
+  gruposExtras?: any[];
 };
 
 /** Alavancas que o teste pode acionar depois que a página já está de pé. */
@@ -246,9 +256,9 @@ export async function instalarInterceptacoes(page: Page, opcoes: OpcoesHarness =
    */
   const armazem: Record<string, any[]> = {
     fichas: [],
-    empresas: JSON.parse(JSON.stringify(TABELAS.empresas)),
+    empresas: [...JSON.parse(JSON.stringify(TABELAS.empresas)), ...(opcoes.empresasExtras || [])],
     funcionarios: JSON.parse(JSON.stringify(TABELAS.funcionarios)),
-    grupos: JSON.parse(JSON.stringify(TABELAS.grupos)),
+    grupos: [...JSON.parse(JSON.stringify(TABELAS.grupos)), ...(opcoes.gruposExtras || [])],
   };
   let recusando: string | null = opcoes.recusarEscritaEm ?? null;
   const tentativas: Record<string, number> = {};
