@@ -83,7 +83,10 @@ export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]): Promi
     catch (err) { console.warn("[sync] empresa", e.nome, err); anota(e.id, e.nome, err); }
   }
   for (const id of de.dels) {
-    try { await deleteEmpresa(id); }
+    // Exclusão bem-sucedida conta como gravação: quem chama usa `gravadas > 0`
+    // para decidir se pode limpar o aviso de erro, e apagar uma empresa é uma
+    // ida ao banco que deu certo tanto quanto salvar uma.
+    try { await deleteEmpresa(id); r.gravadas++; }
     catch (err) { console.warn("[sync] del empresa", id, err); anota(id, id, err); }
   }
 
@@ -107,7 +110,7 @@ export async function syncEmpresasDelta(prev: Empresa[], next: Empresa[]): Promi
       catch (err) { console.warn("[sync] func", f.nome, err); anota(f.id, f.nome, err); }
     }
     for (const id of df.dels) {
-      try { await deleteFuncionario(id); }
+      try { await deleteFuncionario(id); r.gravadas++; }
       catch (err) { console.warn("[sync] del func", id, err); anota(id, id, err); }
     }
   }

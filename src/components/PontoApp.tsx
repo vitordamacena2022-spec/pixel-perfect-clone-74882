@@ -541,6 +541,8 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const prevEmpRef = useRef<any[]>([]);
   const prevFxRef = useRef<any[]>([]);
   const bootedRef = useRef(false);
+  /** Cadastro salvo antes de a carga terminar. Aplicado no fim do boot. */
+  const empPendenteRef = useRef<any[] | null>(null);
   const [booted, setBooted] = useState(false);
 
   useEffect(() => {
@@ -599,6 +601,33 @@ export default function PontoApp(_props: { userEmail?: string }) {
         // linhas acima já preencheram tudo do cache local — e um rascunho
         // digitado nessa janela ficava esperando um efeito que nunca reagia.
         setBooted(true);
+
+        /*
+         * Cadastro salvo antes daqui: aplicar agora, com a comparação certa.
+         *
+         * Mas NÃO a lista inteira. `pend` nasceu do cache local; mandá-la como
+         * está faria o diff tratar como exclusão tudo o que a carga trouxe e o
+         * cache não tinha — apagaria do banco registros que acabaram de chegar.
+         *
+         * Só o que mudou, por id, enxertado na lista autoritativa. Exclusão
+         * feita nessa janela não é reaplicada: some da tela na carga seguinte,
+         * o que é bem melhor do que arriscar apagar do banco por engano.
+         */
+        const pend = empPendenteRef.current;
+        empPendenteRef.current = null;
+        if (pend) {
+          const antes = new Map(emps.map((e: any) => [e.id, JSON.stringify(e)]));
+          const mudados = pend.filter((e: any) => antes.get(e.id) !== JSON.stringify(e));
+          if (mudados.length) {
+            const merged = [...prevEmpRef.current];
+            for (const e of mudados) {
+              const i = merged.findIndex((x: any) => x.id === e.id);
+              if (i >= 0) merged[i] = e; else merged.push(e);
+            }
+            merged.sort((a: any, b: any) => String(a.nome || "").localeCompare(String(b.nome || "")));
+            salvarEmpresas(merged);
+          }
+        }
       }
     })();
   }, []);
@@ -625,15 +654,51 @@ export default function PontoApp(_props: { userEmail?: string }) {
    */
   const [erroCadastro, setErroCadastro] = useState("");
 
+  /*
+   * `prevEmpRef` é o retrato do que o BANCO tem, não do que a tela tentou.
+   *
+   * Ele avançava para `arr` antes de a gravação responder. Duas consequências,
+   * e a segunda é pior que a primeira:
+   *
+   * 1. falhou uma vez, aquela alteração nunca mais é tentada — o diff seguinte
+   *    compara contra um retrato que mente, e não acha diferença nenhuma;
+   *
+   * 2. o operador reage ao aviso vermelho clicando "Salvar" outra vez. O
+   *    conteúdo é idêntico, o diff dá vazio, `falhas` volta vazio — e o aviso
+   *    SUMIA. O sistema informava que tinha salvado sem ter enviado uma única
+   *    requisição. A tentativa de correção é o que produzia a mentira.
+   *
+   * Agora, em caso de falha, o retrato volta para `prev`. A próxima gravação
+   * volta a enxergar a diferença e tenta de novo. Reenvia junto o que já tinha
+   * dado certo — upsert é idempotente, e é bem mais fácil de raciocinar do que
+   * reverter registro a registro.
+   */
   const salvarEmpresas = (arr: any[]) => {
     setEmpresas(arr); stSet("cp_empresas", arr);
-    if (bootedRef.current) {
-      const prev = prevEmpRef.current;
-      prevEmpRef.current = arr;
-      void syncEmpresasDelta(prev, arr).then((r) => {
-        setErroCadastro(r.falhas.length ? `Não foi possível salvar ${r.falhas[0].nome}: ${r.falhas[0].erro}` : "");
-      });
-    }
+    /*
+     * Antes do boot, isto simplesmente não fazia nada — sem aviso, sem fila.
+     *
+     * E a janela é larga: `empresas` deixa de ser null com o cache local, muito
+     * antes de a rede responder. A tela de Empresas renderiza inteira, com os
+     * botões ativos. Salvar aí e deixar a carga chegar apagava a alteração do
+     * estado E do cache, porque a resposta do banco substitui os dois.
+     *
+     * Enfileirar em vez de descartar: o boot aplica o pendente depois de fixar
+     * o retrato, e aí a gravação acontece com a comparação certa.
+     */
+    if (!bootedRef.current) { empPendenteRef.current = arr; return; }
+    const prev = prevEmpRef.current;
+    prevEmpRef.current = arr;
+    void syncEmpresasDelta(prev, arr).then((r) => {
+      if (r.falhas.length) {
+        prevEmpRef.current = prev;
+        setErroCadastro(`Não foi possível salvar ${r.falhas[0].nome}: ${r.falhas[0].erro}`);
+        return;
+      }
+      // Só limpa o aviso quando ALGO chegou ao banco. Sem esta guarda, uma
+      // gravação sem diferença nenhuma apagaria o erro de uma anterior.
+      if (r.gravadas > 0) setErroCadastro("");
+    });
   };
   /**
    * Devolve o resultado da ida ao banco para quem quiser esperar por ele.
@@ -645,7 +710,20 @@ export default function PontoApp(_props: { userEmail?: string }) {
     if (!bootedRef.current) return Promise.resolve(null);
     const prev = prevFxRef.current;
     prevFxRef.current = arr;
-    return syncFichasDelta(prev, arr);
+    return syncFichasDelta(prev, arr).then((r) => {
+      /*
+       * Mesma razão do `salvarEmpresas`: o retrato é do BANCO, não do que a
+       * tela tentou. Aqui o estrago tinha nome e botão.
+       *
+       * Digitar de novo salvava, porque a tecla seguinte gera um diff novo que
+       * supera a gravação que falhou. Mas quem parava de digitar e clicava em
+       * "Tentar de novo" — o botão que a própria tela oferece diante do erro —
+       * caía em diff vazio, `gravadas === 0`, e o estado virava "pendente".
+       * O botão não mentia, mas nunca conseguia dar certo: era decoração.
+       */
+      if (r.falhas.length) prevFxRef.current = prev;
+      return r;
+    });
   };
   const empresaDo = (f: any) => empresas?.find((e) => e.id === f?.empresaId);
 
@@ -725,7 +803,22 @@ export default function PontoApp(_props: { userEmail?: string }) {
     // Abrir uma ficha existente não é edição — sem isto, todo clique em "Abrir
     // ficha" dispararia uma gravação de dados idênticos.
     if (rascunhoSalvoRef.current.get(draft.id) === serial) return;
-    if (!rascunhoSalvoRef.current.has(draft.id) && (fichas || []).some((f: any) => f.id === draft.id && JSON.stringify(f) === serial)) {
+    /*
+     * "Esta ficha já está no banco assim" — e a pergunta é sobre o BANCO.
+     *
+     * A comparação era com `fichas`, o estado da tela. Mas `salvarFichas`
+     * escreve nesse estado ANTES de saber se o banco aceitou: depois de uma
+     * gravação que falhou, `fichas` já continha uma ficha idêntica ao rascunho,
+     * e este atalho concluía "já está salva" e marcava como salva o que nunca
+     * saiu do navegador.
+     *
+     * O efeito prático era o botão "Tentar de novo" não fazer nada: ele
+     * verifica esta mesma marca antes de gravar, encontrava a marca falsa e
+     * desistia em silêncio. Era decoração diante de um erro real.
+     *
+     * `prevFxRef` é o retrato do que o banco tem. É a pergunta certa.
+     */
+    if (!rascunhoSalvoRef.current.has(draft.id) && (prevFxRef.current || []).some((f: any) => f.id === draft.id && JSON.stringify(f) === serial)) {
       rascunhoSalvoRef.current.set(draft.id, serial);
       return;
     }
