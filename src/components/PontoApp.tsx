@@ -537,6 +537,19 @@ export default function PontoApp(_props: { userEmail?: string }) {
   const [novaOc, setNovaOc] = useState<OcorrenciaEmpresa>({ nome: "", efeito: "abona" });
   const [erroOc, setErroOc] = useState("");
   const [buscaEmp, setBuscaEmp] = useState("");
+  /*
+   * Agrupar começa DESLIGADO, e isso é decisão, não descuido.
+   *
+   * Agrupar reordena: as empresas do mesmo dono saem do lugar alfabético e
+   * sobem para o topo. Quem conhece a lista pela posição vê as suas empresas
+   * "sumirem" — foi exatamente o que aconteceu no escritório, e o relato veio
+   * como perda de dado. Nada se perdeu: a lista tinha mudado de ordem sem
+   * avisar.
+   *
+   * Ligado por quem quer, guardado entre sessões. E a etiqueta de grupo fica
+   * no cartão nos dois modos, para a informação não morar só na ordem.
+   */
+  const [agrupar, setAgrupar] = useState<boolean>(() => stGet("cp_agrupar", false));
   const [novaEmpAberta, setNovaEmpAberta] = useState(false);
   const [excluirEmp, setExcluirEmp] = useState<any>(null);
   const [excluirEmpTxt, setExcluirEmpTxt] = useState("");
@@ -1545,6 +1558,24 @@ export default function PontoApp(_props: { userEmail?: string }) {
               <input value={buscaEmp} onChange={(e) => setBuscaEmp(e.target.value)} placeholder="Buscar empresa ou funcionário…" />
               {buscaEmp && <button className="mini-x" aria-label="Limpar busca" onClick={() => setBuscaEmp("")}><X size={14} /></button>}
             </div>
+            {/*
+              * O botão só existe se houver grupo cadastrado: sem grupo nenhum
+              * ele não faria nada e só ocuparia espaço explicando um conceito
+              * que aquele escritório ainda não usa.
+              */}
+            {grupos.length > 0 && (
+              <button
+                className={`btn ${agrupar ? "" : "ghost"}`}
+                data-testid="alternar-agrupar"
+                aria-pressed={agrupar}
+                title={agrupar
+                  ? "Desligar: volta à ordem alfabética pura"
+                  : "Ligar: põe as empresas do mesmo grupo lado a lado"}
+                onClick={() => setAgrupar((v) => { const nv = !v; stSet("cp_agrupar", nv); return nv; })}
+              >
+                <Landmark size={14} /> {agrupar ? "Agrupado" : "Agrupar"}
+              </button>
+            )}
             {canEmpCriar && <button className="btn" onClick={abrirNova}><Plus size={14} /> Nova empresa</button>}
           </div>
         </div>
@@ -1573,11 +1604,11 @@ export default function PontoApp(_props: { userEmail?: string }) {
             * vizinhas. Ordenar por grupo e marcar onde cada um começa resolve
             * sem esconder nada: quem não tem grupo continua na lista.
             */}
-          {ordenarPorGrupo(empresasFiltradas, grupos).map((e: any, i: number, lista: any[]) => {
+          {(agrupar ? ordenarPorGrupo(empresasFiltradas, grupos) : empresasFiltradas).map((e: any, i: number, lista: any[]) => {
             const grupoDe = (x: any) => grupos.find((g) => g.id === x?.grupoId) || null;
             const gAtual = grupoDe(e);
             const gAnterior = i > 0 ? grupoDe(lista[i - 1]) : undefined;
-            const abreGrupo = i === 0 || (gAtual?.id || "") !== (gAnterior?.id || "");
+            const abreGrupo = agrupar && (i === 0 || (gAtual?.id || "") !== (gAnterior?.id || ""));
             const quantos = lista.filter((x: any) => (x.grupoId || "") === (e.grupoId || "")).length;
             const fs = e.funcionarios || [];
             const fsFiltrados = q ? fs.filter((fu: any) => norm(fu.nome).includes(q) || norm(e.nome).includes(q) || norm(e.cidade).includes(q)) : fs;
@@ -1600,8 +1631,25 @@ export default function PontoApp(_props: { userEmail?: string }) {
                 titulo={destacar(e.nome)}
                 resumo={resumo}
                 acoesCabecalho={
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 10px", borderRadius: 999, background: "rgba(197,160,76,0.12)", color: "#7A5E22", fontSize: 12, fontWeight: 600 }}>
-                    <Users size={12} /> {fs.length}
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+                    {/*
+                      * A etiqueta do grupo aparece SEMPRE, agrupado ou não.
+                      *
+                      * Com o agrupamento desligado as empresas do mesmo dono
+                      * ficam espalhadas pela ordem alfabética, e sem a etiqueta
+                      * não haveria como saber que andam juntas — a informação
+                      * existiria só na ordem, que é justamente o que a pessoa
+                      * pode ter desligado.
+                      */}
+                    {gAtual && (
+                      <span data-testid={`grupo-tag-${e.id}`} title={`Grupo ${gAtual.nome}`}
+                        style={{ display: "inline-flex", alignItems: "center", gap: 4, padding: "2px 8px", borderRadius: 999, background: "var(--surface-2, rgba(0,0,0,0.05))", color: "var(--ink-soft)", fontSize: 11, fontWeight: 600 }}>
+                        <Landmark size={11} /> {gAtual.nome}
+                      </span>
+                    )}
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "2px 10px", borderRadius: 999, background: "rgba(197,160,76,0.12)", color: "#7A5E22", fontSize: 12, fontWeight: 600 }}>
+                      <Users size={12} /> {fs.length}
+                    </span>
                   </span>
                 }
               >

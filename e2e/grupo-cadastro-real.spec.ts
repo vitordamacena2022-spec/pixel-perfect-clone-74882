@@ -73,6 +73,9 @@ test("o cabeçalho do grupo aparece uma vez só, e não engole os cartões", asy
   test.slow();
   await entrar(page, CADASTRO_REAL);
   await irParaEmpresas(page);
+  // Agrupar passou a ser opcional e começa desligado: reordenar sem avisar foi
+  // lido como perda de dado. Este teste é sobre o modo agrupado, então liga.
+  await page.getByTestId("alternar-agrupar").click();
 
   const cab = page.getByTestId(`grupo-cab-${GRUPO_PASSOS}`);
   await expect(cab).toHaveCount(1);

@@ -25,25 +25,26 @@ async function abrirGaveta(page: Page, empresa: string) {
 test("o Painel marca onde começa cada grupo", async ({ page }) => {
   await entrar(page);
   await irPara(page, "Empresas");
+  // Agrupar é opcional desde que reordenar sem avisar foi lido como sumiço de
+  // empresa. O cabeçalho só existe no modo agrupado.
+  await page.getByTestId("alternar-agrupar").click();
 
   const cab = page.getByTestId("grupo-cab-50000000-0000-4000-8000-000000000001");
   await expect(cab).toBeVisible();
   await expect(cab).toContainText("Grupo Aurora");
 });
 
-test("empresa com grupo vem antes da que não tem", async ({ page }) => {
-  await entrar(page);
-  await irPara(page, "Empresas");
-
-  // Aurora está no grupo; Boa Safra não. A regra afirmada aqui é: sem grupo vai
-  // para o fim da lista.
-  const cabecalhos = await page.locator("section header button").allInnerTexts();
-  const iAurora = cabecalhos.findIndex((n) => /Aurora/i.test(n));
-  const iBoa = cabecalhos.findIndex((n) => /Boa Safra/i.test(n));
-  expect(iAurora, "Aurora precisa aparecer na lista").toBeGreaterThanOrEqual(0);
-  expect(iBoa, "Boa Safra precisa aparecer na lista").toBeGreaterThanOrEqual(0);
-  expect(iAurora).toBeLessThan(iBoa);
-});
+/*
+ * "empresa com grupo vem antes da que não tem" morava aqui e foi removido.
+ *
+ * Ele comparava Aurora (com grupo) e Boa Safra (sem), e Aurora vem antes no
+ * alfabeto de qualquer jeito — passava com e sem o agrupamento ligado. Nunca
+ * provou a regra que dizia provar; só parecia cobertura.
+ *
+ * `agrupar-e-opcional.spec.ts` cobre isso de verdade, com uma empresa cujo
+ * nome cai DEPOIS da que não tem grupo: aí a ordem só muda se o agrupamento
+ * estiver fazendo alguma coisa.
+ */
 
 test("funcionário inativo some do seletor de lançamento", async ({ page }) => {
   await entrar(page);
