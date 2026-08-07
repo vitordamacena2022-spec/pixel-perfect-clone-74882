@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { comLimite, tentarComRecuo, ehLimite } from "./ia-fila";
+import { comLimite, tentarComRecuo, ehLimite, ehCotaDiaria, ehCotaZerada, esperaSugerida } from "./ia-fila";
 
 /*
  * As 5 leituras do cartão saíam todas de uma vez. O gateway do Lovable
@@ -65,6 +65,89 @@ describe("tentarComRecuo", () => {
     expect(ehLimite(recusa(429))).toBe(true);
     expect(ehLimite(recusa(500))).toBe(false);
     expect(ehLimite(new Error("rede caiu"))).toBe(false);
+  });
+
+  it("NÃO repete quando a cota estourada é a do DIA", async () => {
+    // Um 429 por minuto e um por dia são quase idênticos, e o remédio é
+    // oposto: esperar resolve um, e contra o outro só adia o mesmo erro.
+    const erro = Object.assign(new Error("ia_429"), {
+      status: 429,
+      corpo: '{"error":{"code":429,"details":[{"quotaId":"GenerateRequestsPerDayPerProjectPerModel"}]}}',
+    });
+    let chamadas = 0;
+    await expect(tentarComRecuo(async () => { chamadas++; throw erro; }, { dormir: naoDorme }))
+      .rejects.toThrow();
+    expect(chamadas, "insistir contra cota diária é só espera desperdiçada").toBe(1);
+  });
+});
+
+describe("ehCotaDiaria", () => {
+  const com = (corpo: string) => ({ status: 429, corpo });
+
+  it("reconhece as formas que o Google usa", () => {
+    expect(ehCotaDiaria(com('"quotaId":"GenerateRequestsPerDayPerProjectPerModel"'))).toBe(true);
+    expect(ehCotaDiaria(com("Quota exceeded: requests per day"))).toBe(true);
+    expect(ehCotaDiaria(com("limite de RPD atingido"))).toBe(true);
+  });
+
+  it("não confunde com a cota por minuto", () => {
+    expect(ehCotaDiaria(com('"quotaId":"GenerateRequestsPerMinutePerProjectPerModel"'))).toBe(false);
+    expect(ehCotaDiaria(com("requests per minute"))).toBe(false);
+    expect(ehCotaDiaria({ status: 429 })).toBe(false);
+  });
+});
+
+describe("ehCotaZerada", () => {
+  // A resposta real que o Google devolveu ao escritório, depois de dias de
+  // leitura quebrada e três diagnósticos errados meus.
+  const REAL = 'Quota exceeded for metric: generativelanguage.googleapis.com/'
+    + 'generate_content_free_tier_input_token_count, limit: 0, model: gemini-2.5-pro';
+
+  it("reconhece o limite zero na resposta que o Google mandou de verdade", () => {
+    expect(ehCotaZerada({ status: 429, corpo: REAL })).toBe(true);
+  });
+
+  it("não confunde com cota que existe e foi gasta", () => {
+    expect(ehCotaZerada({ status: 429, corpo: "limit: 100, model: gemini-2.5-flash" })).toBe(false);
+    expect(ehCotaZerada({ status: 429, corpo: "limit: 1000" })).toBe(false);
+    expect(ehCotaZerada({ status: 429 })).toBe(false);
+  });
+
+  it("NÃO fica 30 segundos tentando contra um limite que é zero", () => {
+    // Quatro tentativas com recuo de 4s dobrando dão ~28s de espera para
+    // entregar o mesmo erro. É o "ele lê, passa um tempo e volta para o erro".
+    const erro = Object.assign(new Error("ia_429"), { status: 429, corpo: REAL });
+    let chamadas = 0;
+    return expect(tentarComRecuo(async () => { chamadas++; throw erro; }, { dormir: naoDorme }))
+      .rejects.toThrow()
+      .then(() => expect(chamadas).toBe(1));
+  });
+});
+
+describe("esperaSugerida", () => {
+  it("prefere o retryDelay que o próprio Google mandou", () => {
+    const erro = { corpo: '{"details":[{"@type":"...RetryInfo","retryDelay":"37s"}]}' };
+    expect(esperaSugerida(erro, 0, 1000)).toBe(37_000);
+  });
+
+  it("cai no cabeçalho Retry-After quando o corpo não traz o campo", () => {
+    expect(esperaSugerida({ corpo: "{}", retryAfter: "12" }, 0, 1000)).toBe(12_000);
+  });
+
+  it("sem nenhuma pista, usa o recuo exponencial", () => {
+    expect(esperaSugerida({ corpo: "{}" }, 0, 1000)).toBe(1000);
+    expect(esperaSugerida({ corpo: "{}" }, 2, 1000)).toBe(4000);
+  });
+
+  it("põe teto de 120s no que o provedor pedir", () => {
+    // Honrar "600s" ao pé da letra penduraria a tela até alguém desistir.
+    const erro = { corpo: '{"retryDelay":"600s"}' };
+    expect(esperaSugerida(erro, 0, 1000)).toBe(120_000);
+  });
+
+  it("ignora Retry-After em formato de data, que não sabemos converter", () => {
+    const erro = { corpo: "{}", retryAfter: "Wed, 21 Oct 2026 07:28:00 GMT" };
+    expect(esperaSugerida(erro, 1, 1000)).toBe(2000);
   });
 });
 

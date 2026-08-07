@@ -123,10 +123,26 @@ async function lerCartaoIA(fotos: any[], mes: number, ano: number) {
   try {
     return await lerCartaoIAServer({ data: { fotos: fotos.map((f) => f.b64), mes, ano } });
   } catch (e: any) {
-    const msg = String(e?.message || e || "");
-    if (/rate_limit|429|Limite/i.test(msg)) {
-      throw new Error("Limite de leituras por minuto atingido. Aguarde um instante e tente de novo.");
-    }
+    /*
+     * NÃO reescreva a mensagem do servidor. Repasse.
+     *
+     * Aqui havia um `if (/rate_limit|429|Limite/i.test(msg))` que SUBSTITUÍA o
+     * texto inteiro por "Limite de leituras por minuto atingido. Aguarde um
+     * instante e tente de novo.".
+     *
+     * O efeito era pior do que perder detalhe. O servidor passou a explicar
+     * qual cota do Google estourou, e a explicação era descartada no último
+     * metro — sempre. A tela mostrava a MESMA frase antes e depois de cada
+     * correção, então nem o escritório nem eu tínhamos como saber se alguma
+     * mudança havia surtido efeito. Três rodadas de conserto foram gastas
+     * adivinhando, e a causa real — `limit: 0` no gemini-2.5-pro, ou seja,
+     * modelo sem faixa gratuita — estava escrita no texto engolido desde o
+     * primeiro dia.
+     *
+     * Note que o filtro casava com a própria palavra "limite" da mensagem nova,
+     * então quanto melhor o servidor explicava, mais garantido era o silêncio.
+     */
+    const msg = String(e?.message || e || "").trim();
     throw new Error(msg || "Falha ao ler o cartão pela IA.");
   }
 }

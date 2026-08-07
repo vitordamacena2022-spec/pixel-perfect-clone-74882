@@ -84,8 +84,21 @@ async function umaLeitura(ia: ProvedorIA, prompt: string, fotos: string[]) {
   });
   if (!resp.ok) {
     const t = await resp.text();
-    const err: any = new Error(`ia_${resp.status}:${t.slice(0, 300)}`);
+    /*
+     * O corpo vai num campo próprio, e com folga.
+     *
+     * Em 300 caracteres a resposta do Google chega cortada no meio da frase —
+     * literalmente "Quota exceeded for metr". A parte que importa vem DEPOIS
+     * do texto genérico e dos dois links: é a linha `limit: 0, model: ...`,
+     * que diz qual métrica estourou e em qual modelo. Sem ela, todo 429 parece
+     * o mesmo 429, e o conserto vira adivinhação — foi exatamente o que
+     * aconteceu por três rodadas.
+     */
+    const err: any = new Error(`ia_${resp.status}`);
     err.status = resp.status;
+    err.corpo = t.slice(0, 2000);
+    err.retryAfter = resp.headers.get("retry-after");
+    console.warn("[ia] recusa", resp.status, err.corpo.slice(0, 600));
     throw err;
   }
   const raw = await resp.json();
@@ -240,20 +253,30 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
     /*
      * Quantas leituras, e com que folga entre elas.
      *
-     * Histórico, porque a escolha só faz sentido com ele: eram 5 saindo TODAS
-     * de uma vez. O gateway do Lovable aguentava a rajada; a cota gratuita do
-     * Gemini 2.5 Pro não — o escritório via "limite atingido" sem ter usado
-     * nada. Espacei para duas de cada vez com recuo progressivo, e AINDA
-     * recusou: ele tentava, demorava, e voltava com o mesmo erro.
+     * Eram 5 saindo TODAS de uma vez. O gateway do Lovable aguentava a rajada;
+     * o Google recusou, e o escritório via "limite atingido" sem ter usado
+     * nada. Espacei para 2 de cada vez com recuo, e ainda recusou. Baixei para
+     * 3, uma de cada vez, e AINDA recusou.
      *
-     * Medido pelo comportamento, não por documentação: a cota gratuita não
-     * comporta cinco leituras da mesma foto nem espaçadas.
+     * ⚠️ A conclusão que eu tirei disso ficou escrita aqui por duas rodadas, e
+     * estava ERRADA: "a cota gratuita não comporta cinco leituras da mesma foto
+     * nem espaçadas". Não era quantidade nenhuma. Quando o corpo do erro
+     * finalmente chegou inteiro à tela, ele dizia:
      *
-     * Então o padrão passou a ser TRÊS, uma de cada vez. Três ainda dá maioria
-     * — a conciliação precisa de 2 de 3 concordando — com menos margem para
-     * foto ruim do que 5. É perda real de qualidade, e é a razão de os dois
-     * números serem configuráveis: quem ativar o faturamento no Google põe
-     * `IA_LEITURAS=5` e `IA_SIMULTANEAS=2` e volta ao que era.
+     *   limit: 0, model: gemini-2.5-pro
+     *
+     * O Pro não tem faixa gratuita — zero tokens. UMA leitura já estourava, e o
+     * escritório fazia ~18 por dia. Nenhum ajuste de quantidade ou de espera
+     * podia resolver, e cada tentativa reforçava a teoria errada porque o
+     * sintoma não mudava. O padrão virou Flash, em `ia-provedor.ts`.
+     *
+     * Fica o registro do método, que custou dias: enquanto a resposta do
+     * provedor não chega inteira em quem opera, ajustar número é adivinhação.
+     * Medir o comportamento não substitui ler o que o outro lado respondeu.
+     *
+     * Os 3 ficaram, e não por causa de cota: 3 ainda dá maioria — a conciliação
+     * precisa de 2 de 3 concordando — e não faz rajada. Quem ativar faturamento
+     * põe `IA_LEITURAS=5` e `IA_SIMULTANEAS=2` e volta ao que era.
      *
      * Uma leitura mais lenta e um pouco menos redundante é melhor que uma que
      * não acontece. Mas não é de graça, e quem opera precisa saber disso.
@@ -268,7 +291,7 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
 
     let cortada = false, reparada = false;
     const leituras: any[] = [];
-    let rateLimited = false, semCredito = false, ultimoErro = "";
+    let rateLimited = false, semCredito = false, ultimoErro = "", ultimoCorpo = "";
     for (const r of results) {
       if (r.ok) {
         if (r.valor.cortada) cortada = true;
@@ -279,6 +302,9 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
         if (r.erro?.status === 429) rateLimited = true;
         else if (r.erro?.status === 402) semCredito = true;
         ultimoErro = msg;
+        // O corpo é o que diz QUAL cota estourou, e em qual modelo. Sem ele na
+        // mão de quem opera, todo conserto continua sendo palpite.
+        if (r.erro?.corpo) ultimoCorpo = String(r.erro.corpo);
       }
     }
     if (!leituras.length) {
@@ -310,11 +336,29 @@ export const lerCartaoIA = createServerFn({ method: "POST" })
              * Sem esse texto na tela, cada tentativa de conserto é palpite. O
              * corpo já era capturado em `umaLeitura` e morria aqui.
              */
-            : `O Google recusou por limite, mesmo com ${N} leitura(s) uma de cada vez `
-              + `e espera entre as tentativas. Resposta do provedor: ${ultimoErro.slice(0, 400)}`,
+            : `O Google recusou por limite no modelo ${ia.model}. Se a resposta abaixo `
+              + `disser "limit: 0", esse modelo não tem faixa gratuita: trocar de modelo `
+              + `(IA_MODEL) é a saída, e reduzir leituras não resolve. Resposta do `
+              + `provedor: ${(ultimoCorpo || ultimoErro).slice(0, 900)}`,
         );
       }
-      throw new Error(ultimoErro || "A IA não retornou dados. Tente novamente.");
+      /*
+       * O corpo do provedor vai junto em QUALQUER recusa, não só nas de cota.
+       *
+       * Esta linha mostrava só `ia_401`, e o motivo — que o Google mandava
+       * escrito no corpo — morria aqui. O escritório passou duas mensagens
+       * achando que era chave errada, e só descobrimos abrindo a URL no
+       * navegador para ler o que o Google já vinha dizendo o tempo todo.
+       *
+       * A regra vale para os dois ramos: se o provedor explicou, quem opera lê.
+       */
+      if (ultimoErro || ultimoCorpo) {
+        throw new Error(
+          `A IA recusou a leitura (${ultimoErro || "sem código"}).`
+          + (ultimoCorpo ? ` Resposta do provedor: ${ultimoCorpo.slice(0, 900)}` : ""),
+        );
+      }
+      throw new Error("A IA não retornou dados. Tente novamente.");
     }
 
     const { dados, leiturasOk } = reconciliar(leituras, data.mes, data.ano, N);
