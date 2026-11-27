@@ -228,27 +228,49 @@ function redimensionar(file: File): Promise<{dataUrl: string; b64: string; name:
 
 /* PDF → imagens (uma por página), mesmo pré-processamento das fotos */
 async function pdfParaFotos(file: File, max: number): Promise<{dataUrl: string; b64: string; name: string}[]> {
-  const pdfjs: any = await import("pdfjs-dist");
+  // O build legado inclui os polyfills do PDF.js e continua abrindo PDFs em
+  // navegadores corporativos que não acompanham as APIs do build moderno.
+  const pdfjs: any = await import("pdfjs-dist/legacy/build/pdf.mjs");
   try {
-    const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+    const worker = await import("pdfjs-dist/legacy/build/pdf.worker.min.mjs?url");
     pdfjs.GlobalWorkerOptions.workerSrc = (worker as any).default;
-  } catch { /* usa worker padrão */ }
-  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+  } catch {
+    throw new Error("Não consegui carregar o leitor de PDF. Atualize a página e tente novamente.");
+  }
+  let doc: any;
+  let loadingTask: any;
+  try {
+    loadingTask = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) });
+    doc = await loadingTask.promise;
+  } catch (erro: any) {
+    if (erro?.name === "PasswordException") {
+      throw new Error(`O PDF "${file.name}" está protegido por senha. Salve uma cópia sem senha e tente novamente.`);
+    }
+    if (erro?.name === "InvalidPDFException" || erro?.name === "MissingPDFException") {
+      throw new Error(`O arquivo "${file.name}" não é um PDF válido ou está corrompido.`);
+    }
+    throw new Error(`Não consegui abrir o PDF "${file.name}". Tente salvar uma nova cópia do arquivo.`);
+  }
   const out: {dataUrl: string; b64: string; name: string}[] = [];
-  const n = Math.min(doc.numPages, Math.max(1, max));
-  for (let p = 1; p <= n; p++) {
-    const page = await doc.getPage(p);
-    const base = page.getViewport({ scale: 1 });
-    const scale = Math.min(3, 2400 / Math.max(base.width, base.height));
-    const vp = page.getViewport({ scale });
-    const c = document.createElement("canvas");
-    c.width = Math.round(vp.width); c.height = Math.round(vp.height);
-    const ctx = c.getContext("2d")!;
-    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
-    await page.render({ canvas: c, canvasContext: ctx, viewport: vp } as any).promise;
-    try { autoContraste(ctx, c.width, c.height); } catch { /* imagem sem contraste utilizável */ }
-    const dataUrl = c.toDataURL("image/jpeg", 0.9);
-    out.push({ dataUrl, b64: dataUrl.split(",")[1], name: `${file.name} — p.${p}` });
+  try {
+    const n = Math.min(doc.numPages, Math.max(1, max));
+    for (let p = 1; p <= n; p++) {
+      const page = await doc.getPage(p);
+      const base = page.getViewport({ scale: 1 });
+      const scale = Math.min(3, 2400 / Math.max(base.width, base.height));
+      const vp = page.getViewport({ scale });
+      const c = document.createElement("canvas");
+      c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const ctx = c.getContext("2d")!;
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvas: c, canvasContext: ctx, viewport: vp } as any).promise;
+      try { autoContraste(ctx, c.width, c.height); } catch { /* imagem sem contraste utilizável */ }
+      const dataUrl = c.toDataURL("image/jpeg", 0.9);
+      out.push({ dataUrl, b64: dataUrl.split(",")[1], name: `${file.name} — p.${p}` });
+      page.cleanup();
+    }
+  } finally {
+    await loadingTask.destroy();
   }
   if (!out.length) throw new Error(`O PDF "${file.name}" não tem páginas legíveis.`);
   return out;
