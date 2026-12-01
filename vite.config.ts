@@ -18,6 +18,21 @@ import { mcpPlugin } from "@lovable.dev/mcp-js/stacks/tanstack/vite";
 const ehWindows = process.platform === "win32";
 
 export default defineConfig({
+  /*
+   * Alvo de deploy: VERCEL.
+   *
+   * O @lovable.dev/vite-tanstack-config configura o nitro usando cloudflare
+   * como alvo padrao. Este preset sobrescreve esse padrao — sem ele o build
+   * gera artefato de Worker, que a Vercel nao sabe servir.
+   *
+   * O wrangler.jsonc continua no repo, mas fica inerte: ele existia para
+   * versionar as vars publicas porque `wrangler deploy` apaga variavel de
+   * texto que nao esteja na config. A Vercel nao tem esse comportamento
+   * destrutivo — la as variaveis vivem no painel do projeto e nao somem em
+   * build nenhum.
+   */
+  nitro: { preset: "vercel" },
+
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
